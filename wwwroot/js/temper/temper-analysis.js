@@ -1,0 +1,1940 @@
+/**
+ * Temper's audio analysis: a port of the BeatMap code (BeatMap.Core and the Bo FFT) to
+ * JavaScript, from a track's samples (44.1 kHz, stereo) to its beats, downbeats, phrases and
+ * mix points, with a small overview of its waveform to draw.  It runs on a worker
+ * (temper-analysis-worker.js), and doesn't touch the page, so the tests can run it too.
+ *
+ * Positions inside are in slices of SLICE_LENGTH samples, as in BeatMap; the result gives them in
+ * seconds.  The stages, named as BeatMap's classes are:
+ *
+ * - Fft (Bo) and FFTDataBuilder: each slice's magnitudes in NUM_FREQS bins (of a 512-point FFT,
+ *   both channels' added), and from them the slice's total, low (LF) and very low (VLF)
+ *   magnitude, and the rise in each from just before the slice to just after it (the scores).
+ * - InitialBpmDetector: the whole-number BPM that best fits the VLF scores across the track.
+ * - BeatDetector: the "beaty bits", the parts of the track with a beat, found 4 beats at a time by
+ *   tweaking a PosBpm (a start position and beat length) to fit the magnitude scores; then
+ *   corrected for off-beats, extended back and forward along the VLF peaks, started on a
+ *   downbeat, gap-filled and rounded to whole bars.  The downbeats are every fourth beat.
+ * - BpmDetector: the left and right phrases, the mix-in near the start and the mix-out near the
+ *   end, by the phrase score (how much the spectrum before a position differs from after it).
+ *
+ * What BeatMap didn't have: the phrase starts across the whole track, which are every 4 bars
+ * from the downbeat that the phrase score most favours, as 8-bar phrases where that's favoured
+ * too; and the waveform overview.  Where BeatMap threw an exception (such as NotSureAboutOffBeats)
+ * this carries on, noting it in the result's warnings.
+ */
+(function (root) {
+
+    "use strict";
+
+    // Bumped whenever the analysis changes what it finds, so that stored analyses are redone.
+    const VERSION = 2;
+
+    const SAMPLE_RATE = 44100;
+
+    // From BeatMap's Constants.
+    const SLICE_LENGTH = 512;
+    const VLF_FREQ = 7;
+    const LF_FREQ = 32;
+    const NUM_FREQS = 64;
+    const MIX_BEATS = 64;
+    const MIN_BPM = 60;
+    const MAX_BPM = 220;
+
+    // The number of columns a second of the waveform overview.
+    const OVERVIEW_RATE = 50;
+
+    class AnalysisFailure extends Error { }
+
+    // ---------------------------------------------------------------------------------------
+    // Helpers, as BeatMap's extension methods
+    // ---------------------------------------------------------------------------------------
+
+    // C#'s (int)(0.5 + num): rounds half up, but truncates towards zero.
+    const toInt = (num) => Math.trunc(0.5 + num);
+
+    const getBeatLength = (bpm) => 60 * SAMPLE_RATE / SLICE_LENGTH / bpm;
+    const getBpm = (beatLength) => 60 * SAMPLE_RATE / SLICE_LENGTH / beatLength;
+
+    const getMax = (values, start, length) => {
+
+        let max = -Number.MAX_VALUE;
+        let stop = start + length;
+
+        start = Math.max(start, 0);
+        stop = Math.min(stop, values.length);
+
+        for (let i = Math.trunc(start); i < Math.trunc(stop); i++) max = Math.max(max, values[i]);
+
+        return max;
+    };
+
+    const getMaxIndex = (values, start, length) => {
+
+        let max = -Number.MAX_VALUE;
+        let maxIndex = 0;
+        let stop = start + length;
+
+        start = Math.max(start, 0);
+        stop = Math.min(stop, values.length);
+
+        for (let i = Math.trunc(start); i < Math.trunc(stop); i++) {
+
+            if (values[i] > max) {
+
+                max = values[i];
+                maxIndex = i;
+            }
+        }
+
+        return maxIndex;
+    };
+
+    const getAverage = (values, start, length) => {
+
+        start = Math.trunc(start);
+
+        let stop = start + Math.trunc(length);
+        let sum = 0;
+
+        start = Math.max(start, 0);
+        stop = Math.min(stop, values.length);
+
+        for (let i = start; i < stop; i++) sum += values[i];
+
+        return sum / (stop - start);
+    };
+
+    const getMedian = (values) => {
+
+        if (values.length === 0) return 0;
+
+        const sorted = Array.from(values).sort((a, b) => a - b);
+        const middle = sorted.length >> 1;
+
+        return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+    };
+
+    const getDifferences = (values) => {
+
+        const differences = [];
+
+        for (let i = 1; i < values.length; i++) differences.push(values[i] - values[i - 1]);
+
+        return differences;
+    };
+
+    const round = (value, places) => {
+
+        const factor = Math.pow(10, places);
+
+        return Math.round(value * factor) / factor;
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // BeatLengths: the beat lengths worth trying, only those that move a beat within 256 of the
+    // start to a different slice.
+    // ---------------------------------------------------------------------------------------
+
+    const BeatLengths = (() => {
+
+        const cache = {};
+
+        const build = (inc, dp) => {
+
+            const result = [];
+            const lower = round(getBeatLength(MAX_BPM), dp);
+            const upper = round(getBeatLength(MIN_BPM), dp);
+            const previous = new Float64Array(256);
+
+            for (let bl = lower; bl < upper; bl = round(bl + inc, dp)) {
+
+                let different = false;
+
+                for (let i = 0; i < 256; i++) {
+
+                    // Math.Round in C# rounds halves to even; the difference doesn't matter here.
+                    const beat = Math.round(bl * i);
+
+                    if (beat !== previous[i]) {
+
+                        different = true;
+                        previous[i] = beat;
+                    }
+                }
+
+                if (different) result.push(bl);
+            }
+
+            return Float64Array.from(result);
+        };
+
+        const get = (accuracy) => {
+
+            if (!cache[accuracy]) {
+
+                cache[accuracy] = accuracy === "Medium" ? build(0.001, 3) : build(0.1, 1);
+            }
+
+            return cache[accuracy];
+        };
+
+        // The index of the last beat length at or below the given one, as Array.BinarySearch is
+        // used in BeatMap.
+        const getStartIndex = (lengths, startBeatLength) => {
+
+            let low = 0;
+            let high = lengths.length - 1;
+
+            while (low <= high) {
+
+                const middle = (low + high) >> 1;
+
+                if (lengths[middle] === startBeatLength) return middle;
+
+                if (lengths[middle] < startBeatLength) low = middle + 1;
+                else high = middle - 1;
+            }
+
+            return Math.max(0, low - 1);
+        };
+
+        return { get, getStartIndex };
+    })();
+
+    // ---------------------------------------------------------------------------------------
+    // PosBpm: a run of beats, from a start position, of a beat length
+    // ---------------------------------------------------------------------------------------
+
+    class PosBpm {
+
+        constructor(beatLength, startPos, stopPos) {
+
+            this.beatLength = beatLength;
+            this.startPos = startPos;
+            this.stopPos = stopPos === undefined ? startPos + beatLength * MIX_BEATS : stopPos;
+        }
+
+        get bpm() { return getBpm(this.beatLength); }
+
+        get lengthInBeats() { return toInt((this.stopPos - this.startPos) / this.beatLength); }
+
+        get midPos() { return this.startPos * 0.5 + this.stopPos * 0.5; }
+
+        getBeat(index) { return this.startPos + index * this.beatLength; }
+
+        plus(offset) { return new PosBpm(this.beatLength, this.startPos + offset); }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // The FFT (Bo's Fft.cpp): a 512-point FFT of each channel of each slice, unwindowed, the
+    // magnitudes of bins 1 to 63 of the two channels added.
+    // ---------------------------------------------------------------------------------------
+
+    const createFft = (size) => {
+
+        const levels = Math.log2(size);
+        const reverse = new Uint32Array(size);
+
+        for (let i = 0; i < size; i++) {
+
+            let r = 0;
+
+            for (let b = 0; b < levels; b++) r |= ((i >> b) & 1) << (levels - 1 - b);
+
+            reverse[i] = r;
+        }
+
+        const cos = new Float64Array(size / 2);
+        const sin = new Float64Array(size / 2);
+
+        for (let i = 0; i < size / 2; i++) {
+
+            cos[i] = Math.cos(2 * Math.PI * i / size);
+            sin[i] = Math.sin(2 * Math.PI * i / size);
+        }
+
+        const re = new Float64Array(size);
+        const im = new Float64Array(size);
+
+        // Adds the magnitudes of the first `count` bins of the input to the output.
+        const addMagnitudes = (input, offset, output, outputOffset, count) => {
+
+            for (let i = 0; i < size; i++) {
+
+                re[reverse[i]] = input[offset + i] || 0;
+                im[reverse[i]] = 0;
+            }
+
+            for (let length = 2; length <= size; length <<= 1) {
+
+                const half = length >> 1;
+                const step = size / length;
+
+                for (let start = 0; start < size; start += length) {
+
+                    for (let k = 0; k < half; k++) {
+
+                        const c = cos[k * step];
+                        const s = -sin[k * step];
+                        const a = start + k;
+                        const b = a + half;
+                        const tr = re[b] * c - im[b] * s;
+                        const ti = re[b] * s + im[b] * c;
+
+                        re[b] = re[a] - tr;
+                        im[b] = im[a] - ti;
+                        re[a] += tr;
+                        im[a] += ti;
+                    }
+                }
+            }
+
+            for (let i = 1; i < count; i++) {
+
+                output[outputOffset + i] += Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+            }
+        };
+
+        return { addMagnitudes };
+    };
+
+    /**
+     * Gets each slice's magnitudes (slice-major, NUM_FREQS to a slice, the first always 0),
+     * scaled as Bo does, so that the largest is 6,000,000.
+     */
+    const getMagnitudes = (left, right, progress) => {
+
+        const numSlices = Math.floor(left.length / SLICE_LENGTH);
+        const magnitudes = new Float32Array(numSlices * NUM_FREQS);
+        const fft = createFft(SLICE_LENGTH);
+
+        // The samples as 16-bit values, as Bo reads them.
+        const scaled = new Float64Array(SLICE_LENGTH);
+
+        for (let s = 0; s < numSlices; s++) {
+
+            for (const channel of right ? [left, right] : [left, left]) {
+
+                for (let i = 0; i < SLICE_LENGTH; i++) scaled[i] = channel[s * SLICE_LENGTH + i] * 32767;
+
+                fft.addMagnitudes(scaled, 0, magnitudes, s * NUM_FREQS, NUM_FREQS);
+            }
+
+            if (progress && s % 5000 === 0) progress(0.3 * s / numSlices);
+        }
+
+        let max = 0;
+
+        for (let i = 0; i < magnitudes.length; i++) if (magnitudes[i] > max) max = magnitudes[i];
+
+        const adjust = max > 0 ? 6000000 / max : 1;
+
+        for (let i = 0; i < magnitudes.length; i++) magnitudes[i] *= adjust;
+
+        return magnitudes;
+    };
+
+    /**
+     * FFTDataBuilder: the slices' totals and scores.
+     */
+    const buildFftData = (magnitudes) => {
+
+        const numSlices = Math.floor(magnitudes.length / NUM_FREQS);
+
+        const fft = {
+            trackLength: numSlices,
+            magnitudes,
+            sliceMags: new Float32Array(numSlices),
+            sliceLFs: new Float32Array(numSlices),
+            sliceVLFs: new Float32Array(numSlices),
+            magScores: new Float32Array(numSlices),
+            lfScores: new Float32Array(numSlices),
+            vlfScores: new Float32Array(numSlices)
+        };
+
+        let magIndex = 0;
+
+        for (let i = 0; i < numSlices; i++) {
+
+            let vlfTotal = 0;
+
+            for (let f = 1; f < VLF_FREQ; f++) vlfTotal += magnitudes[magIndex + f];
+
+            let lfTotal = vlfTotal;
+
+            for (let f = VLF_FREQ; f < LF_FREQ; f++) lfTotal += magnitudes[magIndex + f];
+
+            let total = lfTotal;
+
+            for (let f = LF_FREQ; f < NUM_FREQS; f++) total += magnitudes[magIndex + f];
+
+            fft.sliceMags[i] = total;
+            fft.sliceLFs[i] = lfTotal / 33554432;
+            fft.sliceVLFs[i] = vlfTotal / 1248576;
+
+            magIndex += NUM_FREQS;
+        }
+
+        if (numSlices < 4) return fft;
+
+        // The rise from the two slices before to the slice and the one after.
+        const scoreRises = (values, scores, factor, postFactor) => {
+
+            let max = 0;
+
+            scores[1] = Math.max(values[1], values[2]) * postFactor - values[0];
+
+            for (let i = 2; i < numSlices - 1; i++) {
+
+                const pre = Math.max(values[i - 2], values[i - 1]);
+                const post = Math.max(values[i], values[i + 1]);
+
+                scores[i] = factor * (post * postFactor - pre);
+                max = Math.max(max, post - pre);
+            }
+
+            scores[0] = Math.max(scores[1], scores[2]);
+            scores[numSlices - 1] = values[numSlices - 1] * postFactor - Math.max(values[numSlices - 3], values[numSlices - 2]);
+
+            return max;
+        };
+
+        const magScoresMax = scoreRises(fft.sliceMags, fft.magScores, 1, 1);
+        const lfScoresMax = scoreRises(fft.sliceLFs, fft.lfScores, 1, 1);
+
+        let sliceMagsTotal = 0;
+
+        for (let i = 0; i < numSlices; i++) sliceMagsTotal += fft.sliceMags[i];
+
+        const vlfFactor = sliceMagsTotal > 0 ? 46000000 / (sliceMagsTotal / numSlices) : 0;
+
+        scoreRises(fft.sliceVLFs, fft.vlfScores, vlfFactor, 1.1);
+
+        const lfFactor = lfScoresMax > 0 ? 0.5 / lfScoresMax : 0;
+        const magScoresFactor = magScoresMax > 0 ? 0.5 / magScoresMax : 0;
+
+        for (let i = 0; i < numSlices; i++) {
+
+            fft.lfScores[i] *= lfFactor;
+            fft.magScores[i] *= magScoresFactor;
+        }
+
+        return fft;
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // Scoring
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * BeatScoreCalculator.GetScore32: 32 beats' worth of VLF scores.
+     */
+    const getBeatScore32 = (a, pos, beatLength) => {
+
+        if (pos + beatLength * 32 >= a.fft.vlfScores.length) return 0;
+
+        let sum = 0;
+
+        for (let i = 0; i < 32; i++) sum += a.fft.vlfScores[toInt(pos + beatLength * i)];
+
+        return sum;
+    };
+
+    /**
+     * BeatScoreCalculator.GetScore: the VLF peaks on the PosBpm's beats.
+     */
+    const getBeatScore = (a, posBpm, numBeats) => {
+
+        let sum = 0;
+
+        for (let i = 0; i < numBeats; i++) {
+
+            const pos = toInt(posBpm.startPos + posBpm.beatLength * i);
+
+            sum += getMax(a.fft.vlfScores, pos - 1, 3);
+        }
+
+        return sum * a.sliceMagsMax * 0.00000003333;
+    };
+
+    /**
+     * HasBeatScoreCalculator.GetScore: how much the beat score varies as the PosBpm is moved
+     * through a quarter of a beat, which is a lot where there's a beat.  (BeatMap repeats this for
+     * each low-accuracy beat length within a slice of the PosBpm's, but as the beat length isn't
+     * used, the repetitions don't change it.)
+     */
+    const getHasBeatScore = (a, posBpm, numBeats) => {
+
+        let num = 0;
+        let sum = 0;
+        let sumOfSquares = 0;
+
+        for (let offset = 0; offset < Math.trunc(posBpm.beatLength * 0.25); offset++) {
+
+            const score = getBeatScore(a, posBpm.plus(offset), numBeats);
+
+            sum += score;
+            sumOfSquares += score * score;
+            num++;
+        }
+
+        return num === 0 ? 0 : (sumOfSquares - sum * sum / num) / num;
+    };
+
+    /**
+     * PhraseScoreCalculator.GetPhraseScore: how much the position is the start of a phrase, as
+     * how much more the numBeats before it differ from it than the numBeats after it do.
+     */
+    const getPhraseScore = (a, pos, beatLength, numBeats) => {
+
+        const start = toInt(pos - beatLength * numBeats);
+        const middle = toInt(pos);
+        const numSlices = middle - start;
+        const stop = middle + numSlices;
+        const magnitudes = a.fft.magnitudes;
+
+        if (middle + numSlices >= a.fft.trackLength) return 0;
+
+        const qa = start * NUM_FREQS;
+        const qb = middle * NUM_FREQS;
+        const qc = stop * NUM_FREQS;
+
+        let sum = 0;
+        let num = 0;
+
+        for (let i = 0; i < numSlices * NUM_FREQS; i++) {
+
+            if (qa + i >= 0 && qc + i < magnitudes.length) {
+
+                const mab = magnitudes[qa + i] - magnitudes[qb + i];
+                const mcb = magnitudes[qc + i] - magnitudes[qb + i];
+
+                sum += 0.0000000001 * (mab * mab - mcb * mcb);
+                num++;
+            }
+        }
+
+        return num ? sum / num : 0;
+    };
+
+    /**
+     * DownBeatPhraseScoreCalculator.GetDownPhraseScore: as the phrase score, unscaled.
+     */
+    const getDownPhraseScore = (a, pos, beatLength, numBeats) => {
+
+        const start = toInt(pos - beatLength * numBeats);
+        const middle = toInt(pos);
+        const numSlices = middle - start;
+        const stop = middle + numSlices;
+        const magnitudes = a.fft.magnitudes;
+
+        if (start < 0 || stop + numSlices >= a.fft.trackLength) return 0;
+
+        const qa = start * NUM_FREQS;
+        const qb = middle * NUM_FREQS;
+        const qc = stop * NUM_FREQS;
+        const num = numSlices * NUM_FREQS;
+
+        let sum = 0;
+
+        for (let i = 1; i < num; i++) {
+
+            const mab = magnitudes[qa + i] - magnitudes[qb + i];
+            const mcb = magnitudes[qc + i] - magnitudes[qb + i];
+
+            sum += mab * mab - mcb * mcb;
+        }
+
+        return sum / numBeats;
+    };
+
+    /**
+     * HasMelodyScoreCalculator.GetScore: how much the spectrum between the positions is peaked,
+     * as melody makes it.
+     */
+    const getMelodyScore = (a, startPos, stopPos) => {
+
+        const freqs = new Float64Array(NUM_FREQS);
+        const magnitudes = a.fft.magnitudes;
+
+        for (let pos = Math.trunc(startPos); pos < Math.trunc(stopPos); pos++) {
+
+            if ((pos + 1) * NUM_FREQS >= magnitudes.length) break;
+
+            if (pos < 0) continue;
+
+            for (let f = 8; f < NUM_FREQS; f++) freqs[f] += magnitudes[pos * NUM_FREQS + f] / 1000000;
+        }
+
+        let sum = 0;
+        let sumOfSquares = 0;
+
+        for (let i = 0; i < NUM_FREQS; i++) {
+
+            sum += freqs[i];
+            sumOfSquares += freqs[i] * freqs[i];
+        }
+
+        const variance = (sumOfSquares - sum * sum / NUM_FREQS) / NUM_FREQS;
+
+        return 0.0001 * variance / (stopPos - startPos);
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // PosBpmTweaker
+    // ---------------------------------------------------------------------------------------
+
+    const getTweakScore = (a, numBeats, beatLength, pos) => {
+
+        let sum = 0;
+        let num = 0;
+        const scores = a.fft.magScores;
+
+        for (let i = 0; i < numBeats; i++) {
+
+            const index = toInt(pos + beatLength * i);
+
+            if (index < 0) continue;
+
+            if (index >= scores.length) break;
+
+            sum += scores[index];
+            num++;
+        }
+
+        return num <= 0 ? 0 : (sum / num) * 36 / num;
+    };
+
+    const getTweakScore2 = (a, numBeats, beatLength, pos) => {
+
+        let sum = 0;
+        let num = 0;
+        const scores = a.fft.magScores;
+
+        for (let i = 0; i < numBeats; i++) {
+
+            const index = toInt(pos + beatLength * i);
+
+            if (index < 0) continue;
+
+            if (index >= scores.length) break;
+
+            sum += getMax(scores, index - 1, 3);
+            num++;
+        }
+
+        return num === 0 ? 0 : sum / num;
+    };
+
+    /**
+     * Finds the start position (within posRange of the PosBpm's) and beat length (within
+     * bpmRange BPM of its) that best fit the magnitude scores, or null if there are none to try.
+     */
+    const tweakPosBpm = (a, posBpm, posRange, bpmRange) => {
+
+        bpmRange = bpmRange === undefined ? 4 : bpmRange;
+
+        const leftPos = posBpm.startPos - posRange;
+        const rightPos = posBpm.startPos + posRange;
+        const numBeats = posBpm.lengthInBeats;
+        const lengths = BeatLengths.get("Medium");
+
+        const startBeatLength = getBeatLength(posBpm.bpm + bpmRange);
+        const stopBeatLength = getBeatLength(posBpm.bpm - bpmRange);
+
+        let index = BeatLengths.getStartIndex(lengths, startBeatLength);
+
+        let bestScore = -Number.MAX_VALUE;
+        let bestPos = posBpm.startPos;
+        let bestBeatLength = posBpm.beatLength;
+
+        while (index < lengths.length) {
+
+            const beatLength = lengths[index++];
+
+            if (beatLength >= stopBeatLength) break;
+
+            const r = Math.min(rightPos, a.fft.lfScores.length - beatLength * 8);
+
+            for (let pos = leftPos; pos <= r; pos++) {
+
+                const score = getTweakScore(a, numBeats, beatLength, pos);
+
+                if (score > bestScore) {
+
+                    bestScore = score;
+                    bestPos = pos;
+                    bestBeatLength = beatLength;
+                }
+            }
+        }
+
+        if (bestScore === -Number.MAX_VALUE) return null;
+
+        return new PosBpm(bestBeatLength, bestPos, bestPos + bestBeatLength * numBeats);
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // InitialBpmDetector
+    // ---------------------------------------------------------------------------------------
+
+    // How well twice a tempo must score against it, or how strong the pulses half way between
+    // its beats must be against the beats' own, for the tempo to be taken as twice as fast:
+    // nearly as strong as each other means they're beats too.
+    const DOUBLE_TEMPO_RATIO = 0.85;
+
+    // The share of a tempo's votes that twice it must have, across the track, to be taken instead.
+    const DOUBLE_TEMPO_VOTES = 0.3;
+
+    /**
+     * Gets whether the pulses half way between a tempo's beats are as strong as the beats, so
+     * that the beat is really twice as fast.  Its low-frequency peaks are taken on 32 beats from
+     * the position, and half way between them, each the best of 3 slices, for the rounding.
+     * Added to BeatMap, whose sums of 32 beats score half tempo as well as the true one.
+     */
+    const isReallyDoubleTempo = (a, pos, beatLength) => {
+
+        const vlfScores = a.fft.vlfScores;
+
+        if (pos + beatLength * 32 >= vlfScores.length) return false;
+
+        let onBeats = 0;
+        let betweenBeats = 0;
+
+        for (let i = 0; i < 32; i++) {
+
+            onBeats += getMax(vlfScores, toInt(pos + beatLength * i) - 1, 3);
+            betweenBeats += getMax(vlfScores, toInt(pos + beatLength * (i + 0.5)) - 1, 3);
+        }
+
+        return onBeats > 0 && betweenBeats >= onBeats * DOUBLE_TEMPO_RATIO;
+    };
+
+    /**
+     * Gets the whole-number BPM that's best most often across the track.  The file's BPM tag, if
+     * it has one, is used as BeatMap used the file set's BPM: only to choose between half, the
+     * same and double.
+     */
+    const determineInitialBpm = (a, desiredBpm) => {
+
+        const bpmCounts = new Float64Array(300);
+
+        for (let pos = 0; pos < a.trackLength; pos += 640) {
+
+            let bestBpm = 0;
+            let bestScore = -Number.MAX_VALUE;
+            let bestOff = 0;
+            const scoreByBpm = new Float64Array(MAX_BPM + 1);
+
+            for (let bpm = MIN_BPM; bpm <= MAX_BPM; bpm++) {
+
+                const beatLength = getBeatLength(bpm);
+
+                if (pos < beatLength * MIX_BEATS || pos + beatLength * MIX_BEATS >= a.trackLength) continue;
+
+                let score = -Number.MAX_VALUE;
+
+                let scoreOff = 0;
+
+                for (let off = 0; off < beatLength; off++) {
+
+                    const offScore = getBeatScore32(a, pos + off, beatLength);
+
+                    if (offScore > score) {
+
+                        score = offScore;
+                        scoreOff = off;
+                    }
+                }
+
+                scoreByBpm[bpm] = score;
+
+                if (score > bestScore) {
+
+                    bestScore = score;
+                    bestBpm = bpm;
+                    bestOff = scoreOff;
+                }
+            }
+
+            // A slow tempo is half the real one if twice it scores nearly as well, or its half
+            // beats are as strong as its beats.  (BeatMap took the slowest of near equals.)
+            while (bestBpm !== 0 && bestBpm * 2 <= MAX_BPM &&
+                ((scoreByBpm[bestBpm] > 0 && scoreByBpm[bestBpm * 2] >= scoreByBpm[bestBpm] * DOUBLE_TEMPO_RATIO) ||
+                    isReallyDoubleTempo(a, pos + bestOff, getBeatLength(bestBpm)))) {
+
+                bestBpm *= 2;
+            }
+
+            if (bestBpm !== 0) {
+
+                for (let x = 0; x < 20; x++) {
+
+                    const score = Math.exp(-x * x * 0.5);
+
+                    bpmCounts[bestBpm + x] += score;
+                    bpmCounts[bestBpm - x] += score;
+                }
+            }
+        }
+
+        let bestScore = 0;
+        let bpm = 0;
+
+        for (let b = MIN_BPM; b <= MAX_BPM; b++) {
+
+            if (bpmCounts[b] > bestScore) {
+
+                bestScore = bpmCounts[b];
+                bpm = b;
+            }
+        }
+
+        if (bpm === 0) throw new AnalysisFailure("No tempo found");
+
+        // If a good share of the track votes for twice the tempo, that's the real one: it explains
+        // the slow votes too, as beats on alternate beats, whereas a track as slow as the winner
+        // would hardly ever have half beats as strong as its beats, to vote for twice it.
+        while (bpm * 2 <= MAX_BPM) {
+
+            let doubleBpm = 0;
+            let doubleVotes = 0;
+
+            for (let b = bpm * 2 - 2; b <= Math.min(bpm * 2 + 2, MAX_BPM); b++) {
+
+                if (bpmCounts[b] > doubleVotes) {
+
+                    doubleVotes = bpmCounts[b];
+                    doubleBpm = b;
+                }
+            }
+
+            if (doubleVotes < bpmCounts[bpm] * DOUBLE_TEMPO_VOTES) break;
+
+            bpm = doubleBpm;
+        }
+
+        if (desiredBpm) {
+
+            if (Math.abs(bpm * 2 - desiredBpm) < Math.abs(bpm - desiredBpm)) bpm *= 2;
+            else if (Math.abs(bpm / 2 - desiredBpm) < Math.abs(bpm - desiredBpm)) bpm /= 2;
+        }
+
+        a.initialBpm = bpm;
+        a.initialBeatLength = getBeatLength(bpm);
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // StartOfBeatyBitDetector
+    // ---------------------------------------------------------------------------------------
+
+    const getStartOfNextBeatyBit = (a, startPos) => {
+
+        const vlfScores = a.fft.vlfScores;
+
+        for (let pos = startPos; pos < a.trackLength; pos++) {
+
+            if (vlfScores[pos] >= a.beatyBitThreshold) {
+
+                const beatLength = a.initialBeatLength;
+                const posBpm = tweakPosBpm(a, new PosBpm(beatLength, pos, pos + beatLength * 128), beatLength * 0.25);
+
+                if (posBpm !== null) return toInt(posBpm.startPos);
+            }
+        }
+
+        return null;
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // BeatDetector
+    // ---------------------------------------------------------------------------------------
+
+    // A beaty bit: a run of beats, with the lengths between them.
+    const createBeatyBit = (beats) => {
+
+        const bit = { beats: Array.from(beats), beatLengths: [] };
+
+        updateBeatLengths(bit);
+
+        return bit;
+    };
+
+    const updateBeatLengths = (bit) => {
+
+        bit.beatLengths = [];
+
+        for (let i = 0; i < bit.beats.length - 1; i++) bit.beatLengths.push(bit.beats[i + 1] - bit.beats[i]);
+    };
+
+    const flatten = (beatyBits) => {
+
+        const beats = [];
+
+        for (const bit of beatyBits) for (const beat of bit.beats) beats.push(beat);
+
+        return beats;
+    };
+
+    /**
+     * Sets the beat length at each beat: the median gap between the beats within about four
+     * beats of it, leaving out any more than 2 slices from the median of them all.  Kept sorted
+     * by position, for finding the nearest.
+     */
+    const determineBeatLengths = (a) => {
+
+        const beats = flatten(a.beatyBits);
+        const window = a.initialBeatLength * 4.25;
+        const entries = [];
+
+        let from = 0;
+
+        for (let i = 0; i < beats.length; i++) {
+
+            const pos = beats[i];
+
+            while (from < beats.length && beats[from] < pos - window) from++;
+
+            const near = [];
+
+            for (let j = from; j < beats.length && beats[j] < pos + window; j++) near.push(beats[j]);
+
+            entries.push([pos, getMedian(getDifferences(near))]);
+        }
+
+        const median = getMedian(entries.map(entry => entry[1]));
+        const kept = entries.filter(entry => Math.abs(entry[1] - median) < 2);
+
+        kept.sort((x, y) => x[0] - y[0]);
+
+        a.posBeatLengthPositions = Float64Array.from(kept.map(entry => entry[0]));
+        a.posBeatLengthValues = Float64Array.from(kept.map(entry => entry[1]));
+        a.minBeatLength = Math.min(...a.posBeatLengthValues);
+        a.maxBeatLength = Math.max(...a.posBeatLengthValues);
+        a.roughBeatLength = getMedian(a.posBeatLengthValues);
+
+        if (kept.length === 0) throw new AnalysisFailure("No steady beat found");
+    };
+
+    // The beat length at the beat nearest the position.
+    const beatLengthAt = (a, pos) => {
+
+        const positions = a.posBeatLengthPositions;
+        let low = 0;
+        let high = positions.length - 1;
+
+        while (low < high) {
+
+            const middle = (low + high) >> 1;
+
+            if (positions[middle] < pos) low = middle + 1;
+            else high = middle;
+        }
+
+        if (low > 0 && Math.abs(positions[low - 1] - pos) <= Math.abs(positions[low] - pos)) low--;
+
+        return a.posBeatLengthValues[low];
+    };
+
+    const calculateBeatyBits = (a) => {
+
+        const OVERLAP_START = 4;
+        const OVERLAP_STOP = 32;
+        const BEATS_PER = 4;
+
+        const beatyBits = [];
+        const first = getStartOfNextBeatyBit(a, 0);
+
+        if (first === null) throw new AnalysisFailure("No beat found");
+
+        let beatLength = a.initialBeatLength;
+        let posBpm = tweakPosBpm(a, new PosBpm(beatLength, first, first + beatLength * 128), beatLength * 0.25);
+
+        if (posBpm === null) throw new AnalysisFailure("No beat found");
+
+        let pos = posBpm.startPos;
+
+        beatLength = posBpm.beatLength;
+
+        let numNoBeat = 0;
+        let beats = [];
+
+        while (pos < a.trackLength) {
+
+            if (pos + beatLength * 8 >= a.trackLength) break;
+
+            if (numNoBeat >= 4) {
+
+                if (beats.length) beatyBits.push(createBeatyBit(beats));
+
+                beats = [];
+
+                const next = getStartOfNextBeatyBit(a, Math.trunc(pos));
+
+                if (next === null) break;
+
+                pos = next;
+                numNoBeat = 0;
+                continue;
+            }
+
+            let overlapStart = OVERLAP_START;
+            let overlapStop = OVERLAP_STOP;
+            let shiftAmount = 0;
+
+            posBpm = new PosBpm(beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+
+            while (posBpm.startPos < 0) {
+
+                overlapStart--;
+                overlapStop++;
+                shiftAmount++;
+
+                posBpm = new PosBpm(beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+            }
+
+            while (posBpm.stopPos >= a.trackLength) {
+
+                overlapStart++;
+                overlapStop--;
+                shiftAmount--;
+
+                posBpm = new PosBpm(beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+            }
+
+            const tweaked = tweakPosBpm(a, posBpm, beatLength * 0.1);
+
+            let isUncertainTweak = tweaked === null;
+
+            if (!isUncertainTweak) {
+
+                const startPos = tweaked.startPos - shiftAmount * tweaked.beatLength;
+                const score = getTweakScore(a, tweaked.lengthInBeats, tweaked.beatLength, startPos);
+
+                if (score < 0.049) isUncertainTweak = true;
+            }
+
+            if (isUncertainTweak) {
+
+                pos += beatLength;
+                numNoBeat++;
+            }
+            else {
+
+                posBpm = tweaked;
+                beatLength = posBpm.beatLength;
+                pos = posBpm.getBeat(overlapStart);
+
+                for (let i = -numNoBeat; i < BEATS_PER; i++) beats.push(pos + i * beatLength);
+
+                pos += BEATS_PER * beatLength;
+                numNoBeat = 0;
+            }
+        }
+
+        if (beats.length >= 16) beatyBits.push(createBeatyBit(beats));
+
+        if (beatyBits.length === 0) throw new AnalysisFailure("No beat found");
+
+        return beatyBits;
+    };
+
+    /**
+     * Moves the beaty bits that are on the off-beat by half a beat: those whose low-frequency
+     * scores are higher half way between their beats than on them.
+     */
+    const correctOffBeatBeatyBits = (a) => {
+
+        for (const bit of a.beatyBits) {
+
+            let onBeatScore = 0;
+            let offBeatScore = 0;
+
+            for (let j = 0; j < bit.beats.length - 1; j++) {
+
+                onBeatScore += getMax(a.fft.lfScores, bit.beats[j] - 1, 3);
+                offBeatScore += getMax(a.fft.lfScores, bit.beats[j] + bit.beatLengths[j] * 0.5 - 3, 7);
+            }
+
+            if (Math.abs(offBeatScore - onBeatScore) < onBeatScore * 0.005) {
+
+                a.warnings.push("Not sure about the off-beats at " + toSeconds(bit.beats[0]).toFixed(1) + " s");
+                continue;
+            }
+
+            if (offBeatScore > onBeatScore * 1.06) {
+
+                const last = bit.beats.length - 1;
+
+                for (let j = 0; j < last; j++) bit.beats[j] += bit.beatLengths[j] * 0.5;
+
+                bit.beats[last] += bit.beatLengths[last - 1] * 0.5;
+                updateBeatLengths(bit);
+            }
+        }
+    };
+
+    /**
+     * Extends each beaty bit back along the VLF peaks, to the end of the one before, and then
+     * starts it on its downbeat: the beat (taken four at a time) with the highest phrase score
+     * and VLF peak, unless the first bit starts at the very start of the track with a strong beat.
+     */
+    const extendBeatyBitsStart = (a) => {
+
+        let endOfLastBeatyBit = 0;
+
+        for (let i = 0; i < a.beatyBits.length; i++) {
+
+            const bit = a.beatyBits[i];
+
+            let pos = bit.beats[0];
+            let posMin = bit.beats[0];
+            let posMax = bit.beats[0];
+            let beatLength = beatLengthAt(a, bit.beats[0]);
+
+            const stop = i === 0 ? 0 : endOfLastBeatyBit + beatLength * 0.5;
+
+            while (true) {
+
+                beatLength = beatLengthAt(a, pos);
+                pos -= beatLength;
+
+                if (pos <= stop) break;
+
+                posMin -= a.minBeatLength;
+                posMax -= a.maxBeatLength;
+
+                const threshold = Math.abs(posMin - posMax) < beatLength * 0.25 ? 6 : 14;
+
+                if (getMax(a.fft.vlfScores, pos - 2, 4) < threshold) continue;
+
+                const newPos = getMaxIndex(a.fft.vlfScores, pos - 2, 4);
+
+                if (newPos !== toInt(pos)) pos = newPos;
+
+                let q = bit.beats[0];
+                const beatsApart = toInt((q - pos) / beatLength);
+
+                if (beatsApart <= 0) continue;
+
+                beatLength = (q - pos) / beatsApart;
+
+                while (true) {
+
+                    q -= beatLength;
+
+                    if (q < pos + beatLength * 0.5) break;
+
+                    bit.beats.unshift(q);
+                }
+
+                bit.beats.unshift(pos);
+            }
+
+            updateBeatLengths(bit);
+
+            const length = a.initialBeatLength;
+            let assumeFirstBeatIsDownBeat = false;
+
+            if (i === 0 && bit.beats[0] < length * 4 && bit.beatLengths.length) {
+
+                const hasBeatScore = getHasBeatScore(a, new PosBpm(bit.beatLengths[0], bit.beats[0]), 32);
+
+                if (hasBeatScore >= 14000) assumeFirstBeatIsDownBeat = true;
+            }
+
+            if (!assumeFirstBeatIsDownBeat) {
+
+                let bestScore = 0;
+                let bestBeatIndex = 0;
+
+                for (let j = 0; j < bit.beats.length - 4; j++) {
+
+                    const phraseScore = getDownPhraseScore(a, bit.beats[j], bit.beatLengths[j], 1);
+                    const vlf = getMax(a.fft.vlfScores, bit.beats[j] - 5, 11);
+                    const score = phraseScore * vlf;
+
+                    if (score > bestScore) {
+
+                        bestScore = score;
+                        bestBeatIndex = j;
+                    }
+                }
+
+                bestBeatIndex %= 4;
+
+                if (bestBeatIndex !== 0) bit.beats.splice(0, bestBeatIndex);
+            }
+
+            updateBeatLengths(bit);
+
+            endOfLastBeatyBit = bit.beats[bit.beats.length - 1];
+        }
+    };
+
+    /**
+     * Extends each beaty bit forward along the VLF peaks, to the start of the one after, and the
+     * last to the end of the track if it's within 8 beats of it.
+     */
+    const extendBeatyBitsEnd = (a) => {
+
+        let startOfNextBeatyBit = a.trackLength;
+
+        for (let i = a.beatyBits.length - 1; i >= 0; i--) {
+
+            const bit = a.beatyBits[i];
+            const lastOf = () => bit.beats[bit.beats.length - 1];
+
+            let pos = lastOf();
+            let posMin = pos;
+            let posMax = pos;
+            let beatLength = beatLengthAt(a, pos);
+
+            const stop = i === a.beatyBits.length - 1 ? a.trackLength : startOfNextBeatyBit - beatLength * 0.5;
+
+            while (true) {
+
+                beatLength = beatLengthAt(a, pos);
+                pos += beatLength;
+
+                if (pos >= stop) break;
+
+                posMin += a.minBeatLength;
+                posMax += a.maxBeatLength;
+
+                const threshold = Math.abs(posMin - posMax) < beatLength * 0.25 ? 6 : 14;
+
+                if (getMax(a.fft.vlfScores, pos - 2, 4) < threshold) break;
+
+                const newPos = getMaxIndex(a.fft.vlfScores, pos - 2, 4);
+
+                if (newPos !== toInt(pos)) pos = newPos;
+
+                let q = lastOf();
+                const beatsApart = toInt((pos - q) / beatLength);
+
+                if (beatsApart <= 0) break;
+
+                beatLength = (pos - q) / beatsApart;
+
+                // BeatMap adds the found beat before those between; they're sorted here instead,
+                // so that the beats stay in order.
+                const between = [];
+
+                while (true) {
+
+                    q += beatLength;
+
+                    if (q >= pos - beatLength * 0.5) break;
+
+                    between.push(q);
+                }
+
+                bit.beats.push(...between, pos);
+            }
+
+            updateBeatLengths(bit);
+
+            startOfNextBeatyBit = bit.beats[0];
+        }
+
+        const finalBit = a.beatyBits[a.beatyBits.length - 1];
+        let finalBeatPos = finalBit.beats[finalBit.beats.length - 1];
+        const finalBeatLength = beatLengthAt(a, finalBeatPos);
+
+        if (a.trackLength - finalBeatPos <= finalBeatLength * 8) {
+
+            while (true) {
+
+                finalBeatPos += finalBeatLength;
+
+                if (finalBeatPos >= a.trackLength) break;
+
+                finalBit.beats.push(finalBeatPos);
+            }
+
+            updateBeatLengths(finalBit);
+        }
+    };
+
+    const addBeats = (list, start, stop, beatLength) => {
+
+        for (let pos = start; pos + beatLength * 0.5 < stop; pos += beatLength) list.push(pos);
+    };
+
+    /**
+     * GapFiller.FillGapsBetweenBeats: fills the gaps between beats with beats, evenly, or, for a
+     * gap of 16 beats or more, with the number of beats that best fits the magnitude scores, if
+     * any fits well.
+     */
+    const fillGapsBetweenBeats = (a) => {
+
+        const beats = a.beats;
+        const filled = [beats[0], beats[1]];
+
+        for (let i = 2; i < beats.length; i++) {
+
+            const next = beats[i];
+            const prev = beats[i - 1];
+
+            let beatsApart = toInt((next - prev) / a.initialBeatLength);
+
+            if (beatsApart > 1) {
+
+                beatsApart = toInt((next - prev) / beatLengthAt(a, prev));
+
+                if (beatsApart < 16) {
+
+                    const beatLength = (next - prev) / beatsApart;
+
+                    addBeats(filled, prev + beatLength, next, beatLength);
+                }
+                else {
+
+                    let zeroScore = 0;
+                    let zeroBeatLength = 0;
+                    let bestBeatLength = a.initialBeatLength;
+                    let bestScore = -Number.MAX_VALUE;
+
+                    const d = Math.trunc(beatsApart / 16);
+
+                    for (let numBeats = beatsApart - d; numBeats <= beatsApart + d; numBeats++) {
+
+                        if (numBeats < 1) continue;
+
+                        const beatLength = (next - prev) / numBeats;
+                        const score = getTweakScore2(a, numBeats, beatLength, prev + beatLength);
+
+                        if (score > bestScore) {
+
+                            bestScore = score;
+                            bestBeatLength = beatLength;
+                        }
+
+                        if (numBeats === beatsApart) {
+
+                            zeroScore = score;
+                            zeroBeatLength = beatLength;
+                        }
+                    }
+
+                    if (bestScore >= 0.2) {
+
+                        if (zeroScore * 1.5 >= bestScore) bestBeatLength = zeroBeatLength;
+
+                        addBeats(filled, prev + bestBeatLength, next, bestBeatLength);
+                    }
+                }
+            }
+
+            filled.push(next);
+        }
+
+        return filled;
+    };
+
+    /**
+     * GapFiller.FillWholeBarsBetweenBeats: fills each gap left between the (now whole-bar) beaty
+     * bits with whole bars of beats.
+     */
+    const fillWholeBarsBetweenBeats = (a) => {
+
+        const beats = a.beats;
+        const filled = [beats[0], beats[1]];
+
+        for (let i = 2; i < beats.length; i++) {
+
+            const next = beats[i];
+            const prev = beats[i - 1];
+
+            if (toInt((next - prev) / a.initialBeatLength) > 1) {
+
+                const bl = 0.5 * (beatLengthAt(a, next) + beatLengthAt(a, prev));
+                const beatsApart = toInt((next - prev) / bl / 4) * 4 + 1;
+                const beatLength = (next - prev) / beatsApart;
+
+                addBeats(filled, prev + beatLength, next, beatLength);
+            }
+
+            filled.push(next);
+        }
+
+        return filled;
+    };
+
+    // Splits the beats into beaty bits wherever there's a gap of more than 1.5 beats.
+    const beatyBitsFromBeats = (a) => {
+
+        const bits = [];
+        let current = null;
+
+        for (let i = 0; i < a.beats.length; i++) {
+
+            if (i === 0 || a.beats[i] - a.beats[i - 1] >= a.roughBeatLength * 1.5) {
+
+                if (current) bits.push(createBeatyBit(current));
+
+                current = [];
+            }
+
+            current.push(a.beats[i]);
+        }
+
+        if (current && current.length) bits.push(createBeatyBit(current));
+
+        return bits;
+    };
+
+    // Ends each beaty bit but the last on a whole bar.
+    const roundBeatyBitsToWholeBars = (a) => {
+
+        for (let i = 0; i < a.beatyBits.length - 1; i++) {
+
+            const bit = a.beatyBits[i];
+            const remove = bit.beats.length % 4;
+
+            if (remove) bit.beats.splice(bit.beats.length - remove, remove);
+
+            updateBeatLengths(bit);
+        }
+
+        a.beatyBits = a.beatyBits.filter(bit => bit.beats.length > 0);
+    };
+
+    /**
+     * The beats by index, including up to 16 (a whole number of bars) before the first and 16
+     * after the last, at the first and last 32 beats' average length, within the track.
+     *
+     * (BeatMap's loop for those after the last ran only while the index was at most 16, so added
+     * none to any track of more than 16 beats; this adds them, as DetermineRightPhrase expects.)
+     */
+    const generateExtendedBeats = (a) => {
+
+        const beats = a.beats;
+        const extended = new Map();
+
+        if (beats.length < 33) throw new AnalysisFailure("Not enough beats");
+
+        let bl = (beats[32] - beats[0]) / 32;
+        let ps = beats[0];
+        let before = [];
+
+        for (let ix = -1; ix >= -16; ix--) {
+
+            ps -= bl;
+
+            if (ps < 0) break;
+
+            before.push([ix, ps]);
+        }
+
+        // A whole number of bars before.
+        before = before.slice(0, before.length - before.length % 4);
+
+        for (const [ix, value] of before.reverse()) extended.set(ix, value);
+
+        beats.forEach((beat, index) => extended.set(index, beat));
+
+        bl = (beats[beats.length - 1] - beats[beats.length - 33]) / 32;
+        ps = beats[beats.length - 1];
+
+        for (let ix = beats.length; ix <= beats.length - 1 + 16; ix++) {
+
+            ps += bl;
+
+            if (ps >= a.trackLength) break;
+
+            extended.set(ix, ps);
+        }
+
+        a.extendedBeats = extended;
+        a.extendedFirst = before.length ? -before.length : 0;
+        a.extendedLast = Math.max(...extended.keys());
+    };
+
+    const determineBeatPositions = (a) => {
+
+        a.beatyBits = calculateBeatyBits(a);
+        determineBeatLengths(a);
+
+        correctOffBeatBeatyBits(a);
+        a.beats = flatten(a.beatyBits);
+        determineBeatLengths(a);
+
+        extendBeatyBitsStart(a);
+        a.beats = flatten(a.beatyBits);
+
+        extendBeatyBitsEnd(a);
+        a.beats = flatten(a.beatyBits);
+
+        a.beats = fillGapsBetweenBeats(a);
+        a.beatyBits = beatyBitsFromBeats(a);
+
+        roundBeatyBitsToWholeBars(a);
+        a.beats = flatten(a.beatyBits);
+
+        a.beats = fillWholeBarsBetweenBeats(a);
+        a.beatyBits = beatyBitsFromBeats(a);
+
+        if (a.beats.length < 64) throw new AnalysisFailure("Not enough beats (" + a.beats.length + ")");
+
+        generateExtendedBeats(a);
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // BpmDetector: the left and right phrases
+    // ---------------------------------------------------------------------------------------
+
+    // The phrase score, plus 1, at the extended beat, or 0 if there's none.
+    const getPh = (a, beatIndex, numBeats) => {
+
+        if (!a.extendedBeats.has(beatIndex)) return 0;
+
+        const pos = a.extendedBeats.get(beatIndex);
+
+        return getPhraseScore(a, pos, beatLengthAt(a, pos), numBeats) + 1;
+    };
+
+    // The beat length that best fits the extended beats from the start index for numBeats.
+    const determineBestBeatLength = (a, startIndex, numBeats) => {
+
+        const startPos = a.extendedBeats.get(startIndex);
+        const stopPos = a.extendedBeats.get(startIndex + numBeats);
+        const rough = (stopPos - startPos) / numBeats;
+
+        let best = rough;
+        let lowest = Number.MAX_VALUE;
+
+        for (let beatLength = rough - 1; beatLength < rough + 1; beatLength += 0.001) {
+
+            let distance = 0;
+
+            for (let i = 0; i < numBeats; i++) {
+
+                const d = a.extendedBeats.get(startIndex + i) - (startPos + i * beatLength);
+
+                distance += d * d;
+            }
+
+            if (distance < lowest) {
+
+                lowest = distance;
+                best = beatLength;
+            }
+        }
+
+        return best;
+    };
+
+    // The extended beats' indexes that start bars.
+    const barIndexes = (a) => {
+
+        const indexes = [];
+
+        for (let ix = a.extendedFirst; ix <= a.extendedLast; ix++) if (ix % 4 === 0) indexes.push(ix);
+
+        return indexes;
+    };
+
+    const makePhrase = (a, startIndex, stopIndex, numBeats) => {
+
+        const beatLength = determineBestBeatLength(a, startIndex, numBeats);
+        const phrase = new PosBpm(beatLength, a.extendedBeats.get(startIndex), a.extendedBeats.get(stopIndex));
+
+        return {
+            startIndex,
+            stopIndex,
+            beatLength,
+            startPos: phrase.startPos,
+            stopPos: phrase.stopPos,
+            firstHalfMelodyScore: getMelodyScore(a, phrase.startPos, phrase.midPos),
+            secondHalfMelodyScore: getMelodyScore(a, phrase.midPos, phrase.stopPos),
+            averageMagnitude: getAverage(a.fft.sliceMags, phrase.startPos, phrase.stopPos - phrase.startPos)
+        };
+    };
+
+    /**
+     * The left phrase, the incoming track's part of a mix: it ends on the bar, between the 64th
+     * and 192nd beats, most favoured by the 4 and 16-beat phrase scores and nearness to the start,
+     * and starts 8 to 64 beats before that, where the 4-beat phrase score is highest.
+     */
+    const determineLeftPhrase = (a) => {
+
+        const numBeats = a.beats.length;
+        const scores = new Map();
+
+        for (const key of barIndexes(a)) {
+
+            if (numBeats - key < 128) continue;
+
+            if (key < 64) continue;
+
+            if (key >= 64 * 3) break;
+
+            const score4 = getPh(a, key, 4);
+            const score16 = getPh(a, key, 16);
+
+            if (score4 > 0 && score16 > 0) scores.set(key, score4 * score16 / (100 * key / numBeats));
+        }
+
+        if (scores.size === 0) throw new AnalysisFailure("No mix-in found");
+
+        const phraseBeatIndex = entryWithMaxValue(scores);
+
+        let bestLength = MIX_BEATS;
+        let bestScore = 0;
+
+        for (let length = 8; length <= 64; length += 4) {
+
+            const score = getPh(a, phraseBeatIndex - length, 4);
+
+            if (score > bestScore) {
+
+                bestScore = score;
+                bestLength = length;
+            }
+        }
+
+        const startIndex = phraseBeatIndex - bestLength;
+
+        a.leftPhrase = makePhrase(a, startIndex, phraseBeatIndex, bestLength);
+    };
+
+    /**
+     * The right phrase, the outgoing track's part of a mix: it ends on the bar most favoured by
+     * the 4 and 16-beat phrase scores 64 beats before it and nearness to the end, and starts 8 to
+     * 64 beats before that (after the left phrase), where the 4-beat phrase score is highest.
+     */
+    const determineRightPhrase = (a) => {
+
+        const numBeats = a.beats.length;
+        const scores = new Map();
+
+        for (const key of barIndexes(a)) {
+
+            const score4 = getPh(a, key - 64, 4);
+            const score16 = getPh(a, key - 64, 16);
+
+            if (score4 > 0 && score16 > 0) {
+
+                const dist = 100 * (numBeats - key) / numBeats;
+
+                // BeatMap divides by the distance from the end, which is 0 or less at the last
+                // beat and beyond: those are left out, as they'd always win.
+                if (dist > 0) scores.set(key, score4 * score16 / dist);
+            }
+        }
+
+        if (scores.size === 0) throw new AnalysisFailure("No mix-out found");
+
+        const phraseBeatIndex = entryWithMaxValue(scores);
+
+        let bestLength = MIX_BEATS;
+        let bestScore = 0;
+
+        for (let length = 8; length <= 64; length += 4) {
+
+            const index = phraseBeatIndex - length;
+
+            if (!a.extendedBeats.has(index) || a.extendedBeats.get(index) <= a.leftPhrase.stopPos) break;
+
+            const score = getPh(a, index, 4);
+
+            if (score > bestScore) {
+
+                bestScore = score;
+                bestLength = length;
+            }
+        }
+
+        const startIndex = phraseBeatIndex - bestLength;
+        let fitBeats = bestLength;
+
+        if (phraseBeatIndex >= a.extendedLast) fitBeats -= (phraseBeatIndex - a.extendedLast) + 1;
+
+        if (!a.extendedBeats.has(startIndex) || !a.extendedBeats.has(phraseBeatIndex)) throw new AnalysisFailure("No mix-out found");
+
+        a.rightPhrase = makePhrase(a, startIndex, phraseBeatIndex, fitBeats);
+    };
+
+    const entryWithMaxValue = (map) => {
+
+        let bestKey = null;
+        let bestValue = -Infinity;
+
+        for (const [key, value] of map) {
+
+            if (value > bestValue) {
+
+                bestValue = value;
+                bestKey = key;
+            }
+        }
+
+        return bestKey;
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // Phrase starts across the track (not in BeatMap)
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Gets the beat indexes that start phrases: every 16 beats (4 bars), in step with the end of
+     * the left phrase if there is one (where the track's intro ends, as it's where the incoming
+     * track's mix ends), and otherwise from the downbeat that the 16-beat phrase scores favour
+     * most.  Every other one starts an 8-bar phrase: in step with the left phrase's end again, or
+     * else whichever half the scores favour.
+     */
+    const findPhraseStarts = (a, anchorIndex) => {
+
+        const numBeats = a.beats.length;
+        const sums = [0, 0, 0, 0];
+        const scores = new Map();
+
+        for (let index = 0; index < numBeats; index += 4) {
+
+            const score = getPh(a, index, 16) - 1;
+
+            scores.set(index, score);
+            sums[(index / 4) % 4] += score;
+        }
+
+        const hasAnchor = anchorIndex !== undefined && anchorIndex !== null;
+        const phase = hasAnchor ? ((anchorIndex / 4) % 4 + 4) % 4 : sums.indexOf(Math.max(...sums));
+        const starts = [];
+
+        for (let index = phase * 4; index < numBeats; index += 16) starts.push(index);
+
+        // The 8-bar phrases start at every other 4-bar one: whichever half scores more.
+        let even = 0;
+        let odd = 0;
+
+        starts.forEach((index, k) => { if (k % 2) odd += scores.get(index) || 0; else even += scores.get(index) || 0; });
+
+        const eightBarParity = hasAnchor
+            ? (Math.round((anchorIndex - phase * 4) / 16) % 2 + 2) % 2
+            : even >= odd ? 0 : 1;
+
+        return {
+            phraseStarts: starts,
+            eightBarStarts: starts.filter((_, k) => k % 2 === eightBarParity)
+        };
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // The waveform overview (not in BeatMap)
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Gets the waveform overview: OVERVIEW_RATE columns a second, each with its peak amplitude and
+     * the share of its magnitude that's low, mid and high frequency (for colouring), 0 to 255.
+     */
+    const buildOverview = (left, right, magnitudes) => {
+
+        const columnLength = SAMPLE_RATE / OVERVIEW_RATE;
+        const columnCount = Math.ceil(left.length / columnLength);
+        const overview = new Uint8Array(columnCount * 4);
+        const peaks = new Float32Array(columnCount);
+        const numSlices = Math.floor(magnitudes.length / NUM_FREQS);
+
+        let maxPeak = 0;
+
+        for (let c = 0; c < columnCount; c++) {
+
+            const start = Math.floor(c * columnLength);
+            const stop = Math.min(left.length, Math.floor((c + 1) * columnLength));
+            let peak = 0;
+
+            for (let i = start; i < stop; i++) {
+
+                const value = Math.abs(right ? (left[i] + right[i]) / 2 : left[i]);
+
+                if (value > peak) peak = value;
+            }
+
+            peaks[c] = peak;
+            maxPeak = Math.max(maxPeak, peak);
+        }
+
+        for (let c = 0; c < columnCount; c++) {
+
+            const s = Math.min(numSlices - 1, Math.floor(c * columnLength / SLICE_LENGTH));
+            let low = 0;
+            let mid = 0;
+            let high = 0;
+
+            if (s >= 0) {
+
+                for (let f = 1; f < NUM_FREQS; f++) {
+
+                    const value = magnitudes[s * NUM_FREQS + f];
+
+                    if (f < VLF_FREQ) low += value;
+                    else if (f < LF_FREQ) mid += value;
+                    else high += value * 2;
+                }
+            }
+
+            const total = low + mid + high || 1;
+
+            overview[c * 4] = Math.round(255 * Math.sqrt(peaks[c] / (maxPeak || 1)));
+            overview[c * 4 + 1] = Math.round(255 * low / total);
+            overview[c * 4 + 2] = Math.round(255 * mid / total);
+            overview[c * 4 + 3] = Math.round(255 * high / total);
+        }
+
+        return overview;
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // The whole analysis
+    // ---------------------------------------------------------------------------------------
+
+    const toSeconds = (slices) => slices * SLICE_LENGTH / SAMPLE_RATE;
+
+    /**
+     * Analyses a track.
+     *
+     * @param {Float32Array} left - The left channel, at 44.1 kHz.
+     * @param {Float32Array|null} right - The right channel, or null for a mono track.
+     * @param {object} options - tagBpm, the file's BPM tag if it has one; progress, called with
+     *   the fraction done.
+     */
+    const analyse = (left, right, options) => {
+
+        options = options || {};
+
+        const progress = options.progress || (() => { });
+        const duration = left.length / SAMPLE_RATE;
+        const magnitudes = getMagnitudes(left, right, progress);
+        const fft = buildFftData(magnitudes);
+
+        const result = {
+            version: VERSION,
+            duration: round(duration, 3),
+            bpm: null,
+            beats: [],
+            firstDownbeat: 0,
+            phraseStarts: [],
+            eightBarStarts: [],
+            mixIn: null,
+            mixOut: null,
+            warnings: [],
+            failure: null,
+            overviewRate: OVERVIEW_RATE,
+            overview: buildOverview(left, right, magnitudes)
+        };
+
+        let sliceMagsMax = 0;
+
+        for (let i = 0; i < fft.sliceMags.length; i++) sliceMagsMax = Math.max(sliceMagsMax, fft.sliceMags[i]);
+
+        let vlfMax = 0;
+
+        for (let i = 0; i < fft.vlfScores.length; i++) vlfMax = Math.max(vlfMax, fft.vlfScores[i]);
+
+        const a = {
+            fft,
+            trackLength: fft.trackLength,
+            sliceMagsMax,
+            beatyBitThreshold: Math.max(vlfMax / 2, 12),
+            warnings: result.warnings
+        };
+
+        try {
+
+            if (fft.trackLength < getBeatLength(MIN_BPM) * MIX_BEATS * 2) throw new AnalysisFailure("Too short");
+
+            determineInitialBpm(a, options.tagBpm || null);
+            progress(0.45);
+
+            determineBeatPositions(a);
+            progress(0.8);
+
+            result.beats = a.beats.map(beat => round(toSeconds(beat), 4));
+            result.bpm = round(getBpm(getMedian(getDifferences(a.beats))), 4);
+
+            const phrases = findPhraseStarts(a);
+
+            result.phraseStarts = phrases.phraseStarts;
+            result.eightBarStarts = phrases.eightBarStarts;
+
+            determineLeftPhrase(a);
+
+            const anchored = findPhraseStarts(a, a.leftPhrase.stopIndex);
+
+            result.phraseStarts = anchored.phraseStarts;
+            result.eightBarStarts = anchored.eightBarStarts;
+
+            determineRightPhrase(a);
+
+            const toMixPoint = (phrase) => ({
+                beatIndex: phrase.startIndex,
+                time: round(toSeconds(phrase.startPos), 4),
+                beats: phrase.stopIndex - phrase.startIndex,
+                bpm: round(getBpm(phrase.beatLength), 4),
+                firstHalfMelodyScore: phrase.firstHalfMelodyScore,
+                secondHalfMelodyScore: phrase.secondHalfMelodyScore
+            });
+
+            result.mixIn = toMixPoint(a.leftPhrase);
+            result.mixOut = toMixPoint(a.rightPhrase);
+
+            // The mix-out's BPM is that of its phrase: BeatMap mixes at the phrases' own beat
+            // lengths, fitted to their beats to 0.001 of a slice.
+            result.bpm = result.mixOut.bpm || result.bpm;
+        }
+        catch (error) {
+
+            if (!(error instanceof AnalysisFailure)) throw error;
+
+            result.failure = error.message;
+
+            if (a.beats && a.beats.length && !result.beats.length) {
+
+                result.beats = a.beats.map(beat => round(toSeconds(beat), 4));
+                result.bpm = round(getBpm(getMedian(getDifferences(a.beats))), 4);
+            }
+        }
+
+        progress(1);
+
+        return result;
+    };
+
+    /**
+     * Moves an analysis's downbeats by a number of beats, as when it's been corrected by hand:
+     * the first downbeat, the phrase starts and the mix points.
+     */
+    const shiftDownbeats = (analysis, beats) => {
+
+        const count = analysis.beats.length;
+        const shift = (index) => index + beats;
+
+        analysis.firstDownbeat = ((analysis.firstDownbeat + beats) % 4 + 4) % 4;
+        analysis.phraseStarts = analysis.phraseStarts.map(shift).filter(index => index >= 0 && index < count);
+        analysis.eightBarStarts = (analysis.eightBarStarts || []).map(shift).filter(index => index >= 0 && index < count);
+
+        for (const key of ["mixIn", "mixOut"]) {
+
+            const point = analysis[key];
+
+            if (point) {
+
+                point.beatIndex = Math.max(0, Math.min(count - 1, point.beatIndex + beats));
+                point.time = analysis.beats[point.beatIndex];
+            }
+        }
+
+        return analysis;
+    };
+
+    root.TemperAnalysis = {
+        VERSION,
+        SAMPLE_RATE,
+        analyse,
+        shiftDownbeats
+    };
+
+})(typeof self !== "undefined" ? self : this);

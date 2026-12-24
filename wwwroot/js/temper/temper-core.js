@@ -1,0 +1,1622 @@
+/**
+ * Temper's core, under window.Temper:
+ *
+ * - Temper.Events, its messages on Ren's message bus: the library, an analysis, the queue, the
+ *   playlists or the player's state has changed, or the background analysis has moved on.
+ * - Temper.Store, the browser's IndexedDB database it keeps everything in, so that nothing is
+ *   worked out twice: the music folders (their handles), the tracks' tags, their analyses (beats,
+ *   downbeats, phrases, mix points and waveform), the playlists, the test cases and the settings.
+ * - Temper.Tags, which reads the title, artist, album, genre, BPM and so on from MP3 (ID3), M4A
+ *   (MP4), FLAC and Ogg files.
+ * - Temper.Library, the music folders on this computer, and the tracks found in them, which it
+ *   reads with the File System Access API (or, where the browser hasn't got it, from folders
+ *   chosen each visit), and the background analysis of the tracks.
+ *
+ * The audio files never leave this computer: they're read by the browser, from the folders the
+ * user chooses, and analysed on a worker.
+ */
+(() => {
+
+    "use strict";
+
+    const Temper = window.Temper = window.Temper || {};
+
+    // -------------------------------------------------------------------------------------------
+    // Events
+    // -------------------------------------------------------------------------------------------
+
+    // The tracks or folders have changed; a track has been analysed (or its analysis corrected);
+    // the background analysis has moved on, as its status says; the queue has changed; the
+    // playlists have changed; the player has started, stopped, paused or begun a mix; the test
+    // cases have changed.
+    const EVENTS = {
+        temperLibraryChanged: Ren.MessageBus.createMessageType([]),
+        temperTrackAnalysed: Ren.MessageBus.createMessageType(["trackId"]),
+        temperAnalysisProgress: Ren.MessageBus.createMessageType(["status"]),
+        temperQueueChanged: Ren.MessageBus.createMessageType([]),
+        temperPlaylistsChanged: Ren.MessageBus.createMessageType([]),
+        temperPlayerChanged: Ren.MessageBus.createMessageType([]),
+        temperTestCasesChanged: Ren.MessageBus.createMessageType([])
+    };
+
+    Object.assign(Ren.Messages.Events, EVENTS);
+    Ren.MessageBus.populateMessageNames(EVENTS);
+
+    Temper.Events = Ren.Messages.Events;
+
+    // -------------------------------------------------------------------------------------------
+    // Store
+    // -------------------------------------------------------------------------------------------
+
+    Temper.Store = (() => {
+
+        const DATABASE_NAME = "Temper";
+        const DATABASE_VERSION = 1;
+
+        let opening = null;
+
+        const open = () => {
+
+            opening ??= new Promise((resolve, reject) => {
+
+                const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+
+                request.onupgradeneeded = () => {
+
+                    const db = request.result;
+
+                    db.createObjectStore("folders", { keyPath: "id", autoIncrement: true });
+                    db.createObjectStore("tracks", { keyPath: "id" });
+                    db.createObjectStore("analyses", { keyPath: "trackId" });
+                    db.createObjectStore("playlists", { keyPath: "id", autoIncrement: true });
+                    db.createObjectStore("testCases", { keyPath: "trackId" });
+                    db.createObjectStore("settings", { keyPath: "key" });
+                };
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+
+            return opening;
+        };
+
+        const run = async (storeName, mode, action) => {
+
+            const db = await open();
+
+            return new Promise((resolve, reject) => {
+
+                const transaction = db.transaction(storeName, mode);
+                const request = action(transaction.objectStore(storeName));
+
+                transaction.oncomplete = () => resolve(request?.result);
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
+            });
+        };
+
+        const get = (storeName, key) => run(storeName, "readonly", store => store.get(key));
+        const getAll = (storeName) => run(storeName, "readonly", store => store.getAll());
+        const put = (storeName, value) => run(storeName, "readwrite", store => store.put(value));
+        const remove = (storeName, key) => run(storeName, "readwrite", store => store.delete(key));
+
+        // Puts many values in one transaction.
+        const putAll = (storeName, values) => run(storeName, "readwrite", store => {
+
+            values.forEach(value => store.put(value));
+
+            return null;
+        });
+
+        // Deletes many keys in one transaction.
+        const removeAll = (storeName, keys) => run(storeName, "readwrite", store => {
+
+            keys.forEach(key => store.delete(key));
+
+            return null;
+        });
+
+        const getSetting = async (key, defaultValue) => {
+
+            const entry = await get("settings", key);
+
+            return entry === undefined ? defaultValue : entry.value;
+        };
+
+        const setSetting = (key, value) => put("settings", { key, value });
+
+        return { get, getAll, put, putAll, remove, removeAll, getSetting, setSetting };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Tags
+    // -------------------------------------------------------------------------------------------
+
+    Temper.Tags = (() => {
+
+        // The ID3v1 genres, by number, for ID3v2 genres such as "(17)" and MP4's gnre.
+        const GENRES = ("Blues,Classic Rock,Country,Dance,Disco,Funk,Grunge,Hip-Hop,Jazz,Metal,New Age," +
+            "Oldies,Other,Pop,R&B,Rap,Reggae,Rock,Techno,Industrial,Alternative,Ska,Death Metal,Pranks," +
+            "Soundtrack,Euro-Techno,Ambient,Trip-Hop,Vocal,Jazz+Funk,Fusion,Trance,Classical,Instrumental," +
+            "Acid,House,Game,Sound Clip,Gospel,Noise,Alternative Rock,Bass,Soul,Punk,Space,Meditative," +
+            "Instrumental Pop,Instrumental Rock,Ethnic,Gothic,Darkwave,Techno-Industrial,Electronic," +
+            "Pop-Folk,Eurodance,Dream,Southern Rock,Comedy,Cult,Gangsta,Top 40,Christian Rap,Pop/Funk," +
+            "Jungle,Native American,Cabaret,New Wave,Psychedelic,Rave,Showtunes,Trailer,Lo-Fi,Tribal," +
+            "Acid Punk,Acid Jazz,Polka,Retro,Musical,Rock & Roll,Hard Rock").split(",");
+
+        const readBytes = async (file, start, length) =>
+            new Uint8Array(await file.slice(start, start + length).arrayBuffer());
+
+        const latin1 = (bytes) => {
+
+            let text = "";
+
+            for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+
+            return text;
+        };
+
+        const utf8 = new TextDecoder("utf-8");
+
+        const cleanText = (text) => (text || "").replace(/\0+$/g, "").replace(/\0/g, " / ").trim();
+
+        const parseGenre = (genre) => {
+
+            genre = cleanText(genre);
+
+            // "(17)", "(17)Rock" or "17".
+            const match = /^\((\d+)\)(.*)$/.exec(genre) || /^(\d+)$/.exec(genre);
+
+            if (match) return (match[2] && match[2].trim()) || GENRES[+match[1]] || genre;
+
+            return genre;
+        };
+
+        const parseNumber = (text) => {
+
+            const value = parseFloat(String(text || "").replace(",", "."));
+
+            return isFinite(value) && value > 0 ? value : null;
+        };
+
+        // ---- ID3v2 ----
+
+        const decodeId3Text = (bytes) => {
+
+            if (bytes.length === 0) return "";
+
+            const encoding = bytes[0];
+            const body = bytes.subarray(1);
+
+            if (encoding === 0) return cleanText(latin1(body));
+
+            if (encoding === 3) return cleanText(utf8.decode(body));
+
+            if (encoding === 1 || encoding === 2) {
+
+                let littleEndian = encoding === 1;
+                let start = 0;
+
+                if (body.length >= 2 && body[0] === 0xFF && body[1] === 0xFE) { littleEndian = true; start = 2; }
+                else if (body.length >= 2 && body[0] === 0xFE && body[1] === 0xFF) { littleEndian = false; start = 2; }
+
+                let text = "";
+
+                for (let i = start; i + 1 < body.length; i += 2) {
+
+                    const code = littleEndian ? body[i] | (body[i + 1] << 8) : (body[i] << 8) | body[i + 1];
+
+                    // A BOM in the middle starts another string of a multi-valued frame.
+                    if (code === 0xFEFF) continue;
+
+                    text += String.fromCharCode(code);
+                }
+
+                return cleanText(text);
+            }
+
+            return "";
+        };
+
+        const synchsafe = (bytes, offset) =>
+            (bytes[offset] << 21) | (bytes[offset + 1] << 14) | (bytes[offset + 2] << 7) | bytes[offset + 3];
+
+        const readId3v2 = async (file, tags) => {
+
+            const header = await readBytes(file, 0, 10);
+
+            if (latin1(header.subarray(0, 3)) !== "ID3") return false;
+
+            const version = header[3];
+            const size = synchsafe(header, 6);
+            const bytes = await readBytes(file, 10, Math.min(size, 4 * 1024 * 1024));
+
+            const frameNames = version === 2
+                ? { TT2: "title", TP1: "artist", TP2: "albumArtist", TAL: "album", TCO: "genre", TBP: "bpm", TRK: "trackNumber", TYE: "year" }
+                : { TIT2: "title", TPE1: "artist", TPE2: "albumArtist", TALB: "album", TCON: "genre", TBPM: "bpm", TRCK: "trackNumber", TYER: "year", TDRC: "year" };
+
+            const idLength = version === 2 ? 3 : 4;
+            const headerLength = version === 2 ? 6 : 10;
+
+            let offset = 0;
+
+            // An extended header is skipped.
+            if (version >= 3 && (header[5] & 0x40)) {
+
+                offset = version === 4 ? synchsafe(bytes, 0) : ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) + 4;
+            }
+
+            while (offset + headerLength <= bytes.length) {
+
+                const id = latin1(bytes.subarray(offset, offset + idLength));
+
+                if (!/^[A-Z0-9]+$/.test(id)) break;
+
+                const frameSize = version === 2
+                    ? (bytes[offset + 3] << 16) | (bytes[offset + 4] << 8) | bytes[offset + 5]
+                    : version === 4
+                        ? synchsafe(bytes, offset + 4)
+                        : ((bytes[offset + 4] << 24) | (bytes[offset + 5] << 16) | (bytes[offset + 6] << 8) | bytes[offset + 7]) >>> 0;
+
+                const start = offset + headerLength;
+
+                if (frameSize <= 0 || start + frameSize > bytes.length) break;
+
+                const name = frameNames[id];
+
+                if (name && !tags[name]) tags[name] = decodeId3Text(bytes.subarray(start, start + frameSize));
+
+                offset = start + frameSize;
+            }
+
+            return true;
+        };
+
+        const readId3v1 = async (file, tags) => {
+
+            if (file.size < 128) return;
+
+            const bytes = await readBytes(file, file.size - 128, 128);
+
+            if (latin1(bytes.subarray(0, 3)) !== "TAG") return;
+
+            const field = (start, length) => cleanText(latin1(bytes.subarray(start, start + length)));
+
+            tags.title ||= field(3, 30);
+            tags.artist ||= field(33, 30);
+            tags.album ||= field(63, 30);
+            tags.year ||= field(93, 4);
+
+            if (!tags.genre && bytes[127] < GENRES.length) tags.genre = GENRES[bytes[127]];
+        };
+
+        // ---- MP4 ----
+
+        const readUint32 = (bytes, offset) =>
+            ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
+
+        // Finds the atoms in bytes[start, stop), as { type, start (of the body), stop }.
+        const atoms = (bytes, start, stop) => {
+
+            const result = [];
+            let offset = start;
+
+            while (offset + 8 <= stop) {
+
+                let size = readUint32(bytes, offset);
+                const type = latin1(bytes.subarray(offset + 4, offset + 8));
+                let headerSize = 8;
+
+                if (size === 1) {
+
+                    size = readUint32(bytes, offset + 12) + readUint32(bytes, offset + 8) * 4294967296;
+                    headerSize = 16;
+                }
+                else if (size === 0) {
+
+                    size = stop - offset;
+                }
+
+                if (size < headerSize) break;
+
+                result.push({ type, start: offset + headerSize, stop: Math.min(stop, offset + size) });
+                offset += size;
+            }
+
+            return result;
+        };
+
+        const readMp4 = async (file, tags) => {
+
+            // The top-level atoms are walked by their headers alone, as the media data is large and
+            // the moov atom, which has the tags, may be at either end.
+            let offset = 0;
+            let moov = null;
+
+            while (offset + 8 <= file.size) {
+
+                const header = await readBytes(file, offset, 16);
+                let size = readUint32(header, 0);
+                const type = latin1(header.subarray(4, 8));
+
+                if (offset === 0 && type !== "ftyp") return false;
+
+                if (size === 1) size = readUint32(header, 12) + readUint32(header, 8) * 4294967296;
+                else if (size === 0) size = file.size - offset;
+
+                if (size < 8) break;
+
+                if (type === "moov") {
+
+                    moov = await readBytes(file, offset, Math.min(size, 16 * 1024 * 1024));
+                    break;
+                }
+
+                offset += size;
+            }
+
+            if (!moov) return true;
+
+            const find = (start, stop, path) => {
+
+                let range = { start, stop };
+
+                for (const type of path) {
+
+                    const atom = atoms(moov, range.start, range.stop).find(item => item.type === type);
+
+                    if (!atom) return null;
+
+                    // The meta atom has a version and flags before its children.
+                    range = { start: atom.start + (type === "meta" ? 4 : 0), stop: atom.stop };
+                }
+
+                return range;
+            };
+
+            const mvhd = find(8, moov.length, ["mvhd"]);
+
+            if (mvhd) {
+
+                const version = moov[mvhd.start];
+                const timescale = readUint32(moov, mvhd.start + (version === 1 ? 20 : 12));
+                const duration = version === 1
+                    ? readUint32(moov, mvhd.start + 24) * 4294967296 + readUint32(moov, mvhd.start + 28)
+                    : readUint32(moov, mvhd.start + 16);
+
+                if (timescale) tags.duration = duration / timescale;
+            }
+
+            const ilst = find(8, moov.length, ["udta", "meta", "ilst"]);
+
+            if (!ilst) return true;
+
+            const names = { "\u00A9nam": "title", "\u00A9ART": "artist", "aART": "albumArtist", "\u00A9alb": "album", "\u00A9gen": "genre", "\u00A9day": "year" };
+
+            for (const item of atoms(moov, ilst.start, ilst.stop)) {
+
+                // The type is read as Latin-1, so © (0xA9) reads as \u00A9.
+                const data = atoms(moov, item.start, item.stop).find(atom => atom.type === "data");
+
+                if (!data) continue;
+
+                const value = moov.subarray(data.start + 8, data.stop);
+
+                if (names[item.type]) {
+
+                    tags[names[item.type]] ||= cleanText(utf8.decode(value));
+                }
+                else if (item.type === "tmpo" && value.length >= 2) {
+
+                    tags.bpm ||= String((value[0] << 8) | value[1]);
+                }
+                else if (item.type === "trkn" && value.length >= 4) {
+
+                    tags.trackNumber ||= String((value[2] << 8) | value[3]);
+                }
+                else if (item.type === "gnre" && value.length >= 2) {
+
+                    tags.genre ||= GENRES[((value[0] << 8) | value[1]) - 1] || "";
+                }
+            }
+
+            return true;
+        };
+
+        // ---- Vorbis comments (FLAC and Ogg) ----
+
+        const readVorbisComments = (bytes, offset, tags) => {
+
+            const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+            if (offset + 4 > bytes.length) return;
+
+            const vendorLength = view.getUint32(offset, true);
+
+            offset += 4 + vendorLength;
+
+            if (offset + 4 > bytes.length) return;
+
+            const count = view.getUint32(offset, true);
+
+            offset += 4;
+
+            const names = { TITLE: "title", ARTIST: "artist", ALBUMARTIST: "albumArtist", ALBUM: "album", GENRE: "genre", BPM: "bpm", TEMPO: "bpm", TRACKNUMBER: "trackNumber", DATE: "year" };
+
+            for (let i = 0; i < count && offset + 4 <= bytes.length; i++) {
+
+                const length = view.getUint32(offset, true);
+
+                offset += 4;
+
+                const comment = utf8.decode(bytes.subarray(offset, Math.min(bytes.length, offset + length)));
+
+                offset += length;
+
+                const equals = comment.indexOf("=");
+
+                if (equals < 0) continue;
+
+                const name = names[comment.substring(0, equals).toUpperCase()];
+
+                if (name && !tags[name]) tags[name] = cleanText(comment.substring(equals + 1));
+            }
+        };
+
+        const readFlac = async (file, tags) => {
+
+            const bytes = await readBytes(file, 0, Math.min(file.size, 1024 * 1024));
+
+            if (latin1(bytes.subarray(0, 4)) !== "fLaC") return false;
+
+            let offset = 4;
+
+            while (offset + 4 <= bytes.length) {
+
+                const isLast = (bytes[offset] & 0x80) !== 0;
+                const type = bytes[offset] & 0x7F;
+                const length = (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+                const start = offset + 4;
+
+                if (type === 0 && start + 18 <= bytes.length) {
+
+                    const sampleRate = (bytes[start + 10] << 12) | (bytes[start + 11] << 4) | (bytes[start + 12] >> 4);
+                    const totalSamples = (bytes[start + 13] & 0x0F) * 4294967296 + readUint32(bytes, start + 14);
+
+                    if (sampleRate) tags.duration = totalSamples / sampleRate;
+                }
+                else if (type === 4) {
+
+                    readVorbisComments(bytes.subarray(start, start + length), 0, tags);
+                }
+
+                if (isLast) break;
+
+                offset = start + length;
+            }
+
+            return true;
+        };
+
+        const readOgg = async (file, tags) => {
+
+            const bytes = await readBytes(file, 0, Math.min(file.size, 256 * 1024));
+
+            if (latin1(bytes.subarray(0, 4)) !== "OggS") return false;
+
+            const text = latin1(bytes);
+
+            for (const marker of ["\x03vorbis", "OpusTags"]) {
+
+                const index = text.indexOf(marker);
+
+                if (index >= 0) {
+
+                    readVorbisComments(bytes, index + marker.length, tags);
+                    break;
+                }
+            }
+
+            return true;
+        };
+
+        /**
+         * Reads a file's tags.  What a file hasn't got is guessed from its path, as music
+         * libraries are usually laid out as Artist/Album/NN Title.
+         *
+         * @returns {object} title, artist, albumArtist, album, genre, year, trackNumber, bpm (the
+         *   tag's, a number or null) and duration (seconds, or null where it isn't known until
+         *   the track is decoded).
+         */
+        const read = async (file, path) => {
+
+            const tags = {};
+
+            try {
+
+                const extension = path.split(".").pop().toLowerCase();
+
+                if (extension === "flac") await readFlac(file, tags);
+                else if (extension === "ogg" || extension === "oga" || extension === "opus") await readOgg(file, tags);
+                else if (["m4a", "mp4", "aac", "alac", "m4b"].includes(extension) && await readMp4(file, tags)) { /* read */ }
+                else {
+
+                    await readId3v2(file, tags);
+                    await readId3v1(file, tags);
+                }
+            }
+            catch (error) {
+
+                console.warn("Temper couldn't read the tags of " + path, error);
+            }
+
+            const parts = path.split("/");
+            const fileName = parts[parts.length - 1].replace(/\.[^.]+$/, "");
+
+            return {
+                title: tags.title || fileName.replace(/^\d+[-. ]+/, ""),
+                artist: tags.artist || tags.albumArtist || (parts.length >= 3 ? parts[parts.length - 3] : ""),
+                albumArtist: tags.albumArtist || "",
+                album: tags.album || (parts.length >= 2 ? parts[parts.length - 2] : ""),
+                genre: parseGenre(tags.genre),
+                year: (tags.year || "").substring(0, 4),
+                trackNumber: parseInt(tags.trackNumber, 10) || null,
+                tagBpm: parseNumber(tags.bpm),
+                duration: tags.duration || null
+            };
+        };
+
+        return { read };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Library
+    // -------------------------------------------------------------------------------------------
+
+    Temper.Library = (() => {
+
+        const AUDIO_EXTENSIONS = ["mp3", "m4a", "mp4", "aac", "flac", "wav", "ogg", "oga", "opus", "webm", "m4b", "aif", "aiff"];
+
+        // The tracks, by id (folderId:path), as stored.
+        const tracks = new Map();
+
+        // Where each track's file is this visit: its FileSystemFileHandle, or a File chosen
+        // through the folder input.
+        const fileSources = new Map();
+
+        let folders = [];
+
+        // The folders whose handles need the user's permission again before they can be read.
+        let foldersNeedingPermission = [];
+
+        let isScanning = false;
+
+        const isAudioFile = (name) => AUDIO_EXTENSIONS.includes(name.split(".").pop().toLowerCase());
+
+        const getTrack = (trackId) => tracks.get(trackId) || null;
+
+        const getTracks = () => Array.from(tracks.values());
+
+        const getFolders = () => folders;
+
+        const getFoldersNeedingPermission = () => foldersNeedingPermission;
+
+        /**
+         * Gets a value indicating whether the track's file can be read this visit.
+         */
+        const isAvailable = (trackId) => fileSources.has(trackId);
+
+        const getFile = async (trackId) => {
+
+            const source = fileSources.get(trackId);
+
+            if (!source) throw new Error("This track's folder isn't connected.  Add the folder again to play it.");
+
+            return source instanceof File ? source : source.getFile();
+        };
+
+        const getStamp = (file) => file.size + ":" + file.lastModified;
+
+        // Gets a value indicating whether the browser can keep folders between visits.
+        const canKeepFolders = () => typeof window.showDirectoryPicker === "function";
+
+        // Notified at most every 300 ms, as a scan adds tracks quickly.
+        const notifyChanged = (() => {
+
+                let timer = null;
+
+                return () => {
+
+                    clearTimeout(timer);
+                    timer = setTimeout(() => Temper.Events.temperLibraryChanged.notify(), 300);
+                };
+            })();
+
+        /**
+         * Adds a track found in a folder, reading its tags if it's new or its file has changed.
+         */
+        const addFoundTrack = async (folder, path, file, source, found, changed) => {
+
+            const id = folder.id + ":" + path;
+            const stamp = getStamp(file);
+
+            found.add(id);
+            fileSources.set(id, source);
+
+            const existing = tracks.get(id);
+
+            if (existing && existing.stamp === stamp) return;
+
+            const tags = await Temper.Tags.read(file, path);
+
+            const track = {
+                ...existing,
+                ...tags,
+                id,
+                folderId: folder.id,
+                path,
+                stamp,
+                addedOn: existing?.addedOn || Date.now(),
+
+                // The analysis is redone for a changed file.
+                analysedVersion: existing && existing.stamp === stamp ? existing.analysedVersion : null,
+                bpm: existing && existing.stamp === stamp ? existing.bpm : null,
+                duration: tags.duration || (existing && existing.stamp === stamp ? existing.duration : null)
+            };
+
+            tracks.set(id, track);
+            changed.push(track);
+
+            if (changed.length >= 50) {
+
+                await Temper.Store.putAll("tracks", changed.splice(0));
+                notifyChanged();
+            }
+        };
+
+        const scanDirectory = async (folder, directory, prefix, found, changed) => {
+
+            for await (const entry of directory.values()) {
+
+                const path = prefix + entry.name;
+
+                if (entry.kind === "directory") {
+
+                    await scanDirectory(folder, entry, path + "/", found, changed);
+                }
+                else if (isAudioFile(entry.name)) {
+
+                    try {
+
+                        await addFoundTrack(folder, path, await entry.getFile(), entry, found, changed);
+                    }
+                    catch (error) {
+
+                        console.warn("Temper couldn't read " + path, error);
+                    }
+                }
+            }
+        };
+
+        /**
+         * Takes out of the library those of the folder's tracks that weren't found in it.
+         */
+        const removeMissing = async (folder, found) => {
+
+            const missing = getTracks().filter(track => track.folderId === folder.id && !found.has(track.id)).map(track => track.id);
+
+            missing.forEach(id => tracks.delete(id));
+
+            if (missing.length) {
+
+                await Temper.Store.removeAll("tracks", missing);
+                await Temper.Store.removeAll("analyses", missing);
+            }
+        };
+
+        const scanFolder = async (folder) => {
+
+            const found = new Set();
+            const changed = [];
+
+            Temper.Events.temperAnalysisProgress.notify({ text: "Reading " + folder.name + "…" });
+
+            await scanDirectory(folder, folder.handle, "", found, changed);
+            await Temper.Store.putAll("tracks", changed);
+            await removeMissing(folder, found);
+        };
+
+        /**
+         * Reads every connected folder again, for tracks added, changed or removed.
+         */
+        const rescan = async () => {
+
+            if (isScanning) return;
+
+            isScanning = true;
+
+            try {
+
+                for (const folder of folders) {
+
+                    if (!folder.handle) continue;
+
+                    const permission = await folder.handle.queryPermission({ mode: "read" });
+
+                    if (permission === "granted") await scanFolder(folder);
+                }
+            }
+            finally {
+
+                isScanning = false;
+                notifyChanged();
+                Temper.Analyser.start();
+            }
+        };
+
+        /**
+         * Asks for permission to read the folders again, which the browser only allows in
+         * answer to a click, and reads those it's given.
+         */
+        const reconnect = async () => {
+
+            for (const folder of foldersNeedingPermission.slice()) {
+
+                if (await folder.handle.requestPermission({ mode: "read" }) === "granted") {
+
+                    foldersNeedingPermission = foldersNeedingPermission.filter(item => item !== folder);
+                }
+            }
+
+            notifyChanged();
+            await rescan();
+        };
+
+        /**
+         * Asks the user for a folder of music, and adds it to the library.
+         */
+        const addFolder = async () => {
+
+            if (canKeepFolders()) {
+
+                let handle;
+
+                try {
+
+                    handle = await window.showDirectoryPicker({ id: "temper-music", mode: "read" });
+                }
+                catch (error) {
+
+                    // Cancelled.
+                    if (error.name === "AbortError") return;
+
+                    throw error;
+                }
+
+                // The same folder added again is read again instead.
+                for (const folder of folders) {
+
+                    if (folder.handle && await folder.handle.isSameEntry(handle)) {
+
+                        await rescan();
+                        return;
+                    }
+                }
+
+                const folder = { name: handle.name, handle };
+
+                folder.id = await Temper.Store.put("folders", folder);
+                folders.push(folder);
+
+                isScanning = true;
+
+                try {
+
+                    await scanFolder(folder);
+                }
+                finally {
+
+                    isScanning = false;
+                    notifyChanged();
+                    Temper.Analyser.start();
+                }
+
+                return;
+            }
+
+            // Without the File System Access API, the folder is chosen through a file input, and
+            // its files can only be read this visit.
+            const input = document.createElement("input");
+
+            input.type = "file";
+            input.webkitdirectory = true;
+            input.multiple = true;
+
+            input.addEventListener("change", async () => {
+
+                const files = Array.from(input.files).filter(file => isAudioFile(file.name));
+
+                if (files.length === 0) return;
+
+                const name = (files[0].webkitRelativePath || files[0].name).split("/")[0];
+                let folder = folders.find(item => !item.handle && item.name === name);
+
+                if (!folder) {
+
+                    folder = { name, handle: null };
+                    folder.id = await Temper.Store.put("folders", folder);
+                    folders.push(folder);
+                }
+
+                const found = new Set();
+                const changed = [];
+
+                for (const file of files) {
+
+                    const path = (file.webkitRelativePath || file.name).split("/").slice(1).join("/") || file.name;
+
+                    await addFoundTrack(folder, path, file, file, found, changed);
+                }
+
+                await Temper.Store.putAll("tracks", changed);
+                await removeMissing(folder, found);
+
+                notifyChanged();
+                Temper.Analyser.start();
+            });
+
+            input.click();
+        };
+
+        /**
+         * Takes a folder, and its tracks, out of the library.
+         */
+        const removeFolder = async (folderId) => {
+
+            folders = folders.filter(folder => folder.id !== folderId);
+            foldersNeedingPermission = foldersNeedingPermission.filter(folder => folder.id !== folderId);
+
+            const ids = getTracks().filter(track => track.folderId === folderId).map(track => track.id);
+
+            ids.forEach(id => { tracks.delete(id); fileSources.delete(id); });
+
+            await Temper.Store.remove("folders", folderId);
+            await Temper.Store.removeAll("tracks", ids);
+            await Temper.Store.removeAll("analyses", ids);
+
+            notifyChanged();
+        };
+
+        /**
+         * Updates a track's stored details, such as its BPM once it's been analysed.
+         */
+        const updateTrack = async (trackId, changes) => {
+
+            const track = tracks.get(trackId);
+
+            if (!track) return;
+
+            Object.assign(track, changes);
+            await Temper.Store.put("tracks", track);
+            notifyChanged();
+        };
+
+        /**
+         * Loads the library as it was stored, and then reads the folders it can for changes.
+         */
+        const load = async () => {
+
+            folders = await Temper.Store.getAll("folders");
+
+            for (const track of await Temper.Store.getAll("tracks")) tracks.set(track.id, track);
+
+            foldersNeedingPermission = [];
+
+            for (const folder of folders) {
+
+                if (folder.handle && await folder.handle.queryPermission({ mode: "read" }) !== "granted") {
+
+                    foldersNeedingPermission.push(folder);
+                }
+            }
+
+            Temper.Events.temperLibraryChanged.notify();
+
+            await rescan();
+        };
+
+        return {
+            load,
+            rescan,
+            reconnect,
+            addFolder,
+            removeFolder,
+            updateTrack,
+            getTrack,
+            getTracks,
+            getFolders,
+            getFoldersNeedingPermission,
+            getFile,
+            isAvailable,
+            canKeepFolders
+        };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Decoding
+    // -------------------------------------------------------------------------------------------
+
+    /**
+     * Decodes tracks into AudioBuffers, at 44.1 kHz (the rate both the analysis and the player
+     * work at), keeping the few most recently used, as each is tens of megabytes.
+     */
+    Temper.Decoder = (() => {
+
+        const CACHE_SIZE = 4;
+
+        const cache = new Map();
+        const decoding = new Map();
+
+        let context = null;
+
+        // Decoding works on a context that hasn't been allowed to play yet, so one is made for
+        // it at once, at the rate the player uses (see Temper.Player).
+        const getContext = () => {
+
+            context ??= Temper.Player.getContext();
+
+            return context;
+        };
+
+        const remember = (trackId, buffer) => {
+
+            cache.delete(trackId);
+            cache.set(trackId, buffer);
+
+            while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value);
+        };
+
+        /**
+         * Gets the track's audio.  With { keep: false } (for the background analysis), it isn't
+         * kept for playing.
+         */
+        const decode = (trackId, options) => {
+
+            const keep = !options || options.keep !== false;
+
+            if (cache.has(trackId)) {
+
+                const buffer = cache.get(trackId);
+
+                remember(trackId, buffer);
+
+                return Promise.resolve(buffer);
+            }
+
+            if (decoding.has(trackId)) return decoding.get(trackId);
+
+            const promise = (async () => {
+
+                try {
+
+                    const file = await Temper.Library.getFile(trackId);
+                    const data = await file.arrayBuffer();
+                    const buffer = await getContext().decodeAudioData(data);
+
+                    if (keep) remember(trackId, buffer);
+
+                    return buffer;
+                }
+                finally {
+
+                    decoding.delete(trackId);
+                }
+            })();
+
+            decoding.set(trackId, promise);
+
+            return promise;
+        };
+
+        const isDecoded = (trackId) => cache.has(trackId);
+
+        return { decode, isDecoded };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Analyser
+    // -------------------------------------------------------------------------------------------
+
+    /**
+     * Analyses the tracks, on a worker, one at a time: first those asked for (the playing and
+     * queued tracks), and then, in the background, the rest of the library.  Each analysis is
+     * stored, and isn't redone unless the file changes, the analysis is improved (its VERSION goes
+     * up) or it's asked to be.
+     */
+    Temper.Analyser = (() => {
+
+        const WORKER_URL = "/js/temper/temper-analysis-worker.js";
+
+        // The analysis's version, which must match temper-analysis.js's VERSION.  The page
+        // doesn't load that script, so it's repeated here.
+        const VERSION = 2;
+
+        let worker = null;
+        let nextId = 1;
+        const pending = new Map();
+
+        // The tracks asked for, in order, ahead of the background analysis.
+        const priority = [];
+
+        // Cached analyses, by track id.
+        const analyses = new Map();
+
+        let isRunning = false;
+        let isBackgroundEnabled = true;
+        let currentTrackId = null;
+
+        const getWorker = () => {
+
+            if (!worker) {
+
+                worker = new Worker(WORKER_URL);
+
+                worker.onmessage = (event) => {
+
+                    const { id, progress, result, error } = event.data;
+                    const job = pending.get(id);
+
+                    if (!job) return;
+
+                    if (progress !== undefined) {
+
+                        job.onProgress?.(progress);
+                        return;
+                    }
+
+                    pending.delete(id);
+
+                    if (error) job.reject(new Error(error));
+                    else job.resolve(result);
+                };
+            }
+
+            return worker;
+        };
+
+        const runOnWorker = (buffer, tagBpm, onProgress) => new Promise((resolve, reject) => {
+
+            const id = nextId++;
+
+            // Copies, as the decoded buffer may be playing.
+            const left = buffer.getChannelData(0).slice();
+            const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).slice() : null;
+
+            pending.set(id, { resolve, reject, onProgress });
+
+            getWorker().postMessage({ id, left, right, tagBpm }, right ? [left.buffer, right.buffer] : [left.buffer]);
+        });
+
+        /**
+         * Gets the track's stored analysis, if it has a current one.
+         */
+        const getAnalysis = async (trackId) => {
+
+            if (analyses.has(trackId)) return analyses.get(trackId);
+
+            const track = Temper.Library.getTrack(trackId);
+            const analysis = await Temper.Store.get("analyses", trackId);
+
+            if (!analysis || !track || analysis.stamp !== track.stamp || (analysis.version !== VERSION && !analysis.corrected)) return null;
+
+            analyses.set(trackId, analysis);
+
+            return analysis;
+        };
+
+        // The analysis already worked out, without waiting for the store.
+        const getCachedAnalysis = (trackId) => analyses.get(trackId) || null;
+
+        const needsAnalysis = (track) => track.analysedVersion !== VERSION && !track.analysisFailed;
+
+        const store = async (trackId, analysis) => {
+
+            const track = Temper.Library.getTrack(trackId);
+
+            analysis.trackId = trackId;
+            analysis.stamp = track?.stamp;
+
+            analyses.set(trackId, analysis);
+            await Temper.Store.put("analyses", analysis);
+
+            await Temper.Library.updateTrack(trackId, {
+                analysedVersion: analysis.version,
+                bpm: analysis.bpm,
+                duration: analysis.duration,
+                canMix: !!(analysis.mixIn && analysis.mixOut),
+                analysisFailed: !analysis.beats.length
+            });
+
+            Temper.Events.temperTrackAnalysed.notify(trackId);
+        };
+
+        /**
+         * Analyses the track now, whether or not it has been already, and stores the analysis.
+         */
+        const analyseNow = async (trackId, onProgress, keepAudio) => {
+
+            const track = Temper.Library.getTrack(trackId);
+            const buffer = await Temper.Decoder.decode(trackId, { keep: keepAudio !== false });
+
+            onProgress?.(0);
+
+            const analysis = await runOnWorker(buffer, track?.tagBpm || null, onProgress);
+
+            await store(trackId, analysis);
+
+            return analysis;
+        };
+
+        // The jobs asked for and not yet done, by track id, each with the promise of its analysis.
+        const requested = new Map();
+
+        /**
+         * Gets the track's analysis, analysing it first (ahead of the background analysis) if
+         * it hasn't been.
+         */
+        const ensure = async (trackId) => {
+
+            const existing = await getAnalysis(trackId);
+
+            if (existing) return existing;
+
+            if (!requested.has(trackId)) {
+
+                let resolve;
+                let reject;
+
+                const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+
+                requested.set(trackId, { promise, resolve, reject });
+                priority.push(trackId);
+                start();
+            }
+
+            return requested.get(trackId).promise;
+        };
+
+        const status = (text, fraction) => Temper.Events.temperAnalysisProgress.notify({ text, fraction, trackId: currentTrackId });
+
+        const takeNextTrackId = () => {
+
+            while (priority.length) {
+
+                const trackId = priority.shift();
+
+                if (Temper.Library.isAvailable(trackId)) return trackId;
+
+                requested.get(trackId)?.reject(new Error("This track's folder isn't connected."));
+                requested.delete(trackId);
+            }
+
+            if (!isBackgroundEnabled) return null;
+
+            const next = Temper.Library.getTracks().find(track => needsAnalysis(track) && Temper.Library.isAvailable(track.id));
+
+            return next ? next.id : null;
+        };
+
+        /**
+         * Starts working through the tracks to analyse, if it isn't already.
+         */
+        const start = async () => {
+
+            if (isRunning) return;
+
+            isRunning = true;
+
+            try {
+
+                while (true) {
+
+                    const isAskedFor = priority.length > 0;
+                    const trackId = takeNextTrackId();
+
+                    if (!trackId) break;
+
+                    currentTrackId = trackId;
+
+                    const track = Temper.Library.getTrack(trackId);
+                    const remaining = Temper.Library.getTracks().filter(needsAnalysis).length;
+                    const label = "Analysing " + (track?.title || "track") + (remaining > 1 ? " (" + remaining + " to go)" : "");
+
+                    try {
+
+                        const existing = await getAnalysis(trackId);
+                        const analysis = existing || await analyseNow(trackId, (fraction) => status(label, fraction), isAskedFor);
+
+                        requested.get(trackId)?.resolve(analysis);
+                    }
+                    catch (error) {
+
+                        console.warn("Temper couldn't analyse " + (track?.path || trackId), error);
+
+                        await Temper.Library.updateTrack(trackId, { analysisFailed: true });
+
+                        requested.get(trackId)?.reject(error);
+                    }
+
+                    requested.delete(trackId);
+
+                    // A breath between tracks, so that the page stays responsive.
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                }
+            }
+            finally {
+
+                isRunning = false;
+                currentTrackId = null;
+                status("", null);
+            }
+        };
+
+        /**
+         * Analyses the track again, from scratch, throwing away any corrections.
+         */
+        const reanalyse = async (trackId, onProgress) => {
+
+            analyses.delete(trackId);
+
+            return analyseNow(trackId, onProgress);
+        };
+
+        /**
+         * Stores an analysis corrected by hand, which is kept even when the analysis improves.
+         */
+        const saveCorrected = async (trackId, analysis) => {
+
+            analysis.corrected = true;
+            await store(trackId, analysis);
+        };
+
+        const setBackgroundEnabled = (enabled) => {
+
+            isBackgroundEnabled = enabled;
+            Temper.Store.setSetting("backgroundAnalysis", enabled);
+
+            if (enabled) start();
+        };
+
+        const isBackgroundAnalysisEnabled = () => isBackgroundEnabled;
+
+        const load = async () => {
+
+            isBackgroundEnabled = await Temper.Store.getSetting("backgroundAnalysis", true);
+        };
+
+        return {
+            VERSION,
+            load,
+            start,
+            ensure,
+            getAnalysis,
+            getCachedAnalysis,
+            reanalyse,
+            analyseNow,
+            saveCorrected,
+            setBackgroundEnabled,
+            isBackgroundAnalysisEnabled
+        };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Playlists
+    // -------------------------------------------------------------------------------------------
+
+    Temper.Playlists = (() => {
+
+        let playlists = [];
+
+        const changed = () => Temper.Events.temperPlaylistsChanged.notify();
+
+        const load = async () => {
+
+            playlists = await Temper.Store.getAll("playlists");
+            changed();
+        };
+
+        const getAll = () => playlists;
+
+        const get = (id) => playlists.find(playlist => playlist.id === id) || null;
+
+        const create = async (name, trackIds) => {
+
+            const playlist = { name, trackIds: trackIds || [], createdOn: Date.now() };
+
+            playlist.id = await Temper.Store.put("playlists", playlist);
+            playlists.push(playlist);
+            changed();
+
+            return playlist;
+        };
+
+        const save = async (playlist) => {
+
+            await Temper.Store.put("playlists", playlist);
+            changed();
+        };
+
+        const rename = (id, name) => { const playlist = get(id); if (playlist) { playlist.name = name; save(playlist); } };
+
+        const addTracks = (id, trackIds) => {
+
+            const playlist = get(id);
+
+            if (!playlist) return;
+
+            playlist.trackIds.push(...trackIds);
+            save(playlist);
+        };
+
+        const removeTrackAt = (id, index) => {
+
+            const playlist = get(id);
+
+            if (!playlist) return;
+
+            playlist.trackIds.splice(index, 1);
+            save(playlist);
+        };
+
+        const moveTrack = (id, from, to) => {
+
+            const playlist = get(id);
+
+            if (!playlist) return;
+
+            const [trackId] = playlist.trackIds.splice(from, 1);
+
+            playlist.trackIds.splice(to, 0, trackId);
+            save(playlist);
+        };
+
+        const remove = async (id) => {
+
+            playlists = playlists.filter(playlist => playlist.id !== id);
+            await Temper.Store.remove("playlists", id);
+            changed();
+        };
+
+        return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Test cases
+    // -------------------------------------------------------------------------------------------
+
+    /**
+     * The test cases: tracks whose beats, downbeats, phrases and mix points have been checked (and
+     * corrected) by ear, kept with what they should be, against which the analysis is tested.
+     * They can be exported to a file, and imported on another computer, where they're matched to
+     * its tracks by artist, title and duration.
+     */
+    Temper.TestCases = (() => {
+
+        // A beat found within this of where it should be is right: the 3 slices of BeatMap's
+        // tests.
+        const BEAT_TOLERANCE = 3 * 512 / 44100;
+
+        const changed = () => Temper.Events.temperTestCasesChanged.notify();
+
+        const getAll = () => Temper.Store.getAll("testCases");
+
+        const expectedFrom = (analysis) => ({
+            bpm: analysis.bpm,
+            beats: analysis.beats.slice(),
+            firstDownbeat: analysis.firstDownbeat,
+            phraseStarts: analysis.phraseStarts.slice(),
+            mixIn: analysis.mixIn && { beatIndex: analysis.mixIn.beatIndex, time: analysis.mixIn.time, beats: analysis.mixIn.beats },
+            mixOut: analysis.mixOut && { beatIndex: analysis.mixOut.beatIndex, time: analysis.mixOut.time, beats: analysis.mixOut.beats }
+        });
+
+        const add = async (trackId, analysis) => {
+
+            const track = Temper.Library.getTrack(trackId);
+
+            await Temper.Store.put("testCases", {
+                trackId,
+                title: track?.title || "",
+                artist: track?.artist || "",
+                duration: analysis.duration,
+                savedOn: Date.now(),
+                expected: expectedFrom(analysis)
+            });
+
+            changed();
+        };
+
+        const remove = async (trackId) => {
+
+            await Temper.Store.remove("testCases", trackId);
+            changed();
+        };
+
+        // The fraction of the expected times that have one of the actual times near them.
+        const matchedFraction = (expected, actual) => {
+
+            if (!expected.length) return actual.length ? 0 : 1;
+
+            let j = 0;
+            let matched = 0;
+
+            for (const time of expected) {
+
+                while (j < actual.length - 1 && actual[j + 1] <= time) j++;
+
+                const near = [actual[j], actual[j + 1]].some(value => value !== undefined && Math.abs(value - time) <= BEAT_TOLERANCE);
+
+                if (near) matched++;
+            }
+
+            return matched / expected.length;
+        };
+
+        const downbeatTimes = (beats, firstDownbeat) => beats.filter((_, index) => index % 4 === (firstDownbeat % 4));
+
+        const timesOf = (beats, indexes) => indexes.map(index => beats[index]).filter(time => time !== undefined);
+
+        /**
+         * Compares an analysis with a test case's expected results.
+         */
+        const compare = (expected, actual) => {
+
+            const beatsFound = matchedFraction(expected.beats, actual.beats);
+            const extraBeats = 1 - matchedFraction(actual.beats, expected.beats);
+            const downbeats = matchedFraction(downbeatTimes(expected.beats, expected.firstDownbeat), downbeatTimes(actual.beats, actual.firstDownbeat));
+            const phrases = matchedFraction(timesOf(expected.beats, expected.phraseStarts), timesOf(actual.beats, actual.phraseStarts));
+
+            const pointMatches = (key) => {
+
+                if (!expected[key]) return !actual[key];
+
+                return !!actual[key] && Math.abs(actual[key].time - expected[key].time) <= BEAT_TOLERANCE;
+            };
+
+            const result = {
+                bpmError: expected.bpm && actual.bpm ? actual.bpm - expected.bpm : null,
+                beatsFound,
+                extraBeats,
+                downbeats,
+                phrases,
+                mixIn: pointMatches("mixIn"),
+                mixOut: pointMatches("mixOut")
+            };
+
+            result.passed =
+                result.bpmError !== null && Math.abs(result.bpmError) < 0.01 &&
+                beatsFound >= 0.95 && extraBeats <= 0.05 && downbeats >= 0.95 && phrases >= 0.9 &&
+                result.mixIn && result.mixOut;
+
+            return result;
+        };
+
+        /**
+         * Runs the tests: analyses each test case's track afresh (without storing the result) and
+         * compares it with what was expected.
+         *
+         * @param {function} onResult - Called with each test case and its result, or its error.
+         */
+        const run = async (onResult) => {
+
+            for (const testCase of await getAll()) {
+
+                if (!Temper.Library.isAvailable(testCase.trackId)) {
+
+                    onResult(testCase, null, "The track's folder isn't connected");
+                    continue;
+                }
+
+                try {
+
+                    const buffer = await Temper.Decoder.decode(testCase.trackId);
+                    const track = Temper.Library.getTrack(testCase.trackId);
+                    const actual = await new Promise((resolve, reject) => {
+
+                        // As Temper.Analyser does, but without storing the analysis.
+                        const worker = new Worker("/js/temper/temper-analysis-worker.js");
+                        const left = buffer.getChannelData(0).slice();
+                        const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).slice() : null;
+
+                        worker.onmessage = (event) => {
+
+                            if (event.data.progress !== undefined) return;
+
+                            worker.terminate();
+
+                            if (event.data.error) reject(new Error(event.data.error));
+                            else resolve(event.data.result);
+                        };
+
+                        worker.postMessage({ id: 1, left, right, tagBpm: track?.tagBpm || null });
+                    });
+
+                    onResult(testCase, compare(testCase.expected, actual), null, actual);
+                }
+                catch (error) {
+
+                    onResult(testCase, null, error.message);
+                }
+            }
+        };
+
+        const exportJson = async () => JSON.stringify({ format: "TemperTestCases", version: 1, testCases: await getAll() }, null, 1);
+
+        /**
+         * Imports test cases exported from here or another computer, matching each to a track in
+         * the library by its id, or else by artist, title and duration.
+         *
+         * @returns {object} The number imported and the number with no matching track.
+         */
+        const importJson = async (json) => {
+
+            const data = JSON.parse(json);
+
+            if (data.format !== "TemperTestCases") throw new Error("That isn't a file of Temper test cases.");
+
+            let imported = 0;
+            let unmatched = 0;
+
+            for (const testCase of data.testCases) {
+
+                let track = Temper.Library.getTrack(testCase.trackId);
+
+                track ??= Temper.Library.getTracks().find(item =>
+                    item.title === testCase.title && item.artist === testCase.artist &&
+                    (!item.duration || !testCase.duration || Math.abs(item.duration - testCase.duration) < 2));
+
+                if (!track) {
+
+                    unmatched++;
+                    continue;
+                }
+
+                await Temper.Store.put("testCases", { ...testCase, trackId: track.id });
+                imported++;
+            }
+
+            changed();
+
+            return { imported, unmatched };
+        };
+
+        return { getAll, add, remove, compare, run, exportJson, importJson, BEAT_TOLERANCE };
+    })();
+
+    // -------------------------------------------------------------------------------------------
+    // Start-up
+    // -------------------------------------------------------------------------------------------
+
+    /**
+     * Loads everything stored, then reads the music folders for changes, and starts the
+     * background analysis.  Called once the page's visualisations exist.
+     */
+    Temper.start = async () => {
+
+        if (Temper.started) return;
+
+        Temper.started = true;
+
+        try {
+
+            await Temper.Analyser.load();
+            await Temper.Playlists.load();
+            await Temper.Player.load();
+            await Temper.Library.load();
+        }
+        catch (error) {
+
+            console.error(error);
+            Ren.PopupErrorMessage("Temper couldn't load its library.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Temper" });
+        }
+    };
+})();

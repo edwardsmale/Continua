@@ -1,0 +1,1901 @@
+/**
+ * Temper's page, as Ren visualisations, laid out by the report (Reports/Temper.json):
+ *
+ * - TemperNowPlaying, the player across the top: the playing track, its buttons (previous,
+ *   play/pause, next, mix in the next track now), its waveform, coloured by phrase, with a close-up
+ *   of the beats around the playhead (and of the incoming track's, during a mix), the volume, and
+ *   the switches for auto-mixing.
+ * - TemperLibrary, the music library: the folders and playlists down the side, and the tracks,
+ *   searchable (by title, artist, album or genre, or by BPM, as 120-128) and sortable, each with
+ *   buttons to play it now, mix it in now, play it next, or add it to the end of the queue.
+ * - TemperQueue, what's playing next, each with the transition into it: a beat-matched mix where
+ *   the tracks allow, otherwise an echo, a brake or a fade.
+ *
+ * And two windows, opened from the player's buttons:
+ *
+ * - Analysis, a track's waveform close up, with its beats, downbeats, phrases and mix points, to
+ *   hear (as clicks over the track) and correct, and to save as a test case.
+ * - Test cases, the tracks whose analyses have been checked, run against the analysis as it is
+ *   now, to see what it gets right, and exported or imported as a file.
+ */
+(() => {
+
+    "use strict";
+
+    const Temper = window.Temper;
+
+    // -------------------------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------------------------
+
+    /**
+     * Creates an element, with attributes (on* ones as listeners, class as the class name) and
+     * children (strings as text).
+     */
+    const h = (tag, attributes, ...children) => {
+
+        const element = document.createElement(tag);
+
+        for (const [name, value] of Object.entries(attributes || {})) {
+
+            if (value === null || value === undefined || value === false) continue;
+
+            if (name.startsWith("on")) element.addEventListener(name.substring(2).toLowerCase(), value);
+            else if (name === "class") element.className = value;
+            else if (name === "html") element.innerHTML = value;
+            else element.setAttribute(name, value === true ? "" : value);
+        }
+
+        for (const child of children.flat()) {
+
+            if (child === null || child === undefined || child === false) continue;
+
+            element.appendChild(typeof child === "string" || typeof child === "number" ? document.createTextNode(String(child)) : child);
+        }
+
+        return element;
+    };
+
+    // The icons, as SVG paths on a 24-unit square.
+    const ICONS = {
+        play: "M7 4.5v15l12.5-7.5z",
+        pause: "M6 4.5h4v15H6zM14 4.5h4v15h-4z",
+        previous: "M6 5h2.5v14H6zM20 5v14L9.5 12z",
+        next: "M15.5 5H18v14h-2.5zM4 5v14l10.5-7z",
+        mix: "M3 7h4.5c3 0 4.5 1.6 6 5s3 5 6 5H21M3 17h4.5c3 0 4.5-1.6 6-5s3-5 6-5H21M18 4l3 3-3 3M18 14l3 3-3 3",
+        queueEnd: "M3 6h12M3 11h12M3 16h7M17 13v8M13 17h8",
+        queueNext: "M3 8h7M3 13h12M3 18h12M17 2v8M13.5 5.5 17 2l3.5 3.5",
+        remove: "M6 6l12 12M18 6 6 18",
+        folder: "M3 6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h8A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM12 10v6M9 13h6",
+        playlistAdd: "M3 6h12M3 11h12M3 16h8M17 12v8M13 16h8",
+        shuffle: "M3 7h3.5c4 0 6 10 10 10H21M3 17h3.5c1.6 0 2.8-1.6 3.9-3.6M13.6 9.6C14.7 8 15.6 7 16.5 7H21M18 4l3 3-3 3M18 14l3 3-3 3",
+        save: "M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7",
+        clear: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
+        analysis: "M2 12h2l2-6 3 12 3-15 3 15 3-9 2 3h2",
+        tests: "M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10",
+        volume: "M4 9.5h4l5-4.5v14l-5-4.5H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12",
+        up: "M12 5v14M6 11l6-6 6 6",
+        down: "M12 19V5M6 13l6 6 6-6",
+        reconnect: "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
+        stop: "M6 6h12v12H6z",
+        left: "M15 5l-7 7 7 7",
+        right: "M9 5l7 7-7 7",
+        edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"
+    };
+
+    const FILLED_ICONS = ["play", "pause", "previous", "next", "stop"];
+
+    const icon = (name) => {
+
+        const filled = FILLED_ICONS.includes(name);
+
+        return `<svg class="temper-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}/></svg>`;
+    };
+
+    /**
+     * An icon button, with its tooltip (and its label for screen readers).
+     */
+    const iconButton = (name, title, onClick, extraClass) => h("button", {
+        type: "button",
+        class: "temper-icon-button" + (extraClass ? " " + extraClass : ""),
+        title,
+        "aria-label": title,
+        html: icon(name),
+        onClick: (event) => {
+
+            event.stopPropagation();
+            onClick(event);
+        }
+    });
+
+    const textButton = (text, onClick, extraClass, title) => h("button", {
+        type: "button",
+        class: "temper-button" + (extraClass ? " " + extraClass : ""),
+        title,
+        onClick
+    }, text);
+
+    const formatTime = (seconds) => {
+
+        if (seconds === null || seconds === undefined || !isFinite(seconds)) return "";
+
+        seconds = Math.max(0, seconds);
+
+        const minutes = Math.floor(seconds / 60);
+        const remainder = Math.floor(seconds % 60);
+
+        return minutes + ":" + String(remainder).padStart(2, "0");
+    };
+
+    const formatBpm = (bpm, places) => bpm ? bpm.toFixed(places ?? 2) : "";
+
+    const trackLabel = (track) => track ? (track.title || "Untitled") + (track.artist ? " · " + track.artist : "") : "";
+
+    const TRANSITION_NAMES = {
+        beatmix: "Beat-matched mix",
+        echo: "Echo out",
+        brake: "Brake",
+        fade: "Fade",
+        skip: "Crossfade",
+        preparing: "Preparing the mix…"
+    };
+
+    const showError = (error) => Ren.PopupErrorMessage(Ren.HtmlUtils.escapeHtml(error?.message || String(error)), { title: "Temper" });
+
+    // -------------------------------------------------------------------------------------------
+    // Waveforms
+    // -------------------------------------------------------------------------------------------
+
+    // The waveforms' colours, light and dark (as temper.css's, with temper-dark on the body).
+    const PALETTES = {
+        light: {
+            background: "#f4f5f8", noAnalysis: "#9aa1b1", phrases: ["#eef1f9", "#e4e9f7"],
+            mixIn: "rgba(46, 160, 90, 0.16)", mixOut: "rgba(230, 120, 30, 0.18)",
+            wave: (low, mid, high) => [40 + 150 * high, 70 + 110 * mid + 40 * high, 150 + 90 * low],
+            eightBarLine: "#1d3fa8", phraseLine: "#4d68c4", label: "#1d3fa8",
+            downbeatLine: "rgba(30, 40, 70, 0.55)", beatLine: "rgba(30, 40, 70, 0.22)",
+            flagText: "#fff", mixInFlag: "#23874b", mixOutFlag: "#c0601a", cursor: "#8a2be2", playhead: "#d62828"
+        },
+        dark: {
+            background: "#12151d", noAnalysis: "#737a8c", phrases: ["#171b26", "#1e2333"],
+            mixIn: "rgba(70, 200, 120, 0.14)", mixOut: "rgba(240, 140, 50, 0.16)",
+            wave: (low, mid, high) => [70 + 160 * high, 110 + 110 * mid + 30 * high, 190 + 65 * low],
+            eightBarLine: "#8fa9ff", phraseLine: "#5d78d6", label: "#8fa9ff",
+            downbeatLine: "rgba(220, 228, 255, 0.45)", beatLine: "rgba(220, 228, 255, 0.18)",
+            flagText: "#0f1117", mixInFlag: "#5cc98a", mixOutFlag: "#e59a52", cursor: "#c38bff", playhead: "#ff5c5c"
+        }
+    };
+
+    const isDarkMode = () => document.body.classList.contains("temper-dark");
+
+    const getPalette = () => isDarkMode() ? PALETTES.dark : PALETTES.light;
+
+    /**
+     * Draws a track's waveform, from its analysis, between two times (seconds into it): the
+     * phrases as bands of colour behind it (the mix-in and mix-out tinted), and, where there's
+     * room, its beats, downbeats and phrase starts as lines.
+     *
+     * @param {object} options - from and to, the times shown; playhead, a time to mark; cursor,
+     *   another; lane, { top, height } in the canvas's pixels (the whole of it by default); dim, to
+     *   draw it paler; labels, to number the bars.
+     */
+    const drawWaveform = (context, width, analysis, options) => {
+
+        const top = options.lane?.top ?? 0;
+        const height = options.lane?.height ?? context.canvas.height / (window.devicePixelRatio || 1);
+        const from = options.from;
+        const to = options.to;
+        const palette = getPalette();
+        const scale = width / (to - from);
+        const x = (time) => (time - from) * scale;
+
+        context.save();
+        context.beginPath();
+        context.rect(0, top, width, height);
+        context.clip();
+
+        context.fillStyle = palette.background;
+        context.fillRect(0, top, width, height);
+
+        if (!analysis) {
+
+            context.fillStyle = palette.noAnalysis;
+            context.font = "12px sans-serif";
+            context.fillText("Not analysed yet", 8, top + height / 2 + 4);
+            context.restore();
+
+            return;
+        }
+
+        const beats = analysis.beats || [];
+        const phraseStarts = analysis.phraseStarts || [];
+        const eightBar = new Set(analysis.eightBarStarts || []);
+        const beatAt = (index) => beats[index] ?? (index >= beats.length ? analysis.duration : 0);
+
+        // The phrases, alternately shaded.
+        phraseStarts.forEach((index, k) => {
+
+            const start = beatAt(index);
+            const stop = k + 1 < phraseStarts.length ? beatAt(phraseStarts[k + 1]) : beatAt(beats.length - 1);
+
+            if (stop < from || start > to) return;
+
+            context.fillStyle = palette.phrases[k % 2];
+            context.fillRect(x(start), top, x(stop) - x(start), height);
+        });
+
+        // The mix points' spans.
+        const tint = (point, colour) => {
+
+            if (!point) return;
+
+            const start = point.time;
+            const stop = beatAt(point.beatIndex + point.beats);
+
+            context.fillStyle = colour;
+            context.fillRect(x(start), top, x(stop) - x(start), height);
+        };
+
+        tint(analysis.mixIn, palette.mixIn);
+        tint(analysis.mixOut, palette.mixOut);
+
+        // The waveform, coloured by how much of it is bass (blue), middle (teal) and treble (pale).
+        const overview = analysis.overview;
+
+        if (overview) {
+
+            const rate = analysis.overviewRate;
+            const columns = overview.length / 4;
+            const middle = top + height / 2;
+            const step = Math.max(1, Math.floor(rate / scale));
+
+            for (let px = 0; px < width; px++) {
+
+                const column = Math.floor((from + px / scale) * rate);
+
+                if (column < 0 || column >= columns) continue;
+
+                let peak = 0;
+                let low = 0;
+                let mid = 0;
+                let high = 0;
+                let count = 0;
+
+                for (let c = column; c < Math.min(columns, column + step); c++) {
+
+                    peak = Math.max(peak, overview[c * 4]);
+                    low += overview[c * 4 + 1];
+                    mid += overview[c * 4 + 2];
+                    high += overview[c * 4 + 3];
+                    count++;
+                }
+
+                low /= count * 255;
+                mid /= count * 255;
+                high /= count * 255;
+
+                const amplitude = peak / 255 * (height / 2 - 2);
+                const [red, green, blue] = palette.wave(low, mid, high).map(value => Math.round(Math.min(255, value)));
+
+                context.fillStyle = options.dim ? `rgba(${red}, ${green}, ${blue}, 0.45)` : `rgb(${red}, ${green}, ${blue})`;
+                context.fillRect(px, middle - amplitude, 1, amplitude * 2 || 1);
+            }
+        }
+
+        // The beats, downbeats and phrase starts, where they're far enough apart to see.
+        const beatSpacing = beats.length > 1 ? scale * (beats[beats.length - 1] - beats[0]) / (beats.length - 1) : 0;
+        const firstDownbeat = (analysis.firstDownbeat || 0) % 4;
+        const phraseSet = new Set(phraseStarts);
+
+        for (let index = 0; index < beats.length; index++) {
+
+            const time = beats[index];
+
+            if (time < from || time > to) continue;
+
+            const isPhrase = phraseSet.has(index);
+            const isDownbeat = index % 4 === firstDownbeat;
+
+            if (isPhrase) {
+
+                context.fillStyle = eightBar.has(index) ? palette.eightBarLine : palette.phraseLine;
+                context.fillRect(Math.round(x(time)) - 1, top, eightBar.has(index) ? 2 : 1.5, height);
+
+                if (options.labels) {
+
+                    context.fillStyle = palette.label;
+                    context.font = "10px sans-serif";
+                    context.fillText("bar " + (Math.floor((index - firstDownbeat) / 4) + 1), x(time) + 3, top + 11);
+                }
+            }
+            else if (isDownbeat && beatSpacing * 4 >= 6) {
+
+                context.fillStyle = palette.downbeatLine;
+                context.fillRect(Math.round(x(time)), top, 1, height);
+            }
+            else if (beatSpacing >= 6) {
+
+                context.fillStyle = palette.beatLine;
+                context.fillRect(Math.round(x(time)), top + height * 0.3, 1, height * 0.4);
+            }
+        }
+
+        // The mix points' flags.
+        const flag = (point, text, colour) => {
+
+            if (!point || point.time < from || point.time > to) return;
+
+            context.fillStyle = colour;
+            context.fillRect(Math.round(x(point.time)) - 1, top, 2, height);
+            context.font = "bold 10px sans-serif";
+
+            const textWidth = context.measureText(text).width;
+
+            context.fillRect(x(point.time), top + height - 14, textWidth + 6, 14);
+            context.fillStyle = palette.flagText;
+            context.fillText(text, x(point.time) + 3, top + height - 4);
+        };
+
+        flag(analysis.mixIn, "MIX IN", palette.mixInFlag);
+        flag(analysis.mixOut, "MIX OUT", palette.mixOutFlag);
+
+        const marker = (time, colour, lineWidth) => {
+
+            if (time === null || time === undefined || time < from || time > to) return;
+
+            context.fillStyle = colour;
+            context.fillRect(Math.round(x(time)) - lineWidth / 2, top, lineWidth, height);
+        };
+
+        marker(options.cursor, palette.cursor, 1);
+        marker(options.playhead, palette.playhead, 2);
+
+        context.restore();
+    };
+
+    /**
+     * Sizes a canvas to its element's size at the screen's pixel density, returning its context
+     * scaled to CSS pixels, and its width and height in them.
+     */
+    const prepareCanvas = (canvas) => {
+
+        const ratio = window.devicePixelRatio || 1;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+
+        if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+
+            canvas.width = Math.round(width * ratio);
+            canvas.height = Math.round(height * ratio);
+        }
+
+        const context = canvas.getContext("2d");
+
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+        return { context, width, height };
+    };
+
+    // -------------------------------------------------------------------------------------------
+    // Now playing
+    // -------------------------------------------------------------------------------------------
+
+    const createNowPlaying = () => {
+
+        const element = h("section", { class: "temper-now-playing", "aria-label": "Now playing" });
+
+        const playButton = iconButton("play", "Play", () => Temper.Player.togglePause(), "temper-icon-button--large");
+        const mixButton = iconButton("mix", "Mix in the next track now", () => {
+
+            const queue = Temper.Player.getState().queue;
+
+            if (queue.length) Temper.Player.mixNow(queue[0]).catch(showError);
+        });
+
+        const title = h("div", { class: "temper-now-playing__title" });
+        const subtitle = h("div", { class: "temper-now-playing__subtitle" });
+        const nextLine = h("div", { class: "temper-now-playing__next" });
+        const time = h("div", { class: "temper-now-playing__time" });
+        const tempo = h("div", { class: "temper-now-playing__tempo", title: "The tempo it's playing at" });
+
+        const autoMixButton = textButton("Auto-mix", () => Temper.Player.setAutoMix(!Temper.Player.getState().autoMix), "temper-toggle",
+            "Beat-match each track into the next where they can be mixed");
+
+        const volume = h("input", {
+            type: "range", min: "0", max: "1", step: "0.01", class: "temper-volume", title: "Volume", "aria-label": "Volume",
+            onInput: () => Temper.Player.setVolume(+volume.value)
+        });
+
+        // Dark mode, a Ren toggle switch, kept in the browser, and following the computer's own
+        // setting until it's chosen.  Ren's switch answers clicks only, so it's given the role and
+        // keys of a switch here.
+        const darkModeSwitch = Ren.ToggleSwitch.create(false);
+
+        const setDarkMode = (dark, save) => {
+
+            document.body.classList.toggle("temper-dark", dark);
+            darkModeSwitch.setValue(dark);
+            darkModeSwitch.element.setAttribute("aria-checked", dark ? "true" : "false");
+
+            if (save) Temper.Store.setSetting("darkMode", dark);
+
+            // The waveforms are redrawn in the new colours.
+            Temper.Events.temperPlayerChanged.notify();
+        };
+
+        darkModeSwitch.onClick(() => setDarkMode(!isDarkMode(), true));
+
+        darkModeSwitch.element.setAttribute("role", "switch");
+        darkModeSwitch.element.setAttribute("tabindex", "0");
+        darkModeSwitch.element.setAttribute("aria-labelledby", "temper-dark-mode-label");
+        darkModeSwitch.element.addEventListener("keydown", (event) => {
+
+            if (event.key !== " " && event.key !== "Enter") return;
+
+            event.preventDefault();
+            setDarkMode(!isDarkMode(), true);
+        });
+
+        const darkModeControl = h("span", { class: "temper-dark-mode", title: "Dark mode" },
+            h("span", { id: "temper-dark-mode-label", class: "temper-dark-mode__label" }, "Dark"),
+            darkModeSwitch.element);
+
+        Temper.Store.getSetting("darkMode", null).then(dark =>
+            setDarkMode(dark === null ? window.matchMedia("(prefers-color-scheme: dark)").matches : dark, false));
+
+        const overview = h("canvas", { class: "temper-now-playing__overview", title: "Click to go to that point" });
+        const detail = h("canvas", { class: "temper-now-playing__detail" });
+
+        // Dragged (or moved with the arrow keys) to make the waveforms taller or shorter.
+        const resizeHandle = h("div", {
+            class: "temper-now-playing__resize",
+            role: "separator",
+            "aria-orientation": "horizontal",
+            "aria-label": "Waveform height",
+            title: "Drag to make the waveforms taller or shorter",
+            tabindex: "0"
+        });
+
+        element.append(
+            h("div", { class: "temper-now-playing__bar" },
+                h("div", { class: "temper-transport" },
+                    iconButton("previous", "Previous", () => Temper.Player.previous()),
+                    playButton,
+                    iconButton("next", "Next", () => Temper.Player.next()),
+                    mixButton),
+                h("div", { class: "temper-now-playing__track" }, title, subtitle, nextLine),
+                h("div", { class: "temper-now-playing__readouts" }, time, tempo),
+                h("div", { class: "temper-now-playing__settings" },
+                    autoMixButton,
+                    iconButton("analysis", "Analysis: see and hear the beats, downbeats and phrases", () => {
+
+                        const state = Temper.Player.getState();
+
+                        if (state.current) openAnalysis(state.current.trackId);
+                        else Ren.PopupErrorMessage("Play a track, or use a track's menu in the library, to see its analysis.", { title: "Analysis" });
+                    }),
+                    iconButton("tests", "Test cases", () => openTestCases()),
+                    darkModeControl,
+                    h("span", { class: "temper-volume-icon", html: icon("volume") }),
+                    volume)),
+            overview,
+            detail,
+            resizeHandle);
+
+        overview.addEventListener("click", (event) => {
+
+            const state = Temper.Player.getState();
+
+            if (!state.current) return;
+
+            const rect = overview.getBoundingClientRect();
+            const time = (event.clientX - rect.left) / rect.width * state.current.duration;
+
+            // To the same point in the nearest bar, so the beat goes on unbroken.
+            Temper.Player.seek(time, { keepBeat: true });
+        });
+
+        const DETAIL_SECONDS = 12;
+
+        // The close-up's height, in pixels; the overview is a little over half of it.
+        const MIN_DETAIL_HEIGHT = 60;
+        const DEFAULT_DETAIL_HEIGHT = 88;
+
+        let detailHeight = DEFAULT_DETAIL_HEIGHT;
+
+        const setDetailHeight = (height, save) => {
+
+            // The library below keeps at least a third of the window.
+            const maxHeight = Math.max(MIN_DETAIL_HEIGHT, window.innerHeight * 0.45);
+
+            detailHeight = Math.round(Math.max(MIN_DETAIL_HEIGHT, Math.min(maxHeight, height)));
+            detail.style.height = detailHeight + "px";
+            overview.style.height = Math.round(Math.max(40, detailHeight * 0.55)) + "px";
+
+            if (save) Temper.Store.setSetting("waveformHeight", detailHeight);
+
+            draw();
+        };
+
+        resizeHandle.addEventListener("pointerdown", (event) => {
+
+            event.preventDefault();
+            resizeHandle.setPointerCapture(event.pointerId);
+            resizeHandle.classList.add("temper-now-playing__resize--dragging");
+
+            const startY = event.clientY;
+            const startHeight = detailHeight;
+
+            const move = (moveEvent) => setDetailHeight(startHeight + (moveEvent.clientY - startY) / 1.55, false);
+
+            const up = () => {
+
+                resizeHandle.removeEventListener("pointermove", move);
+                resizeHandle.removeEventListener("pointerup", up);
+                resizeHandle.removeEventListener("pointercancel", up);
+                resizeHandle.classList.remove("temper-now-playing__resize--dragging");
+                setDetailHeight(detailHeight, true);
+            };
+
+            resizeHandle.addEventListener("pointermove", move);
+            resizeHandle.addEventListener("pointerup", up);
+            resizeHandle.addEventListener("pointercancel", up);
+        });
+
+        resizeHandle.addEventListener("keydown", (event) => {
+
+            const step = event.shiftKey ? 40 : 10;
+
+            if (event.key === "ArrowDown") setDetailHeight(detailHeight + step, true);
+            else if (event.key === "ArrowUp") setDetailHeight(detailHeight - step, true);
+            else return;
+
+            event.preventDefault();
+        });
+
+        // Back to the standard height.
+        resizeHandle.addEventListener("dblclick", () => setDetailHeight(DEFAULT_DETAIL_HEIGHT, true));
+
+        Temper.Store.getSetting("waveformHeight", DEFAULT_DETAIL_HEIGHT).then(height => setDetailHeight(height, false));
+
+        const draw = () => {
+
+            const state = Temper.Player.getState();
+            const current = state.current;
+
+            {
+                const { context, width, height } = prepareCanvas(overview);
+
+                if (current) {
+
+                    drawWaveform(context, width, current.analysis, { from: 0, to: current.duration, playhead: current.position, lane: { top: 0, height } });
+                }
+                else {
+
+                    context.clearRect(0, 0, width, height);
+                }
+            }
+
+            {
+                const { context, width, height } = prepareCanvas(detail);
+
+                context.clearRect(0, 0, width, height);
+
+                const decks = [current, state.incoming].filter(Boolean);
+
+                // During a mix, both tracks, one above the other, each centred on where it's at,
+                // and scaled by its rate, so their beats line up.
+                decks.forEach((deck, k) => {
+
+                    const span = DETAIL_SECONDS * (deck.rate || 1);
+                    const laneHeight = height / decks.length;
+
+                    drawWaveform(context, width, deck.analysis, {
+                        from: deck.position - span / 2,
+                        to: deck.position + span / 2,
+                        playhead: deck.position,
+                        lane: { top: k * laneHeight, height: laneHeight - (k < decks.length - 1 ? 2 : 0) },
+                        labels: true
+                    });
+                });
+            }
+        };
+
+        const update = () => {
+
+            const state = Temper.Player.getState();
+            const track = state.current && Temper.Library.getTrack(state.current.trackId);
+            const nextTrack = state.queue.length ? Temper.Library.getTrack(state.queue[0]) : null;
+
+            playButton.innerHTML = icon(state.isPlaying ? "pause" : "play");
+            playButton.title = state.isPlaying ? "Pause" : "Play";
+            mixButton.disabled = !state.current || !state.queue.length || !!state.plan?.committed;
+
+            title.textContent = track ? track.title || "Untitled" : "Nothing playing";
+            subtitle.textContent = track ? [track.artist, track.album].filter(Boolean).join(" · ") : "Choose a track from the library, or add a folder of music.";
+
+            const plan = state.plan;
+
+            if (plan && plan.trackId) {
+
+                const planTrack = Temper.Library.getTrack(plan.trackId);
+                const when = plan.committed ? "now" : plan.inSeconds < 3600 ? "in " + formatTime(plan.inSeconds) : "";
+
+                nextLine.textContent = (TRANSITION_NAMES[plan.type] || plan.type) + " into " + trackLabel(planTrack) + (when ? " " + when : "");
+            }
+            else {
+
+                nextLine.textContent = nextTrack ? "Next: " + trackLabel(nextTrack) : "";
+            }
+
+            if (state.current) {
+
+                time.textContent = formatTime(state.current.position) + " / " + formatTime(state.current.duration);
+
+                const change = (state.current.rate - 1) * 100;
+
+                tempo.textContent = state.current.tempo
+                    ? formatBpm(state.current.tempo, 2) + " BPM" + (Math.abs(change) >= 0.05 ? " (" + (change > 0 ? "+" : "") + change.toFixed(1) + "%)" : "")
+                    : "";
+            }
+            else {
+
+                time.textContent = "";
+                tempo.textContent = "";
+            }
+
+            autoMixButton.classList.toggle("temper-toggle--on", state.autoMix);
+            autoMixButton.setAttribute("aria-pressed", state.autoMix ? "true" : "false");
+
+            if (document.activeElement !== volume) volume.value = state.volume;
+        };
+
+        // Redrawn every frame while playing, and a few times a second otherwise.
+        let lastText = 0;
+
+        const frame = (timestamp) => {
+
+            const state = Temper.Player.getState();
+
+            if (state.isPlaying || timestamp - lastText > 500) {
+
+                draw();
+
+                if (timestamp - lastText > 200) {
+
+                    update();
+                    lastText = timestamp;
+                }
+            }
+
+            requestAnimationFrame(frame);
+        };
+
+        requestAnimationFrame(frame);
+
+        Temper.Events.temperPlayerChanged.handle(() => { update(); draw(); });
+        Temper.Events.temperTrackAnalysed.handle(() => draw());
+
+        Ren.AddContextMenuItems(element, () => {
+
+            const state = Temper.Player.getState();
+
+            return [
+                { text: "Click on the beats", id: "temper-click-beats", ticked: () => state.clicks.beats, action: () => Temper.Player.setClicks({ beats: !state.clicks.beats }) },
+                { text: "Click on the downbeats", id: "temper-click-downbeats", ticked: () => state.clicks.downbeats, action: () => Temper.Player.setClicks({ downbeats: !state.clicks.downbeats }) },
+                { text: "Click on the phrase starts", id: "temper-click-phrases", ticked: () => state.clicks.phrases, action: () => Temper.Player.setClicks({ phrases: !state.clicks.phrases }) },
+                { text: "Return to each track's own tempo after mixing", id: "temper-return-tempo", ticked: () => state.returnToOwnTempo, action: () => Temper.Player.setReturnToOwnTempo(!state.returnToOwnTempo) }
+            ];
+        });
+
+        update();
+
+        return { element };
+    };
+
+    // -------------------------------------------------------------------------------------------
+    // Library
+    // -------------------------------------------------------------------------------------------
+
+    const ROW_HEIGHT = 32;
+
+    const COLUMNS = [
+        { key: "title", heading: "Title" },
+        { key: "artist", heading: "Artist" },
+        { key: "album", heading: "Album" },
+        { key: "genre", heading: "Genre" },
+        { key: "bpm", heading: "BPM", numeric: true },
+        { key: "duration", heading: "Time", numeric: true }
+    ];
+
+    const createLibrary = () => {
+
+        const element = h("section", { class: "temper-library", "aria-label": "Library" });
+
+        // What's shown: "all", or a playlist's id.
+        let source = "all";
+        let sortKey = "artist";
+        let sortDescending = false;
+        let searchText = "";
+        let genre = "";
+        let rows = [];
+        let selectedId = null;
+
+        // ---- The side: folders and playlists ----
+
+        const sources = h("nav", { class: "temper-sources", "aria-label": "Library and playlists" });
+        const folderList = h("div", { class: "temper-folders" });
+        const status = h("div", { class: "temper-status", "aria-live": "polite" });
+        const backgroundToggle = h("input", {
+            type: "checkbox",
+            onChange: () => Temper.Analyser.setBackgroundEnabled(backgroundToggle.checked)
+        });
+
+        const side = h("div", { class: "temper-library__side" },
+            sources,
+            h("div", { class: "temper-library__side-buttons" },
+                h("button", {
+                    type: "button", class: "temper-button temper-button--wide", html: icon("playlistAdd") + "<span>New playlist</span>",
+                    onClick: () => newPlaylist([])
+                }),
+                h("button", {
+                    type: "button", class: "temper-button temper-button--wide", html: icon("folder") + "<span>Add music folder</span>",
+                    onClick: () => Temper.Library.addFolder().catch(showError)
+                })),
+            folderList,
+            h("label", { class: "temper-background-toggle" }, backgroundToggle, "Analyse in the background"),
+            status);
+
+        // ---- The tracks ----
+
+        const search = h("input", {
+            type: "search", class: "temper-search", placeholder: "Search: title, artist, album, genre, or a BPM such as 120-128",
+            "aria-label": "Search the library",
+            onInput: () => { searchText = search.value; refresh(); }
+        });
+
+        const genreSelect = h("select", {
+            class: "temper-genre", "aria-label": "Genre",
+            onChange: () => { genre = genreSelect.value; refresh(); }
+        });
+
+        const heading = h("h2", { class: "temper-library__heading" });
+        const count = h("span", { class: "temper-library__count" });
+        const listActions = h("div", { class: "temper-library__actions" });
+
+        const header = h("div", { class: "temper-row temper-row--header", role: "row" });
+        const scroller = h("div", { class: "temper-list", role: "grid", tabindex: "0" });
+        const spacer = h("div", { class: "temper-list__spacer" });
+        const empty = h("div", { class: "temper-list__empty" });
+
+        scroller.append(spacer, empty);
+
+        const main = h("div", { class: "temper-library__main" },
+            h("div", { class: "temper-library__top" }, heading, count, listActions),
+            h("div", { class: "temper-library__filters" }, search, genreSelect),
+            header,
+            scroller);
+
+        element.append(side, main);
+
+        // ---- The side's contents ----
+
+        const newPlaylist = (trackIds) => {
+
+            Ren.CreateTextEditorPopupWindow("New playlist", "Playlist " + (Temper.Playlists.getAll().length + 1), (name) => {
+
+                name = name.replace(/\s+/g, " ").trim();
+
+                if (!name) return;
+
+                Temper.Playlists.create(name, trackIds).then(playlist => { source = playlist.id; refresh(); });
+            });
+        };
+
+        const renderSources = () => {
+
+            sources.innerHTML = "";
+
+            const item = (key, text, countText, extra) => {
+
+                const button = h("button", {
+                    type: "button",
+                    class: "temper-source" + (source === key ? " temper-source--selected" : ""),
+                    onClick: () => { source = key; refresh(); }
+                }, h("span", { class: "temper-source__name" }, text), h("span", { class: "temper-source__count" }, countText));
+
+                // Tracks dropped on a playlist are added to it.
+                if (extra?.playlistId) {
+
+                    button.addEventListener("dragover", (event) => { event.preventDefault(); button.classList.add("temper-source--drop"); });
+                    button.addEventListener("dragleave", () => button.classList.remove("temper-source--drop"));
+                    button.addEventListener("drop", (event) => {
+
+                        event.preventDefault();
+                        button.classList.remove("temper-source--drop");
+
+                        const trackId = event.dataTransfer.getData("text/x-temper-track");
+
+                        if (trackId) Temper.Playlists.addTracks(extra.playlistId, [trackId]);
+                    });
+
+                    Ren.AddContextMenuItems(button, () => [
+                        { text: "Rename playlist...", id: "temper-rename-playlist", action: () => renamePlaylist(extra.playlistId) },
+                        { text: "Delete playlist", id: "temper-delete-playlist", action: () => deletePlaylist(extra.playlistId) }
+                    ]);
+                }
+
+                return button;
+            };
+
+            sources.append(
+                h("div", { class: "temper-sources__heading" }, "Library"),
+                item("all", "All songs", String(Temper.Library.getTracks().length)),
+                h("div", { class: "temper-sources__heading" }, "Playlists"));
+
+            const playlists = Temper.Playlists.getAll();
+
+            if (!playlists.length) sources.append(h("div", { class: "temper-sources__none" }, "None yet: make one, or save the queue as one."));
+
+            for (const playlist of playlists) {
+
+                sources.append(item(playlist.id, playlist.name, String(playlist.trackIds.length), { playlistId: playlist.id }));
+            }
+        };
+
+        const renderFolders = () => {
+
+            folderList.innerHTML = "";
+
+            const needing = Temper.Library.getFoldersNeedingPermission();
+
+            if (needing.length) {
+
+                folderList.append(h("button", {
+                    type: "button", class: "temper-button temper-button--wide temper-button--attention",
+                    html: icon("reconnect") + "<span>Reconnect music folders</span>",
+                    title: "The browser needs your permission again to read: " + needing.map(folder => folder.name).join(", "),
+                    onClick: () => Temper.Library.reconnect().catch(showError)
+                }));
+            }
+
+            for (const folder of Temper.Library.getFolders()) {
+
+                folderList.append(h("div", { class: "temper-folder" },
+                    h("span", { class: "temper-folder__name", title: folder.handle ? "Music folder" : "Chosen this visit only: this browser can't keep folders" }, folder.name),
+                    iconButton("reconnect", "Read " + folder.name + " again for new tracks", () => Temper.Library.rescan().catch(showError), "temper-icon-button--small"),
+                    iconButton("remove", "Take " + folder.name + " out of the library", () => {
+
+                        Ren.PopupConfirm("Take " + folder.name + " out of the library?  Its files aren't touched.", "Remove folder", () => Temper.Library.removeFolder(folder.id));
+                    }, "temper-icon-button--small")));
+            }
+
+            backgroundToggle.checked = Temper.Analyser.isBackgroundAnalysisEnabled();
+        };
+
+        const renamePlaylist = (id) => {
+
+            const playlist = Temper.Playlists.get(id);
+
+            if (!playlist) return;
+
+            Ren.CreateTextEditorPopupWindow("Rename playlist", playlist.name, (name) => {
+
+                name = name.replace(/\s+/g, " ").trim();
+
+                if (name) Temper.Playlists.rename(id, name);
+            });
+        };
+
+        const deletePlaylist = (id) => {
+
+            const playlist = Temper.Playlists.get(id);
+
+            if (!playlist) return;
+
+            Ren.PopupConfirm("Delete the playlist " + playlist.name + "?", "Delete playlist", () => {
+
+                Temper.Playlists.remove(id);
+
+                if (source === id) source = "all";
+
+                refresh();
+            });
+        };
+
+        // ---- Filtering and sorting ----
+
+        // A search term that's a BPM, or a range of them.
+        const parseBpmRange = (text) => {
+
+            const match = /^(\d{2,3}(?:\.\d+)?)(?:\s*-\s*(\d{2,3}(?:\.\d+)?))?$/.exec(text.trim());
+
+            if (!match) return null;
+
+            const low = parseFloat(match[1]);
+            const high = match[2] ? parseFloat(match[2]) : null;
+
+            return high === null ? { low: low - 1, high: low + 1 } : { low: Math.min(low, high), high: Math.max(low, high) };
+        };
+
+        const bpmOf = (track) => track.bpm || track.tagBpm || null;
+
+        const getRows = () => {
+
+            let list;
+
+            if (source === "all") {
+
+                list = Temper.Library.getTracks().map(track => ({ track }));
+            }
+            else {
+
+                const playlist = Temper.Playlists.get(source);
+
+                if (!playlist) {
+
+                    source = "all";
+
+                    return getRows();
+                }
+
+                // A playlist keeps its order, and may have a track more than once.
+                list = playlist.trackIds
+                    .map((id, index) => ({ track: Temper.Library.getTrack(id), playlistIndex: index }))
+                    .filter(row => row.track);
+            }
+
+            const terms = searchText.toLowerCase().split(/\s+/).filter(Boolean);
+            const bpmRange = parseBpmRange(searchText);
+
+            list = list.filter(({ track }) => {
+
+                if (genre && (track.genre || "") !== genre) return false;
+
+                if (bpmRange) {
+
+                    const bpm = bpmOf(track);
+
+                    return bpm && bpm >= bpmRange.low && bpm <= bpmRange.high;
+                }
+
+                if (!terms.length) return true;
+
+                const text = [track.title, track.artist, track.albumArtist, track.album, track.genre, track.year].join(" ").toLowerCase();
+
+                return terms.every(term => text.includes(term));
+            });
+
+            const column = COLUMNS.find(item => item.key === sortKey);
+
+            {
+
+                if (column && (source === "all" || sortChosenForPlaylist)) {
+
+                    const direction = sortDescending ? -1 : 1;
+                    const value = (track) => column.key === "bpm" ? bpmOf(track) : track[column.key];
+
+                    list.sort((a, b) => {
+
+                        const x = value(a.track);
+                        const y = value(b.track);
+
+                        if (column.numeric) return direction * ((x || 0) - (y || 0));
+
+                        const compared = String(x || "").localeCompare(String(y || ""), undefined, { sensitivity: "base", numeric: true });
+
+                        // Within an artist, by album and then track number.
+                        if (compared === 0 && column.key === "artist") {
+
+                            return direction * (String(a.track.album || "").localeCompare(String(b.track.album || "")) ||
+                                (a.track.trackNumber || 0) - (b.track.trackNumber || 0));
+                        }
+
+                        return direction * compared;
+                    });
+                }
+            }
+
+            return list;
+        };
+
+        // A playlist is shown in its own order until a column is clicked.
+        let sortChosenForPlaylist = false;
+
+        const renderHeader = () => {
+
+            header.innerHTML = "";
+
+            for (const column of COLUMNS) {
+
+                const isSorted = sortKey === column.key && (source === "all" || sortChosenForPlaylist);
+
+                header.append(h("button", {
+                    type: "button",
+                    class: "temper-cell temper-cell--" + column.key + " temper-header-cell" + (isSorted ? " temper-header-cell--sorted" : ""),
+                    "aria-sort": isSorted ? (sortDescending ? "descending" : "ascending") : null,
+                    onClick: () => {
+
+                        if (sortKey === column.key && (source === "all" || sortChosenForPlaylist)) sortDescending = !sortDescending;
+                        else { sortKey = column.key; sortDescending = false; }
+
+                        if (source !== "all") sortChosenForPlaylist = true;
+
+                        refresh();
+                    }
+                }, column.heading, isSorted ? (sortDescending ? " ▾" : " ▴") : ""));
+            }
+
+            header.append(h("div", { class: "temper-cell temper-cell--actions" }));
+        };
+
+        const renderGenres = () => {
+
+            const genres = Array.from(new Set(Temper.Library.getTracks().map(track => track.genre).filter(Boolean))).sort();
+            const chosen = genre;
+
+            genreSelect.innerHTML = "";
+            genreSelect.append(h("option", { value: "" }, "All genres"));
+
+            for (const name of genres) genreSelect.append(h("option", { value: name, selected: name === chosen }, name));
+        };
+
+        // ---- The rows ----
+
+        // Gets whether the track's tempo can be matched to the playing track's.
+        const matchesPlaying = (track) => {
+
+            const state = Temper.Player.getState();
+            const tempo = state.current?.tempo;
+
+            if (!tempo || !track.bpm || !track.canMix || track.id === state.current.trackId) return false;
+
+            return [1, 2, 0.5].some(multiple => Math.abs(tempo / (track.bpm * multiple) - 1) <= Temper.Player.MAX_RATE_CHANGE);
+        };
+
+        const rowMenu = (row) => () => {
+
+            const track = row.track;
+            const items = [
+                { text: "Play next", id: "temper-play-next", action: () => Temper.Player.playNext(track.id) },
+                { text: "Add to the end of the queue", id: "temper-queue-end", action: () => Temper.Player.addToQueue(track.id) },
+                { text: "Analysis...", id: "temper-analysis", action: () => openAnalysis(track.id) },
+                { text: "Analyse again", id: "temper-reanalyse", action: () => Temper.Analyser.reanalyse(track.id).catch(showError) },
+                { text: "Add to a new playlist...", id: "temper-new-playlist", action: () => newPlaylist([track.id]) }
+            ];
+
+            for (const playlist of Temper.Playlists.getAll()) {
+
+                items.push({ text: "Add to " + playlist.name, id: "temper-add-to-" + playlist.id, action: () => Temper.Playlists.addTracks(playlist.id, [track.id]) });
+            }
+
+            if (row.playlistIndex !== undefined) {
+
+                items.push({ text: "Remove from this playlist", id: "temper-remove-from-playlist", action: () => Temper.Playlists.removeTrackAt(source, row.playlistIndex) });
+            }
+
+            return items;
+        };
+
+        const renderRow = (row, index) => {
+
+            const track = row.track;
+            const isAvailable = Temper.Library.isAvailable(track.id);
+            const state = Temper.Player.getState();
+            const isPlaying = state.current?.trackId === track.id || state.incoming?.trackId === track.id;
+
+            const bpmCell = h("div", { class: "temper-cell temper-cell--bpm" });
+
+            if (track.bpm) {
+
+                bpmCell.textContent = formatBpm(track.bpm, 2);
+                bpmCell.title = "Analysed: " + track.bpm.toFixed(4) + " BPM" + (track.canMix ? "" : " (no mix points found)");
+            }
+            else if (track.tagBpm) {
+
+                bpmCell.append(h("span", { class: "temper-unanalysed", title: "From the file's tag, not yet analysed" }, "~" + Math.round(track.tagBpm)));
+            }
+
+            if (matchesPlaying(track)) bpmCell.append(h("span", { class: "temper-match", title: "Can be beat-matched with the playing track" }));
+
+            const actions = h("div", { class: "temper-cell temper-cell--actions" },
+                iconButton("play", "Play now", () => Temper.Player.playNow(track.id)),
+                iconButton("mix", "Mix into the playing track as soon as possible", () => Temper.Player.mixNow(track.id).catch(showError)),
+                iconButton("queueNext", "Play next", () => Temper.Player.playNext(track.id)),
+                iconButton("queueEnd", "Add to the end of the queue", () => Temper.Player.addToQueue(track.id)));
+
+            if (row.playlistIndex !== undefined) {
+
+                actions.append(iconButton("remove", "Remove from this playlist", () => Temper.Playlists.removeTrackAt(source, row.playlistIndex)));
+            }
+
+            const element = h("div", {
+                class: "temper-row" + (index % 2 ? " temper-row--odd" : "") + (isAvailable ? "" : " temper-row--unavailable") +
+                    (isPlaying ? " temper-row--playing" : "") + (selectedId === track.id ? " temper-row--selected" : ""),
+                role: "row",
+                draggable: "true",
+                style: `top: ${index * ROW_HEIGHT}px`,
+                title: isAvailable ? null : "This track's folder isn't connected",
+                onClick: () => { selectedId = track.id; renderVisibleRows(true); },
+                onDblclick: () => Temper.Player.playNow(track.id),
+                onDragstart: (event) => {
+
+                    event.dataTransfer.setData("text/x-temper-track", track.id);
+                    event.dataTransfer.effectAllowed = "copy";
+                }
+            },
+                h("div", { class: "temper-cell temper-cell--title" }, track.title || ""),
+                h("div", { class: "temper-cell temper-cell--artist" }, track.artist || ""),
+                h("div", { class: "temper-cell temper-cell--album" }, track.album || ""),
+                h("div", { class: "temper-cell temper-cell--genre" }, track.genre || ""),
+                bpmCell,
+                h("div", { class: "temper-cell temper-cell--duration" }, formatTime(track.duration)),
+                actions);
+
+            Ren.AddContextMenuItems(element, rowMenu(row));
+
+            return element;
+        };
+
+        // Only the rows in view are on the page, as a library can have tens of thousands.
+        let renderedRange = null;
+
+        const renderVisibleRows = (force) => {
+
+            const first = Math.max(0, Math.floor(scroller.scrollTop / ROW_HEIGHT) - 10);
+            const last = Math.min(rows.length, Math.ceil((scroller.scrollTop + scroller.clientHeight) / ROW_HEIGHT) + 10);
+
+            if (!force && renderedRange && renderedRange[0] === first && renderedRange[1] === last) return;
+
+            renderedRange = [first, last];
+
+            scroller.querySelectorAll(".temper-row").forEach(row => row.remove());
+
+            const fragment = document.createDocumentFragment();
+
+            for (let i = first; i < last; i++) fragment.append(renderRow(rows[i], i));
+
+            scroller.append(fragment);
+        };
+
+        scroller.addEventListener("scroll", () => renderVisibleRows(false));
+        new ResizeObserver(() => renderVisibleRows(false)).observe(scroller);
+
+        // Enter plays the selected track; the arrow keys move the selection.
+        scroller.addEventListener("keydown", (event) => {
+
+            const index = rows.findIndex(row => row.track.id === selectedId);
+
+            if (event.key === "Enter" && selectedId) {
+
+                Temper.Player.playNow(selectedId);
+            }
+            else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+
+                event.preventDefault();
+
+                const next = Math.max(0, Math.min(rows.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
+
+                if (rows[next]) {
+
+                    selectedId = rows[next].track.id;
+
+                    const top = next * ROW_HEIGHT;
+
+                    if (top < scroller.scrollTop) scroller.scrollTop = top;
+                    else if (top + ROW_HEIGHT > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = top + ROW_HEIGHT - scroller.clientHeight;
+
+                    renderVisibleRows(true);
+                }
+            }
+        });
+
+        const renderTop = () => {
+
+            listActions.innerHTML = "";
+
+            const ids = () => rows.map(row => row.track.id);
+
+            if (source === "all") {
+
+                heading.textContent = "All songs";
+            }
+            else {
+
+                const playlist = Temper.Playlists.get(source);
+
+                heading.textContent = playlist ? playlist.name : "";
+
+                listActions.append(
+                    iconButton("edit", "Rename this playlist", () => renamePlaylist(source)),
+                    iconButton("clear", "Delete this playlist", () => deletePlaylist(source)));
+            }
+
+            listActions.prepend(
+                h("button", { type: "button", class: "temper-button", html: icon("play") + "<span>Play all</span>", onClick: () => Temper.Player.playAll(ids()) }),
+                h("button", {
+                    type: "button", class: "temper-button", html: icon("shuffle") + "<span>Shuffle</span>",
+                    onClick: () => {
+
+                        const list = ids();
+
+                        for (let i = list.length - 1; i > 0; i--) {
+
+                            const j = Math.floor(Math.random() * (i + 1));
+
+                            [list[i], list[j]] = [list[j], list[i]];
+                        }
+
+                        Temper.Player.playAll(list);
+                    }
+                }),
+                h("button", {
+                    type: "button", class: "temper-button", html: icon("queueEnd") + "<span>Queue all</span>",
+                    onClick: () => Temper.Player.addToQueue(ids())
+                }));
+
+            count.textContent = rows.length + (rows.length === 1 ? " track" : " tracks");
+        };
+
+        const refresh = () => {
+
+            rows = getRows();
+
+            spacer.style.height = rows.length * ROW_HEIGHT + "px";
+
+            if (!Temper.Library.getFolders().length) {
+
+                empty.innerHTML = "";
+                empty.append(
+                    h("p", {}, "Temper plays the music on this computer.  Add a folder of music to begin."),
+                    h("p", {}, "Its files stay here: they're read by your browser, analysed for their beats and phrases, and played, all on this computer."),
+                    h("button", {
+                        type: "button", class: "temper-button temper-button--primary", html: icon("folder") + "<span>Add music folder</span>",
+                        onClick: () => Temper.Library.addFolder().catch(showError)
+                    }));
+
+                empty.hidden = false;
+            }
+            else if (!rows.length) {
+
+                empty.textContent = source === "all" ? "No tracks match." : "This playlist is empty: drag tracks onto its name, or use their menus.";
+                empty.hidden = false;
+            }
+            else {
+
+                empty.hidden = true;
+            }
+
+            renderSources();
+            renderHeader();
+            renderTop();
+            renderVisibleRows(true);
+        };
+
+        Temper.Events.temperLibraryChanged.handle(() => { renderGenres(); renderFolders(); refresh(); });
+        Temper.Events.temperPlaylistsChanged.handle(() => refresh());
+        Temper.Events.temperPlayerChanged.handle(() => renderVisibleRows(true));
+
+        Temper.Events.temperAnalysisProgress.handle((progress) => {
+
+            status.textContent = progress?.text ? progress.text + (progress.fraction !== null && progress.fraction !== undefined ? " " + Math.round(progress.fraction * 100) + "%" : "") : "";
+        });
+
+        renderGenres();
+        renderFolders();
+        refresh();
+
+        // Everything starts once the page's visualisations are in place.
+        setTimeout(() => Temper.start(), 0);
+
+        return { element };
+    };
+
+    // -------------------------------------------------------------------------------------------
+    // Queue
+    // -------------------------------------------------------------------------------------------
+
+    const createQueue = () => {
+
+        const element = h("section", { class: "temper-queue", "aria-label": "Queue" });
+        const list = h("ol", { class: "temper-queue__list" });
+
+        element.append(
+            h("div", { class: "temper-queue__top" },
+                h("h2", { class: "temper-queue__heading" }, "Up next"),
+                iconButton("shuffle", "Shuffle the queue", () => Temper.Player.shuffleQueue()),
+                iconButton("save", "Save the queue as a playlist", () => {
+
+                    const state = Temper.Player.getState();
+                    const ids = [state.current?.trackId, ...state.queue].filter(Boolean);
+
+                    if (!ids.length) return;
+
+                    Ren.CreateTextEditorPopupWindow("Save as playlist", "Playlist " + (Temper.Playlists.getAll().length + 1), (name) => {
+
+                        name = name.replace(/\s+/g, " ").trim();
+
+                        if (name) Temper.Playlists.create(name, ids).then(() => Ren.PopupSuccessMessage("Saved as " + Ren.HtmlUtils.escapeHtml(name)));
+                    });
+                }),
+                iconButton("clear", "Clear the queue", () => Temper.Player.clearQueue())),
+            list);
+
+        // The analyses of the queued tracks, loaded for the transitions between them.
+        const loadAnalyses = async (trackIds) => {
+
+            let loaded = false;
+
+            for (const trackId of trackIds) {
+
+                if (!Temper.Analyser.getCachedAnalysis(trackId) && await Temper.Analyser.getAnalysis(trackId)) loaded = true;
+            }
+
+            if (loaded) render();
+        };
+
+        const transitionInto = (fromId, toId, index, state) => {
+
+            if (index === 0 && state.plan && state.plan.trackId === toId && state.plan.type !== "preparing") {
+
+                return { type: state.plan.type, text: TRANSITION_NAMES[state.plan.type] };
+            }
+
+            const from = fromId && Temper.Analyser.getCachedAnalysis(fromId);
+            const to = Temper.Analyser.getCachedAnalysis(toId);
+
+            if (!from || !to) return { type: "unknown", text: "Not analysed yet" };
+
+            if (state.autoMix && Temper.Player.canBeatmix(from, to)) return { type: "beatmix", text: TRANSITION_NAMES.beatmix };
+
+            return { type: "fallback", text: from.beats?.length ? "Echo or brake (can't be beat-matched)" : "Fade" };
+        };
+
+        let dragIndex = null;
+
+        const render = () => {
+
+            const state = Temper.Player.getState();
+
+            list.innerHTML = "";
+
+            const playing = [state.current, state.incoming].filter(Boolean);
+
+            for (const deck of playing) {
+
+                const track = Temper.Library.getTrack(deck.trackId);
+
+                list.append(h("li", { class: "temper-queue__item temper-queue__item--playing" },
+                    h("div", { class: "temper-queue__label" }, deck === state.incoming ? "Mixing in" : "Playing"),
+                    h("div", { class: "temper-queue__title" }, track?.title || ""),
+                    h("div", { class: "temper-queue__artist" }, track?.artist || "")));
+            }
+
+            if (!state.queue.length) {
+
+                list.append(h("li", { class: "temper-queue__none" }, "Nothing queued.  Use a track's buttons to play it next or add it to the end."));
+            }
+
+            let previousId = state.incoming?.trackId || state.current?.trackId || null;
+
+            state.queue.forEach((trackId, index) => {
+
+                const track = Temper.Library.getTrack(trackId);
+                const transition = transitionInto(previousId, trackId, index, state);
+
+                previousId = trackId;
+
+                const item = h("li", {
+                    class: "temper-queue__item",
+                    draggable: "true",
+                    onDragstart: (event) => { dragIndex = index; event.dataTransfer.effectAllowed = "move"; },
+                    onDragover: (event) => { if (dragIndex !== null) { event.preventDefault(); item.classList.add("temper-queue__item--drop"); } },
+                    onDragleave: () => item.classList.remove("temper-queue__item--drop"),
+                    onDrop: (event) => {
+
+                        event.preventDefault();
+
+                        if (dragIndex !== null && dragIndex !== index) Temper.Player.moveInQueue(dragIndex, index);
+
+                        dragIndex = null;
+                    },
+                    onDragend: () => { dragIndex = null; }
+                },
+                    h("div", { class: "temper-queue__transition temper-queue__transition--" + transition.type, html: icon("mix") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
+                    h("div", { class: "temper-queue__title" }, track?.title || "(not in the library)"),
+                    h("div", { class: "temper-queue__artist" }, [track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""].filter(Boolean).join(" · ")),
+                    h("div", { class: "temper-queue__buttons" },
+                        iconButton("play", "Play now", () => { Temper.Player.removeFromQueue(index); Temper.Player.playNow(trackId); }, "temper-icon-button--small"),
+                        iconButton("mix", "Mix in now", () => Temper.Player.mixNow(trackId).catch(showError), "temper-icon-button--small"),
+                        iconButton("up", "Move up", () => Temper.Player.moveInQueue(index, Math.max(0, index - 1)), "temper-icon-button--small"),
+                        iconButton("down", "Move down", () => Temper.Player.moveInQueue(index, Math.min(state.queue.length - 1, index + 1)), "temper-icon-button--small"),
+                        iconButton("remove", "Take out of the queue", () => Temper.Player.removeFromQueue(index), "temper-icon-button--small")));
+
+                Ren.AddContextMenuItems(item, () => [
+                    { text: "Move to the top", id: "temper-queue-top", action: () => Temper.Player.moveInQueue(index, 0) },
+                    { text: "Move to the bottom", id: "temper-queue-bottom", action: () => Temper.Player.moveInQueue(index, state.queue.length - 1) },
+                    { text: "Analysis...", id: "temper-queue-analysis", action: () => openAnalysis(trackId) }
+                ]);
+
+                list.append(item);
+            });
+
+            loadAnalyses([state.current?.trackId, state.incoming?.trackId, ...state.queue].filter(Boolean));
+        };
+
+        Temper.Events.temperQueueChanged.handle(render);
+        Temper.Events.temperPlayerChanged.handle(render);
+        Temper.Events.temperTrackAnalysed.handle(render);
+        Temper.Events.temperLibraryChanged.handle(render);
+
+        render();
+
+        return { element };
+    };
+
+    // -------------------------------------------------------------------------------------------
+    // Analysis window
+    // -------------------------------------------------------------------------------------------
+
+    const openAnalysis = async (trackId) => {
+
+        const track = Temper.Library.getTrack(trackId);
+
+        if (!track) return;
+
+        let analysis;
+
+        try {
+
+            analysis = await Temper.Analyser.getAnalysis(trackId);
+
+            if (!analysis) {
+
+                Ren.PopupSuccessMessage("Analysing " + Ren.HtmlUtils.escapeHtml(track.title) + "…", { closeWhenFocusLost: true });
+                analysis = await Temper.Analyser.ensure(trackId);
+            }
+        }
+        catch (error) {
+
+            showError(error);
+            return;
+        }
+
+        // Corrections are made to a copy, until saved.
+        let working = JSON.parse(JSON.stringify({ ...analysis, overview: null }));
+
+        working.overview = analysis.overview;
+
+        let isChanged = false;
+
+        Ren.PopupWindow("temper-analysis", (container) => {
+
+            const summary = h("div", { class: "temper-analysis__summary" });
+            const canvas = h("canvas", { class: "temper-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor" });
+            const saveButton = textButton("Save corrections", () => save(), "temper-button--primary");
+
+            let from = 0;
+            let to = Math.min(working.duration, 30);
+            let cursor = working.mixIn?.time ?? 0;
+
+            const isThisTrackPlaying = () => Temper.Player.getState().current?.trackId === trackId;
+
+            const playFrom = (time) => {
+
+                if (isThisTrackPlaying()) Temper.Player.seek(time);
+                else Temper.Player.playNow(trackId, time);
+            };
+
+            const clickToggle = (key, text) => {
+
+                const input = h("input", {
+                    type: "checkbox",
+                    checked: Temper.Player.getState().clicks[key],
+                    onChange: () => Temper.Player.setClicks({ [key]: input.checked })
+                });
+
+                return h("label", { class: "temper-analysis__toggle" }, input, text);
+            };
+
+            const shiftGroup = (label, onLeft, onRight, unit) => h("span", { class: "temper-analysis__shift" },
+                h("span", { class: "temper-analysis__shift-label" }, label),
+                iconButton("left", label + ": a " + unit + " earlier", onLeft, "temper-icon-button--small"),
+                iconButton("right", label + ": a " + unit + " later", onRight, "temper-icon-button--small"));
+
+            const changedNow = () => {
+
+                isChanged = true;
+                saveButton.disabled = false;
+                draw();
+            };
+
+            const shiftPhrases = (beats) => {
+
+                const count = working.beats.length;
+                const shift = (list) => list.map(index => index + beats).filter(index => index >= 0 && index < count);
+
+                working.phraseStarts = shift(working.phraseStarts);
+                working.eightBarStarts = shift(working.eightBarStarts || []);
+
+                // A phrase start pushed off the start comes back on at the other end of its phrase.
+                if (beats > 0 && working.phraseStarts[0] >= 16) working.phraseStarts.unshift(working.phraseStarts[0] - 16);
+
+                changedNow();
+            };
+
+            const shiftPoint = (key, beats) => {
+
+                const point = working[key];
+
+                if (!point) return;
+
+                point.beatIndex = Math.max(0, Math.min(working.beats.length - 1, point.beatIndex + beats));
+                point.time = working.beats[point.beatIndex];
+                changedNow();
+            };
+
+            const save = async () => {
+
+                try {
+
+                    await Temper.Analyser.saveCorrected(trackId, { ...working });
+                    analysis = working;
+                    isChanged = false;
+                    saveButton.disabled = true;
+                    Ren.PopupSuccessMessage("Corrections saved");
+                }
+                catch (error) {
+
+                    showError(error);
+                }
+            };
+
+            saveButton.disabled = true;
+
+            container.append(
+                h("div", { class: "temper-analysis" },
+                    summary,
+                    canvas,
+                    h("div", { class: "temper-analysis__controls" },
+                        h("span", { class: "temper-analysis__group" },
+                            textButton("Play from the cursor", () => playFrom(cursor)),
+                            textButton("Play from the mix-in", () => working.mixIn && playFrom(Math.max(0, working.mixIn.time - 2))),
+                            textButton("Play from the mix-out", () => working.mixOut && playFrom(Math.max(0, working.mixOut.time - 2))),
+                            iconButton("pause", "Pause", () => { if (Temper.Player.getState().isPlaying) Temper.Player.togglePause(); })),
+                        h("span", { class: "temper-analysis__group" },
+                            "Clicks:",
+                            clickToggle("beats", "Beats"),
+                            clickToggle("downbeats", "Downbeats"),
+                            clickToggle("phrases", "Phrases"))),
+                    h("div", { class: "temper-analysis__controls" },
+                        h("span", { class: "temper-analysis__group" },
+                            shiftGroup("Downbeat", () => { Temper.Analysis_shift(working, -1); changedNow(); }, () => { Temper.Analysis_shift(working, 1); changedNow(); }, "beat"),
+                            shiftGroup("Phrases", () => shiftPhrases(-4), () => shiftPhrases(4), "bar"),
+                            shiftGroup("Mix-in", () => shiftPoint("mixIn", -4), () => shiftPoint("mixIn", 4), "bar"),
+                            shiftGroup("Mix-out", () => shiftPoint("mixOut", -4), () => shiftPoint("mixOut", 4), "bar")),
+                        h("span", { class: "temper-analysis__group" },
+                            saveButton,
+                            textButton("Analyse again", async () => {
+
+                                try {
+
+                                    const fresh = await Temper.Analyser.reanalyse(trackId);
+
+                                    working = JSON.parse(JSON.stringify({ ...fresh, overview: null }));
+                                    working.overview = fresh.overview;
+                                    analysis = fresh;
+                                    isChanged = false;
+                                    saveButton.disabled = true;
+                                    draw();
+                                }
+                                catch (error) {
+
+                                    showError(error);
+                                }
+                            }),
+                            textButton("Add to the test cases", async () => {
+
+                                if (isChanged) await save();
+
+                                await Temper.TestCases.add(trackId, working);
+                                Ren.PopupSuccessMessage("Added to the test cases");
+                            }, null, "Keep this analysis, as checked by ear, to test the analysis against")))));
+
+            const draw = () => {
+
+                const { context, width, height } = prepareCanvas(canvas);
+                const state = Temper.Player.getState();
+                const playhead = state.current?.trackId === trackId ? state.current.position : null;
+
+                drawWaveform(context, width, working, { from, to, playhead, cursor, lane: { top: 0, height }, labels: true });
+
+                const beats = working.beats;
+
+                summary.innerHTML = "";
+                summary.append(
+                    h("strong", {}, trackLabel(track)),
+                    h("span", {}, working.bpm ? working.bpm.toFixed(4) + " BPM" : "No tempo found"),
+                    h("span", {}, beats.length + " beats"),
+                    h("span", {}, "mix-in " + (working.mixIn ? formatTime(working.mixIn.time) + " (" + working.mixIn.beats + " beats)" : "none")),
+                    h("span", {}, "mix-out " + (working.mixOut ? formatTime(working.mixOut.time) + " (" + working.mixOut.beats + " beats)" : "none")),
+                    working.corrected ? h("span", { class: "temper-analysis__corrected" }, "corrected by hand") : null,
+                    working.failure ? h("span", { class: "temper-analysis__failure" }, working.failure) : null,
+                    ...(working.warnings || []).map(warning => h("span", { class: "temper-analysis__warning" }, warning)));
+            };
+
+            // Zooming about the pointer, and dragging to move.
+            canvas.addEventListener("wheel", (event) => {
+
+                event.preventDefault();
+
+                const rect = canvas.getBoundingClientRect();
+                const at = from + (event.clientX - rect.left) / rect.width * (to - from);
+                const factor = event.deltaY > 0 ? 1.25 : 0.8;
+                const span = Math.max(1, Math.min(working.duration, (to - from) * factor));
+
+                from = Math.max(0, at - (at - from) * span / (to - from));
+                to = Math.min(working.duration, from + span);
+                from = Math.max(0, to - span);
+                draw();
+            }, { passive: false });
+
+            let drag = null;
+
+            canvas.addEventListener("pointerdown", (event) => {
+
+                drag = { x: event.clientX, from, to, moved: false };
+                canvas.setPointerCapture(event.pointerId);
+            });
+
+            canvas.addEventListener("pointermove", (event) => {
+
+                if (!drag) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const shift = (drag.x - event.clientX) / rect.width * (drag.to - drag.from);
+
+                if (Math.abs(drag.x - event.clientX) > 3) drag.moved = true;
+
+                if (drag.moved) {
+
+                    const span = drag.to - drag.from;
+
+                    from = Math.max(0, Math.min(working.duration - span, drag.from + shift));
+                    to = from + span;
+                    draw();
+                }
+            });
+
+            canvas.addEventListener("pointerup", (event) => {
+
+                if (drag && !drag.moved) {
+
+                    const rect = canvas.getBoundingClientRect();
+
+                    cursor = from + (event.clientX - rect.left) / rect.width * (to - from);
+
+                    if (isThisTrackPlaying()) Temper.Player.seek(cursor);
+
+                    draw();
+                }
+
+                drag = null;
+            });
+
+            // Follows the playhead while this track plays.
+            let isOpen = true;
+
+            const follow = () => {
+
+                if (!isOpen || !canvas.isConnected) return;
+
+                const state = Temper.Player.getState();
+
+                if (state.isPlaying && state.current?.trackId === trackId) {
+
+                    const position = state.current.position;
+                    const span = to - from;
+
+                    if (position > to - span * 0.1 || position < from) {
+
+                        from = Math.max(0, Math.min(working.duration - span, position - span * 0.1));
+                        to = from + span;
+                    }
+
+                    draw();
+                }
+
+                requestAnimationFrame(follow);
+            };
+
+            requestAnimationFrame(() => { draw(); follow(); });
+
+            new ResizeObserver(() => draw()).observe(canvas);
+
+        }, "Analysis: " + (track.title || "Untitled"), {
+            width: 1100,
+            height: 430,
+            centred: true,
+            popupReuseId: "temper-analysis",
+            isAdHoc: true
+        });
+    };
+
+    // The downbeat shift, from the analysis module's own (which the page doesn't load).
+    Temper.Analysis_shift = (analysis, beats) => {
+
+        const count = analysis.beats.length;
+        const shift = (index) => index + beats;
+
+        analysis.firstDownbeat = ((analysis.firstDownbeat + beats) % 4 + 4) % 4;
+        analysis.phraseStarts = analysis.phraseStarts.map(shift).filter(index => index >= 0 && index < count);
+        analysis.eightBarStarts = (analysis.eightBarStarts || []).map(shift).filter(index => index >= 0 && index < count);
+
+        for (const key of ["mixIn", "mixOut"]) {
+
+            const point = analysis[key];
+
+            if (point) {
+
+                point.beatIndex = Math.max(0, Math.min(count - 1, point.beatIndex + beats));
+                point.time = analysis.beats[point.beatIndex];
+            }
+        }
+    };
+
+    // -------------------------------------------------------------------------------------------
+    // Test cases window
+    // -------------------------------------------------------------------------------------------
+
+    const openTestCases = () => {
+
+        Ren.PopupWindow("temper-tests", (container) => {
+
+            const summary = h("div", { class: "temper-tests__summary" });
+            const table = h("table", { class: "temper-tests__table" });
+            const results = new Map();
+
+            const percent = (fraction) => fraction === undefined || fraction === null ? "" : Math.round(fraction * 100) + "%";
+
+            const render = async () => {
+
+                const testCases = await Temper.TestCases.getAll();
+
+                table.innerHTML = "";
+                table.append(h("thead", {}, h("tr", {},
+                    ...["Track", "Expected BPM", "BPM error", "Beats found", "Extra beats", "Downbeats", "Phrases", "Mix-in", "Mix-out", "Result", ""].map(text => h("th", {}, text)))));
+
+                const body = h("tbody");
+
+                for (const testCase of testCases) {
+
+                    const entry = results.get(testCase.trackId);
+                    const result = entry?.result;
+                    const yesNo = (value) => result ? (value ? "✓" : "✗") : "";
+
+                    body.append(h("tr", { class: result ? (result.passed ? "temper-tests__passed" : "temper-tests__failed") : null },
+                        h("td", {}, trackLabel(testCase)),
+                        h("td", {}, testCase.expected.bpm ? testCase.expected.bpm.toFixed(3) : ""),
+                        h("td", {}, result?.bpmError !== null && result?.bpmError !== undefined ? (result.bpmError >= 0 ? "+" : "") + result.bpmError.toFixed(4) : ""),
+                        h("td", {}, percent(result?.beatsFound)),
+                        h("td", {}, percent(result?.extraBeats)),
+                        h("td", {}, percent(result?.downbeats)),
+                        h("td", {}, percent(result?.phrases)),
+                        h("td", {}, yesNo(result?.mixIn)),
+                        h("td", {}, yesNo(result?.mixOut)),
+                        h("td", {}, entry ? (entry.error ? entry.error : entry.running ? "Running…" : result.passed ? "Passed" : "Failed") : ""),
+                        h("td", { class: "temper-tests__buttons" },
+                            iconButton("analysis", "Analysis", () => openAnalysis(testCase.trackId), "temper-icon-button--small"),
+                            iconButton("remove", "Remove this test case", () => {
+
+                                Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Temper.TestCases.remove(testCase.trackId));
+                            }, "temper-icon-button--small"))));
+                }
+
+                if (!testCases.length) {
+
+                    body.append(h("tr", {}, h("td", { colspan: "11", class: "temper-tests__none" },
+                        "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need be), and add it to the test cases.")));
+                }
+
+                table.append(body);
+
+                const done = Array.from(results.values()).filter(item => item.result);
+                const passed = done.filter(item => item.result.passed).length;
+
+                summary.textContent = done.length ? passed + " of " + done.length + " passed" : testCases.length + " test cases";
+            };
+
+            const runAll = async () => {
+
+                results.clear();
+
+                for (const testCase of await Temper.TestCases.getAll()) results.set(testCase.trackId, { running: true });
+
+                render();
+
+                await Temper.TestCases.run((testCase, result, error) => {
+
+                    results.set(testCase.trackId, { result, error });
+                    render();
+                });
+            };
+
+            const exportFile = async () => {
+
+                const blob = new Blob([await Temper.TestCases.exportJson()], { type: "application/json" });
+                const link = h("a", { href: URL.createObjectURL(blob), download: "temper-test-cases.json" });
+
+                document.body.append(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+            };
+
+            const importFile = () => {
+
+                const input = h("input", { type: "file", accept: ".json,application/json" });
+
+                input.addEventListener("change", async () => {
+
+                    try {
+
+                        const outcome = await Temper.TestCases.importJson(await input.files[0].text());
+
+                        Ren.PopupSuccessMessage(outcome.imported + " imported" + (outcome.unmatched ? ", " + outcome.unmatched + " not in this library" : ""));
+                    }
+                    catch (error) {
+
+                        showError(error);
+                    }
+                });
+
+                input.click();
+            };
+
+            container.append(h("div", { class: "temper-tests" },
+                h("div", { class: "temper-tests__top" },
+                    textButton("Run all the tests", runAll, "temper-button--primary"),
+                    textButton("Export…", exportFile),
+                    textButton("Import…", importFile),
+                    summary),
+                h("p", { class: "temper-tests__help" },
+                    "Each test analyses the track afresh and compares it with the analysis checked by ear.  A beat counts as found within " +
+                    Math.round(Temper.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within 0.01, 95% of the beats and downbeats, 90% of the phrase starts, and both mix points."),
+                table));
+
+            Temper.Events.temperTestCasesChanged.handle(() => { if (table.isConnected) render(); });
+
+            render();
+
+        }, "Test cases", {
+            width: 1000,
+            height: 460,
+            centred: true,
+            popupReuseId: "temper-tests",
+            isAdHoc: true
+        });
+    };
+
+    // -------------------------------------------------------------------------------------------
+    // The visualisation types
+    // -------------------------------------------------------------------------------------------
+
+    const register = (visualisationTypeName, tagName, create) => Ren.Extensions.registerVisualisationType(
+        {
+            visualisationTypeName,
+            tagName,
+            renderImmediately: true,
+            availableOptions: {},
+            synchronisedOptions: {},
+            defaultOptions: {
+                suppressLoadingAnimation: true
+            },
+            getCreateFunction: () => create
+        },
+        { selfClosing: true });
+
+    register("TemperNowPlaying", "ren-temper-now-playing", createNowPlaying);
+    register("TemperLibrary", "ren-temper-library", createLibrary);
+    register("TemperQueue", "ren-temper-queue", createQueue);
+})();

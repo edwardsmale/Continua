@@ -1,5 +1,6 @@
 @{
     ViewBag.Title = "Temper";
+    ViewBag.PageModifier = "temper";
 }
 
 <nav class="site-breadcrumb" aria-label="Breadcrumb">
@@ -8,5 +9,17 @@
     <span class="site-breadcrumb__current" aria-current="page">Temper</span>
 </nav>
 
-@* The page's content is in the report's settings. *@
-<div class="js-temper-content" style="max-width: 65rem"></div>
+@* The player, the library and the queue are the report's visualisations (see its settings and
+   js/temper/temper-ui.js), each put in its place here. *@
+<div class="js-temper-now-playing temper-layout__player"></div>
+<div class="js-temper-library temper-layout__library"></div>
+<div class="js-temper-queue temper-layout__queue"></div>
+
+@* The page's own bundles, loaded after the site's (see Program.cs). *@
+@section Styles {
+    <link rel="stylesheet" href="/bundles/temper.css" />
+}
+
+@section Scripts {
+    <script src="/bundles/temper.js"></script>
+}

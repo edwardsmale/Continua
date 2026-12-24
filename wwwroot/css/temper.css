@@ -1,0 +1,1022 @@
+/* Temper (Reports/Temper.cshtml, js/temper/temper-ui.js): a music player filling the window, with
+   the player across the top, the library on the left and the queue on the right. */
+
+/* The colours, light and, with temper-dark on the body (the player's dark mode button), dark.
+   The waveforms' are js/temper/temper-ui.js's PALETTES. */
+.site-body--temper {
+  --temper-page: #eceef3;
+  --temper-panel: #fff;
+  --temper-side: #f7f8fb;
+  --temper-odd: #f9fafc;
+  --temper-hover: #eef1f9;
+  --temper-selected: #dfe6fb;
+  --temper-line: #e3e6ee;
+  --temper-border: #ccd2e0;
+  --temper-text: #1f2430;
+  --temper-text-soft: #3a4257;
+  --temper-muted: #5b6378;
+  --temper-faint: #8a91a3;
+  --temper-unavailable: #a2a8b8;
+  --temper-accent-text: #1d3fa8;
+  --temper-accent-fill: #1d3fa8;
+  --temper-accent-fill-hover: #2d52c8;
+  --temper-focus: #3d63dd;
+  --temper-green-text: #23874b;
+  --temper-orange-text: #b0661f;
+  --temper-red-text: #b42318;
+  --temper-shadow: 0 1px 3px rgba(20, 30, 60, 0.12);
+
+  color-scheme: light;
+}
+
+.site-body--temper.temper-dark {
+  --temper-page: #0f1117;
+  --temper-panel: #181b24;
+  --temper-side: #141720;
+  --temper-odd: #1b1f29;
+  --temper-hover: #232838;
+  --temper-selected: #263259;
+  --temper-line: #2a2f3d;
+  --temper-border: #394052;
+  --temper-text: #e4e7ef;
+  --temper-text-soft: #c4c9d6;
+  --temper-muted: #9aa1b3;
+  --temper-faint: #737a8c;
+  --temper-unavailable: #555b6b;
+  --temper-accent-text: #8fa9ff;
+  --temper-accent-fill: #3b5bd9;
+  --temper-accent-fill-hover: #4c6ce6;
+  --temper-focus: #7d97ff;
+  --temper-green-text: #5cc98a;
+  --temper-orange-text: #e59a52;
+  --temper-red-text: #ff8a7a;
+  --temper-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+.site-body--temper {
+  height: 100vh;
+  overflow: hidden;
+  background: var(--temper-page);
+  color: var(--temper-text);
+}
+
+.site-page--temper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "breadcrumb breadcrumb"
+    "player player"
+    "library queue";
+  gap: 0.5rem;
+  height: 100vh;
+  padding: 0.5rem 0.75rem 0.75rem;
+  box-sizing: border-box;
+}
+
+.site-page--temper .site-breadcrumb {
+  grid-area: breadcrumb;
+  margin: 0;
+}
+
+.temper-dark .site-breadcrumb {
+  color: var(--temper-muted);
+}
+
+.temper-dark .site-breadcrumb__link {
+  color: var(--temper-accent-text);
+}
+
+.temper-dark .site-breadcrumb__current {
+  color: var(--temper-text);
+}
+
+.temper-layout__player {
+  grid-area: player;
+  min-width: 0;
+}
+
+.temper-layout__library {
+  grid-area: library;
+  min-width: 0;
+  min-height: 0;
+}
+
+.temper-layout__queue {
+  grid-area: queue;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Ren's visualisation wrappers fill their places. */
+.temper-layout__library > *,
+.temper-layout__queue > * {
+  height: 100%;
+}
+
+.temper-now-playing,
+.temper-library,
+.temper-queue {
+  box-sizing: border-box;
+  background: var(--temper-panel);
+  border-radius: 0.5rem;
+  box-shadow: var(--temper-shadow);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 60rem) {
+  .site-body--temper {
+    height: auto;
+    overflow: auto;
+  }
+
+  .site-page--temper {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 70vh auto;
+    grid-template-areas: "breadcrumb" "player" "library" "queue";
+    height: auto;
+  }
+}
+
+/* ---- Buttons ---- */
+
+.temper-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+.temper-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--temper-text-soft);
+  cursor: pointer;
+}
+
+.temper-icon-button:hover {
+  background: var(--temper-hover);
+  color: var(--temper-accent-text);
+}
+
+.temper-icon-button:focus-visible,
+.temper-button:focus-visible {
+  outline: 2px solid var(--temper-focus);
+  outline-offset: 1px;
+}
+
+.temper-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+.temper-icon-button--large {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--temper-accent-fill);
+  color: #fff;
+}
+
+.temper-icon-button--large:hover {
+  background: var(--temper-accent-fill-hover);
+  color: #fff;
+}
+
+.temper-icon-button--large .temper-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.temper-icon-button--small {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.temper-icon-button--small .temper-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.temper-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--temper-border);
+  border-radius: 0.35rem;
+  background: var(--temper-panel);
+  color: var(--temper-text);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.temper-button .temper-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.temper-button:hover {
+  border-color: var(--temper-focus);
+  color: var(--temper-accent-text);
+}
+
+.temper-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.temper-button--primary {
+  border-color: var(--temper-accent-fill);
+  background: var(--temper-accent-fill);
+  color: #fff;
+}
+
+.temper-button--primary:hover {
+  background: var(--temper-accent-fill-hover);
+  color: #fff;
+}
+
+.temper-button--wide {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.temper-button--attention {
+  border-color: var(--temper-orange-text);
+  color: var(--temper-orange-text);
+}
+
+.temper-toggle {
+  border-radius: 1rem;
+}
+
+.temper-toggle--on {
+  border-color: var(--temper-green-text);
+  background: #23874b;
+  color: #fff;
+}
+
+.temper-toggle--on:hover {
+  background: #2c9c58;
+  color: #fff;
+}
+
+/* ---- Now playing ---- */
+
+.temper-now-playing {
+  padding: 0.6rem 0.75rem 0.5rem;
+}
+
+.temper-now-playing__bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.temper-transport {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+
+.temper-now-playing__track {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.temper-now-playing__title {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-now-playing__subtitle,
+.temper-now-playing__next {
+  overflow: hidden;
+  color: var(--temper-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-now-playing__next {
+  color: var(--temper-green-text);
+  font-size: 0.8rem;
+}
+
+.temper-now-playing__readouts {
+  flex: none;
+  min-width: 8rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.temper-now-playing__time {
+  font-size: 1rem;
+}
+
+.temper-now-playing__tempo {
+  color: var(--temper-muted);
+  font-size: 0.8rem;
+}
+
+.temper-now-playing__settings {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+
+/* The dark mode switch, Ren's toggle switch with a label. */
+.temper-dark-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0.25rem 0 0.5rem;
+  color: var(--temper-muted);
+  font-size: 0.8rem;
+}
+
+.temper-dark-mode .ren-toggle-switch:focus-visible {
+  outline: 2px solid var(--temper-focus);
+  outline-offset: 2px;
+  border-radius: 1rem;
+}
+
+.temper-volume-icon {
+  display: inline-flex;
+  margin-left: 0.5rem;
+  color: var(--temper-muted);
+}
+
+.temper-volume {
+  width: 6rem;
+}
+
+.temper-now-playing__overview,
+.temper-now-playing__detail {
+  display: block;
+  width: 100%;
+  border-radius: 0.25rem;
+}
+
+.temper-now-playing__overview {
+  height: 3rem;
+  margin-bottom: 0.35rem;
+  cursor: pointer;
+}
+
+.temper-now-playing__detail {
+  height: 5.5rem;
+}
+
+/* The handle along the bottom of the player, dragged to make the waveforms taller.  It's
+   invisible: only the pointer changes over it. */
+.temper-now-playing__resize {
+  height: 0.75rem;
+  margin: 0.15rem -0.75rem -0.5rem;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.temper-now-playing__resize:focus-visible {
+  outline: none;
+}
+
+/* ---- Library ---- */
+
+.temper-library {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+.temper-library__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 13rem;
+  flex: none;
+  padding: 0.75rem 0.6rem;
+  border-right: 1px solid var(--temper-line);
+  background: var(--temper-side);
+  overflow-y: auto;
+}
+
+.temper-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.temper-sources__heading {
+  margin: 0.5rem 0 0.2rem 0.4rem;
+  color: var(--temper-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.temper-sources__none {
+  margin: 0 0.4rem;
+  color: var(--temper-faint);
+  font-size: 0.8rem;
+}
+
+.temper-source {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.temper-source:hover {
+  background: var(--temper-hover);
+}
+
+.temper-source--selected {
+  background: var(--temper-selected);
+  color: var(--temper-accent-text);
+  font-weight: 600;
+}
+
+.temper-source--drop {
+  outline: 2px dashed var(--temper-focus);
+}
+
+.temper-source__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-source__count {
+  color: var(--temper-faint);
+  font-weight: normal;
+}
+
+.temper-library__side-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.temper-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.temper-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  font-size: 0.8rem;
+}
+
+.temper-folder__name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--temper-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-background-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  color: var(--temper-muted);
+  font-size: 0.8rem;
+}
+
+.temper-status {
+  min-height: 2.2em;
+  color: var(--temper-muted);
+  font-size: 0.75rem;
+}
+
+.temper-library__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.temper-library__top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem 0;
+}
+
+.temper-library__heading {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.temper-library__count {
+  color: var(--temper-faint);
+}
+
+.temper-library__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.temper-library__filters {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.temper-search {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--temper-border);
+  border-radius: 0.35rem;
+  background: var(--temper-panel);
+  color: var(--temper-text);
+  font: inherit;
+}
+
+.temper-genre {
+  max-width: 12rem;
+  padding: 0.4rem;
+  border: 1px solid var(--temper-border);
+  border-radius: 0.35rem;
+  background: var(--temper-panel);
+  color: var(--temper-text);
+  font: inherit;
+}
+
+.temper-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.temper-list:focus-visible {
+  outline: 2px solid var(--temper-focus);
+  outline-offset: -2px;
+}
+
+.temper-list__empty {
+  position: absolute;
+  top: 2rem;
+  left: 0;
+  right: 0;
+  max-width: 32rem;
+  margin: 0 auto;
+  color: var(--temper-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.temper-list__empty p {
+  margin-bottom: 0.75rem;
+}
+
+.temper-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 3fr) minmax(6rem, 2fr) minmax(6rem, 2fr) minmax(4rem, 1fr) 4.5rem 3.5rem 8.5rem;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
+}
+
+.temper-list .temper-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  cursor: default;
+}
+
+.temper-row--header {
+  border-bottom: 1px solid var(--temper-line);
+  color: var(--temper-muted);
+  font-size: 0.8rem;
+}
+
+.temper-row--odd {
+  background: var(--temper-odd);
+}
+
+.temper-list .temper-row:hover {
+  background: var(--temper-hover);
+}
+
+.temper-row--selected {
+  background: var(--temper-selected) !important;
+}
+
+.temper-row--playing {
+  color: var(--temper-accent-text);
+  font-weight: 600;
+}
+
+.temper-row--unavailable {
+  color: var(--temper-unavailable);
+}
+
+.temper-cell {
+  overflow: hidden;
+  padding-right: 0.5rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-cell--bpm,
+.temper-cell--duration {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.temper-cell--actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 0;
+  opacity: 0.55;
+}
+
+.temper-row:hover .temper-cell--actions,
+.temper-row--selected .temper-cell--actions,
+.temper-cell--actions:focus-within {
+  opacity: 1;
+}
+
+.temper-cell--actions .temper-icon-button {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.temper-cell--actions .temper-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.temper-header-cell {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.temper-header-cell.temper-cell--bpm,
+.temper-header-cell.temper-cell--duration {
+  text-align: right;
+}
+
+.temper-header-cell--sorted {
+  color: var(--temper-accent-text);
+  font-weight: 600;
+}
+
+.temper-unanalysed {
+  color: var(--temper-faint);
+  font-style: italic;
+}
+
+.temper-match {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.3rem;
+  border-radius: 50%;
+  background: #23874b;
+  vertical-align: middle;
+}
+
+/* ---- Queue ---- */
+
+.temper-queue {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.temper-queue__top {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.6rem 0.5rem 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--temper-line);
+}
+
+.temper-queue__heading {
+  flex: 1;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.temper-queue__list {
+  flex: 1;
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.temper-queue__item {
+  position: relative;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.35rem;
+}
+
+.temper-queue__item:hover {
+  background: var(--temper-hover);
+}
+
+.temper-queue__item--playing {
+  margin-bottom: 0.3rem;
+  background: var(--temper-selected);
+}
+
+.temper-queue__item--drop {
+  box-shadow: inset 0 2px 0 var(--temper-focus);
+}
+
+.temper-queue__label {
+  color: var(--temper-accent-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.temper-queue__title {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-queue__artist {
+  overflow: hidden;
+  color: var(--temper-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-queue__transition {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.15rem;
+  color: var(--temper-faint);
+  font-size: 0.72rem;
+}
+
+.temper-queue__transition .temper-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.temper-queue__transition--beatmix {
+  color: var(--temper-green-text);
+}
+
+.temper-queue__transition--echo,
+.temper-queue__transition--brake,
+.temper-queue__transition--fallback {
+  color: var(--temper-orange-text);
+}
+
+.temper-queue__buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.1rem;
+  opacity: 0.6;
+}
+
+.temper-queue__item:hover .temper-queue__buttons,
+.temper-queue__buttons:focus-within {
+  opacity: 1;
+}
+
+.temper-queue__none {
+  padding: 0.75rem 0.5rem;
+  color: var(--temper-faint);
+  font-size: 0.8rem;
+}
+
+/* ---- Ren's menus and popup windows ---- */
+
+/* Ren's own are white, with text in the page's colour, which is light in dark mode. */
+.temper-dark :is(.ren-context-menu, .ren-report-popup-window) {
+  background: var(--temper-panel);
+  color: var(--temper-text);
+}
+
+.temper-dark .ren-context-menu {
+  border-color: var(--temper-border);
+}
+
+.temper-dark .ren-context-menu__title-bar {
+  border-bottom-color: var(--temper-border);
+  background: var(--temper-hover);
+  box-shadow: none;
+}
+
+.temper-dark .ren-context-menu__section-heading {
+  color: var(--temper-green-text);
+}
+
+.temper-dark .ren-context-menu__item--separator {
+  border-top-color: var(--temper-border);
+}
+
+.temper-dark .ren-report-popup-window {
+  box-shadow: 0 0 0 1px var(--temper-border), 2px 2px 13px 1px rgba(0, 0, 0, 0.6);
+}
+
+.temper-dark .ren-report-popup-window__content {
+  background-color: var(--temper-panel);
+}
+
+.temper-dark .ren-popup-message__button {
+  border-color: var(--temper-border);
+  background-color: var(--temper-hover);
+  color: var(--temper-text);
+}
+
+.temper-dark .ren-popup-message__button:hover {
+  border-color: var(--temper-focus);
+}
+
+/* The error in the window that asks for a playlist's name, whose colour Ren sets inline. */
+.temper-dark .ren-text-editor-popup__error {
+  color: var(--temper-red-text) !important;
+}
+
+/* ---- Analysis window ---- */
+
+.temper-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  background: var(--temper-panel);
+  color: var(--temper-text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+}
+
+.temper-analysis__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  color: var(--temper-text-soft);
+}
+
+.temper-analysis__corrected {
+  color: var(--temper-green-text);
+}
+
+.temper-analysis__failure,
+.temper-analysis__warning {
+  color: var(--temper-red-text);
+}
+
+.temper-analysis__canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 8rem;
+  border-radius: 0.25rem;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.temper-analysis__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.temper-analysis__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.temper-analysis__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.temper-analysis__shift {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.4rem;
+  padding: 0.1rem 0.1rem 0.1rem 0.5rem;
+  border: 1px solid var(--temper-line);
+  border-radius: 1rem;
+}
+
+.temper-analysis__shift-label {
+  margin-right: 0.15rem;
+}
+
+/* ---- Test cases window ---- */
+
+.temper-tests {
+  padding: 0.5rem;
+  min-height: 100%;
+  box-sizing: border-box;
+  background: var(--temper-panel);
+  color: var(--temper-text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+}
+
+.temper-tests__top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.temper-tests__summary {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.temper-tests__help {
+  margin: 0.5rem 0;
+  color: var(--temper-muted);
+}
+
+.temper-tests__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.temper-tests__table :is(th, td) {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--temper-line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.temper-tests__table td:first-child {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.temper-tests__passed td:nth-last-child(2) {
+  color: var(--temper-green-text);
+  font-weight: 600;
+}
+
+.temper-tests__failed td:nth-last-child(2) {
+  color: var(--temper-red-text);
+  font-weight: 600;
+}
+
+.temper-tests__buttons {
+  display: flex;
+}
+
+.temper-tests__none {
+  color: var(--temper-faint);
+  white-space: normal !important;
+}
