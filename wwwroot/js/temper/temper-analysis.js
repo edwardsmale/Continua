@@ -28,7 +28,7 @@
     "use strict";
 
     // Bumped whenever the analysis changes what it finds, so that stored analyses are redone.
-    const VERSION = 8;
+    const VERSION = 12;
 
     const SAMPLE_RATE = 44100;
 
@@ -695,6 +695,13 @@
     // The share of a tempo's votes that twice it must have, across the track, to be taken instead.
     const DOUBLE_TEMPO_VOTES = 0.3;
 
+    // The fastest the beat is taken to be, unless the file's BPM tag says otherwise: anything faster is
+    // twice the real tempo, from a bass line or hi-hats on the off-beats.  (Drum and bass is about 175.)
+    const MAX_LIKELY_BPM = 180;
+
+    // The slowest, likewise: anything slower is half the real tempo, from every other beat being stronger.
+    const MIN_LIKELY_BPM = 80;
+
     /**
      * Gets whether the pulses half way between a tempo's beats are as strong as the beats, so
      * that the beat is really twice as fast.  Its low-frequency peaks are taken on 32 beats from
@@ -768,7 +775,7 @@
 
             // A slow tempo is half the real one if twice it scores nearly as well, or its half
             // beats are as strong as its beats.  (BeatMap took the slowest of near equals.)
-            while (bestBpm !== 0 && bestBpm * 2 <= MAX_BPM &&
+            while (bestBpm !== 0 && bestBpm * 2 <= MAX_LIKELY_BPM &&
                 ((scoreByBpm[bestBpm] > 0 && scoreByBpm[bestBpm * 2] >= scoreByBpm[bestBpm] * DOUBLE_TEMPO_RATIO) ||
                     isReallyDoubleTempo(a, pos + bestOff, getBeatLength(bestBpm)))) {
 
@@ -804,12 +811,12 @@
         // If a good share of the track votes for twice the tempo, that's the real one: it explains
         // the slow votes too, as beats on alternate beats, whereas a track as slow as the winner
         // would hardly ever have half beats as strong as its beats, to vote for twice it.
-        while (bpm * 2 <= MAX_BPM) {
+        while (bpm * 2 <= MAX_LIKELY_BPM) {
 
             let doubleBpm = 0;
             let doubleVotes = 0;
 
-            for (let b = bpm * 2 - 2; b <= Math.min(bpm * 2 + 2, MAX_BPM); b++) {
+            for (let b = bpm * 2 - 2; b <= Math.min(bpm * 2 + 2, MAX_LIKELY_BPM); b++) {
 
                 if (bpmCounts[b] > doubleVotes) {
 
@@ -822,6 +829,9 @@
 
             bpm = doubleBpm;
         }
+
+        if (bpm > MAX_LIKELY_BPM) bpm /= 2;
+        else if (bpm < MIN_LIKELY_BPM) bpm *= 2;
 
         if (desiredBpm) {
 
@@ -2156,8 +2166,9 @@
 
     /**
      * Gets the phrase starts from the bars' phrase grid phases: the bars that the phase there
-     * says start one, but where the grid slips a bar or two later, not the old grid's last start
-     * (which would leave a phrase of a bar or two), so that the phrase before is 5 or 6 bars long;
+     * says start one, but where the grid slips a bar later, not the old grid's last start (which
+     * would leave a phrase of one bar), so that the phrase before is 5 bars long.  Shorter phrases
+     * of 2 or 3 bars are kept as phrases of their own;
      * and, of those, the ones that start 8-bar phrases: every other one, from whichever of the
      * first two each stretch of the grid's evidence favours.
      */
@@ -2172,8 +2183,8 @@
 
             const isSlip = bar > 0 && phases[bar - 1] !== phase;
 
-            // The old grid's start a bar or two before the slip goes.
-            if (isSlip && starts.length && bar * 4 - starts[starts.length - 1] <= 8) {
+            // The old grid's start a bar before the slip goes.
+            if (isSlip && starts.length && bar * 4 - starts[starts.length - 1] <= 4) {
 
                 starts.pop();
                 stretches[stretches.length - 1].pop();
@@ -2285,6 +2296,17 @@
     // are: a bass line's notes may be more regular than the kicks, but they start more softly.
     const KICK_SHIFT_SHARPNESS = 0.95;
 
+    // And how much of a thump (see getThump) there must be at the distance, against that where the beats are: with
+    // much less, what's there is something after the kick, such as a clap.
+    const KICK_SHIFT_THUMP = 0.5;
+
+    // And how one distance is chosen over another: the one with kicks for more beats, unless the other has
+    // nearly as many (KICK_SHARPER_COUNT times) and its attacks are clearly sharper (KICK_SHARPER times),
+    // with at least as much of a thump, as a bass line's rises may be a little more regular than the kicks (and
+    // a clap or hat just after them sharper).
+    const KICK_SHARPER_COUNT = 0.8;
+    const KICK_SHARPER = 1.15;
+
     // How much the low band's log energy must rise over 4 milliseconds for a kick's onset: about
     // 4.5 times.
     const KICK_RISE = 1.5;
@@ -2298,10 +2320,48 @@
     const KICK_FIT_BEATS = 8;
     const MIN_KICKS = 6;
 
-    // How far (root mean square, in slices: about 8 ms) the onsets around a beat may be from the line
-    // through them for it to be used: more scattered than that, they're not one beat's kicks, such
-    // as off-beat bass notes or claps where the beats aren't on the kicks.
+    // How far (in slices: about 8 ms) an onset may be from the line through those of the beats around it to
+    // count towards it, and the share of them that must be that close for the line to be used: with more
+    // scattered than that, they're not one beat's kicks, such as off-beat bass notes or claps where the beats
+    // aren't on the kicks.
     const MAX_KICK_SCATTER = 0.69;
+    const MIN_CLOSE_SHARE = 0.7;
+
+    // The tempo is taken to be the same throughout a part of a track (see getSteadySections) with at least
+    // STEADY_SECTION_BEATS beats fitted to kicks, when STEADY_CLOSE_SHARE of them are within STEADY_TOLERANCE
+    // (in slices: about 6 ms) of one line.  It's extended STEADY_STEP_BEATS at a time, and to the
+    // track's start or end over beats without kicks only if, as first found, they're within
+    // STEADY_BEATS_TOLERANCE (about 60 ms) of the line.
+    const STEADY_SECTION_BEATS = 32;
+    const STEADY_STEP_BEATS = 8;
+    const STEADY_CLOSE_SHARE = 0.95;
+    const STEADY_TOLERANCE = 0.52;
+    const STEADY_BEATS_TOLERANCE = 5.2;
+
+    // Kicks are clear (see countClearKicks) where, over CLEAR_KICK_BEATS beats, there's this much of a thump (see
+    // getThump) on them, and this many times what there is half a beat from them, with attacks at least as
+    // sharp: as where the kick plays without the bass.  An off-beat bass line has less, or starts more softly.
+    const CLEAR_KICK_BEATS = 32;
+    const CLEAR_KICK_THUMP = 3;
+    const CLEAR_KICK_MARGIN = 3;
+
+    // The beats are moved half a beat if the kicks are clear there in this many places at least, and in
+    // this many times as many as where they are.
+    const MIN_CLEAR_KICKS = 2;
+    const OFF_BEAT_MARGIN = 2;
+
+    // For the beats to have slipped half a beat between two steady sections: the most beats between them, how
+    // much their tempos may differ (as a fraction), and how far from a half the number of beats may be (or, for
+    // them to be counted again, from a whole number).
+    const MAX_SLIP_BEATS = 64;
+    const SLIP_TEMPO_TOLERANCE = 0.001;
+    const SLIP_TOLERANCE = 0.1;
+
+    // The most times the number of beats between two steady sections is put right (see recountBeats).
+    const MAX_RECOUNTS = 8;
+
+    // And how many of the beats on kicks must still be on them then.
+    const RECOUNT_KICK_SHARE = 0.95;
 
     // How far before the low band's onset (in milliseconds) a kick's attack, the click at its start
     // that the whole band hears first, is looked for, and how much the whole band's log energy
@@ -2589,15 +2649,168 @@
         return shifts.map(offset => offset / 1000 * SAMPLE_RATE / SLICE_LENGTH);
     };
 
-    const nudgeBeatsOntoKicks = (a, left, right) => {
+    /**
+     * Gets a value indicating whether a fit of the beats to kicks is better than another (see KICK_SHARPER).
+     */
+    const isBetterKickFit = (fit, other) => {
 
-        const envelopes = getKickEnvelopes(left, right);
+        const isClearlySharper = (x, y) => x.count >= y.count * KICK_SHARPER_COUNT && x.sharpness >= y.sharpness * KICK_SHARPER && x.thump >= y.thump;
+
+        if (isClearlySharper(fit, other)) return true;
+        if (isClearlySharper(other, fit)) return false;
+
+        return fit.count > other.count;
+    };
+
+    /**
+     * Gets the line through points (positions by beat index), leaving out those not within
+     * STEADY_TOLERANCE of it, or null if too few are (STEADY_CLOSE_SHARE).
+     */
+    const getSteadyLine = (points) => {
+
+        // Roughly, from points half of them apart, then from those close to that line.
+        const half = points.length >> 1;
+        let slope = getMedian(points.slice(half).map((point, i) => (point.y - points[i].y) / (point.x - points[i].x)));
+        let value = getMedian(points.map(point => point.y - slope * point.x));
+
+        for (let round = 0; round < 3; round++) {
+
+            const close = points.filter(point => Math.abs(point.y - value - slope * point.x) <= STEADY_TOLERANCE);
+
+            if (close.length < points.length * STEADY_CLOSE_SHARE) return null;
+
+            const meanX = close.reduce((sum, point) => sum + point.x, 0) / close.length;
+            const meanY = close.reduce((sum, point) => sum + point.y, 0) / close.length;
+            const spreadX = close.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
+
+            slope = close.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0) / spreadX;
+            value = meanY - slope * meanX;
+        }
+
+        return { at: (x) => value + slope * x };
+    };
+
+    /**
+     * Gets two parts' points as one steady section, with the line through them all, or null if one line
+     * doesn't do for both.
+     */
+    const joinSections = (points, laterPoints) => {
+
+        const joined = [...points, ...laterPoints];
+        const line = getSteadyLine(joined);
+        const isOnLine = (part) => part.filter(point => Math.abs(point.y - line.at(point.x)) <= STEADY_TOLERANCE).length >= part.length * STEADY_CLOSE_SHARE;
+
+        return line && isOnLine(points) && isOnLine(laterPoints) ? { points: joined, line } : null;
+    };
+
+    /**
+     * Gets the parts of a track throughout each of which the tempo is the same (whatever it is), as their
+     * points (the beats fitted to kicks) and the line through them.  A track may have one, as most
+     * electronic music does; several, where its tempo changes; or none, where it's never steady.
+     */
+    const getSteadySections = (fitted) => {
+
+        const points = [];
+
+        fitted.forEach((position, i) => { if (position !== null) points.push({ x: i, y: position }); });
+
+        const isClose = (line, point) => Math.abs(point.y - line.at(point.x)) <= STEADY_TOLERANCE;
+        const sections = [];
+        let start = 0;
+
+        while (start + STEADY_SECTION_BEATS <= points.length) {
+
+            let stop = start + STEADY_SECTION_BEATS;
+            let line = getSteadyLine(points.slice(start, stop));
+
+            if (!line) {
+
+                start += STEADY_STEP_BEATS;
+                continue;
+            }
+
+            // On for as long as the next beats are mostly on the line.
+            while (stop < points.length) {
+
+                const next = points.slice(stop, stop + STEADY_STEP_BEATS);
+
+                if (next.filter(point => isClose(line, point)).length < next.length * MIN_CLOSE_SHARE) break;
+
+                const longer = getSteadyLine(points.slice(start, stop + next.length));
+
+                if (!longer) break;
+
+                line = longer;
+                stop += next.length;
+            }
+
+            // Without any at its ends that are well off its line, as where the tempo has just changed.
+            const isFar = (point) => Math.abs(point.y - line.at(point.x)) > 2 * STEADY_TOLERANCE;
+            let first = start;
+            let end = stop;
+
+            while (isFar(points[first])) first++;
+            while (isFar(points[end - 1])) end--;
+
+            const own = points.slice(first, end);
+
+            // Part of the section before, if one line does for both: the kicks then carry on just where they would
+            // have, so the tempo was the same between them, whatever the beats first found there.
+            const last = sections[sections.length - 1];
+            const joined = last && joinSections(last.points, own);
+
+            if (joined) sections[sections.length - 1] = joined;
+            else sections.push({ points: own, line });
+
+            start = stop;
+        }
+
+        return sections;
+    };
+
+    // Gets a value indicating whether the beats from one index to another, as first found, are all roughly
+    // where a line has them: if not, the tempo's different there.
+    const areBeatsNear = (line, beats, from, to) => {
+
+        for (let i = from; i <= to; i++) if (Math.abs(beats[i] - line.at(i)) > STEADY_BEATS_TOLERANCE) return false;
+
+        return true;
+    };
+
+    /**
+     * Gets the fitted beats with those of each steady section, and any not fitted within it, evenly spaced
+     * on its line, which leaves out the little errors of the fits around each beat, and carries the beats
+     * through breakdowns exactly.  The first and last sections go on to the track's start and end, over
+     * beats not fitted, if those as first found are near the line too.
+     */
+    const straightenSteadySections = (fitted, beats) => {
+
+        const result = [...fitted];
+
+        for (const { points, line } of getSteadySections(fitted)) {
+
+            let from = points[0].x;
+            let to = points[points.length - 1].x;
+
+            if (fitted.slice(0, from).every(position => position === null) && areBeatsNear(line, beats, 0, from)) from = 0;
+            if (fitted.slice(to + 1).every(position => position === null) && areBeatsNear(line, beats, to, beats.length - 1)) to = beats.length - 1;
+
+            for (let i = from; i <= to; i++) result[i] = line.at(i);
+        }
+
+        return result;
+    };
+
+    /**
+     * Gets the beats' kicks (see fitKicks), and how far off they were looked for, or null if there are none.
+     */
+    const chooseKickFit = (a, envelopes) => {
 
         // The kicks where the beats are, or, if few are found there, a little further off where many
         // more are.
         const near = fitKicks(a, envelopes, 0);
         const nearCount = near?.count || 0;
-        let best = near;
+        let best = near && { ...near, shift: 0 };
 
         if (nearCount < a.beats.length * KICK_NEAR_SHARE) {
 
@@ -2605,15 +2818,223 @@
 
                 const fit = fitKicks(a, envelopes, shift);
                 const isEnough = fit && fit.count >= nearCount * KICK_SHIFT_MARGIN && fit.count >= a.beats.length * KICK_SHIFT_SHARE &&
-                    fit.sharpness >= (near?.sharpness || 0) * KICK_SHIFT_SHARPNESS;
+                    fit.sharpness >= (near?.sharpness || 0) * KICK_SHIFT_SHARPNESS &&
+                    (!near || fit.thump >= near.thump * (near.thump > 0 ? KICK_SHIFT_THUMP : 1));
 
-                if (isEnough && fit.count > (best?.count || 0)) best = fit;
+                if (isEnough && (!best || isBetterKickFit(fit, best))) best = { ...fit, shift };
             }
         }
 
+        return best;
+    };
+
+    /**
+     * Gets the beats with the wrong number of them between two steady sections put right, or null if there
+     * are none: where the kicks after a quiet part carry on just where those before it would have, at the
+     * same tempo, but with more or fewer beats between them than were found, as when the beats found in
+     * the quiet part ran fast or slow.  The positions are the kicks', or the beats' as found, which are
+     * shift from the beats.
+     */
+    const getRecountedBeats = (a, envelopes, fit, positions, shift) => {
+
+        const sections = getSteadySections(positions);
+
+        for (let i = 0; i < sections.length - 1; i++) {
+
+            for (let j = i + 1; j < sections.length; j++) {
+
+                const { points, line } = sections[i];
+                const last = points[points.length - 1].x;
+                const first = sections[j].points[0].x;
+                const beatLength = line.at(1) - line.at(0);
+                const count = Math.round((sections[j].line.at(first) - line.at(last)) / beatLength);
+                const extra = count - (first - last);
+
+                if (!extra || count < 1) continue;
+
+                // The kicks after them are where those before them would be, or nearly, at nearly the same tempo.
+                const later = sections[j].line;
+                const joined = joinSections(points, sections[j].points.map(point => ({ x: point.x + extra, y: point.y })));
+                const isNearlySame = Math.abs((later.at(1) - later.at(0)) / beatLength - 1) <= SLIP_TEMPO_TOLERANCE &&
+                    Math.abs((later.at(first) - line.at(last)) / beatLength - count) <= SLIP_TOLERANCE;
+
+                if (!joined && !isNearlySame) continue;
+
+                const step = (later.at(first) - line.at(last)) / count;
+                const between = Array.from({ length: count - 1 }, (_, k) => (joined ? joined.line.at(last + 1 + k) : line.at(last) + step * (k + 1)) - shift);
+                const beats = [...a.beats.slice(0, last + 1), ...between, ...a.beats.slice(first)];
+
+                // Not if clearly fewer are then on kicks: the tempo did change between them.
+                if ((chooseKickFit({ beats }, envelopes)?.count || 0) >= fit.count * RECOUNT_KICK_SHARE) return beats;
+            }
+        }
+
+        return null;
+    };
+
+    /**
+     * Carries a steady tempo through the quiet parts of a track (see getRecountedBeats).  It's done before
+     * the downbeats and phrases are found, as they go by the number of beats.
+     */
+    const recountBeats = (a, envelopes) => {
+
+        for (let round = 0; round < MAX_RECOUNTS; round++) {
+
+            const fit = chooseKickFit(a, envelopes);
+            const beats = fit && (getRecountedBeats(a, envelopes, fit, fit.fitted, fit.shift) || getRecountedBeats(a, envelopes, fit, a.beats, 0));
+
+            if (!beats) return;
+
+            const extra = beats.length - a.beats.length;
+
+            a.beats = beats;
+            a.beatyBits = beatyBitsFromBeats(a);
+            generateExtendedBeats(a);
+
+            a.warnings.push(Math.abs(extra) + " beat" + (Math.abs(extra) === 1 ? "" : "s") + (extra > 0 ? " added" : " removed") + " in a quiet part, to keep the tempo steady");
+        }
+    };
+
+    // The positions halfway from each beat to the next.
+    const getHalfway = (beats) => {
+
+        const last = beats.length - 1;
+
+        return beats.map((beat, i) => i < last ? (beat + beats[i + 1]) / 2 : beat + (beat - beats[i - 1]) / 2);
+    };
+
+    /**
+     * Gets the number of places where the kicks are clear, on the beats and half a beat from them.  What's
+     * on the beats over a whole track doesn't tell them apart, as an off-beat bass line may have more
+     * of a thump than the kicks it plays with.
+     */
+    const countClearKicks = (beats, envelopes) => {
+
+        const reach = Math.round(KICK_WIDE_SEARCH_MS / 1000 * SAMPLE_RATE / SLICE_LENGTH);
+
+        // The most thump there is around the positions, as the beats may be a little early or late, and the
+        // sharpest the attacks are.
+        const measure = (positions) => {
+
+            const result = { thump: -Infinity, sharpness: 0 };
+
+            for (let shift = -reach; shift <= reach; shift++) {
+
+                const shifted = positions.map(position => position + shift);
+
+                result.thump = Math.max(result.thump, getThump(envelopes, shifted));
+                result.sharpness = Math.max(result.sharpness, getAttackSharpness(envelopes, shifted));
+            }
+
+            return result;
+        };
+
+        const halfway = getHalfway(beats);
+        const counts = { onBeat: 0, offBeat: 0 };
+        const isClear = (x, y) => x.thump >= CLEAR_KICK_THUMP && x.thump >= y.thump * CLEAR_KICK_MARGIN && x.sharpness >= y.sharpness;
+
+        for (let i = 0; i + CLEAR_KICK_BEATS <= beats.length; i += CLEAR_KICK_BEATS) {
+
+            const onBeat = measure(beats.slice(i, i + CLEAR_KICK_BEATS));
+            const offBeat = measure(halfway.slice(i, i + CLEAR_KICK_BEATS));
+
+            if (isClear(onBeat, offBeat)) counts.onBeat++;
+            else if (isClear(offBeat, onBeat)) counts.offBeat++;
+        }
+
+        return counts;
+    };
+
+    /**
+     * Gets the beats without a slip of half a beat, or null if there's none: where they have the same tempo
+     * before and after a few beats at another, but so many beats and a half apart, as when the beats
+     * found went from the kicks to the off-beats.  Those after it are moved half a beat later.
+     */
+    const getBeatsWithoutSlip = (beats, envelopes) => {
+
+        const sections = getSteadySections(beats);
+
+        for (let i = 0; i < sections.length - 1; i++) {
+
+            for (let j = i + 1; j < sections.length; j++) {
+
+                const { points, line } = sections[i];
+                const later = sections[j];
+                const last = points[points.length - 1].x;
+                const first = later.points[0].x;
+
+                if (first - last > MAX_SLIP_BEATS) break;
+
+                const beatLength = line.at(1) - line.at(0);
+                const laterBeatLength = later.line.at(1) - later.line.at(0);
+                const distance = (later.line.at(first) - line.at(last)) / beatLength;
+                const count = Math.floor(distance) + 1;
+
+                if (Math.abs(laterBeatLength / beatLength - 1) > SLIP_TEMPO_TOLERANCE || Math.abs(distance - count + 0.5) > SLIP_TOLERANCE) continue;
+
+                // Not if the kicks are clear on the beats both before and after, or on neither: they did move.
+                const before = countClearKicks(beats.slice(points[0].x, last + 1), envelopes);
+                const after = countClearKicks(beats.slice(first, later.points[later.points.length - 1].x + 1), envelopes);
+
+                if (Math.max(before.onBeat + after.offBeat, before.offBeat + after.onBeat) < Math.max(before.onBeat + after.onBeat, before.offBeat + after.offBeat)) continue;
+
+                const moved = getHalfway(beats.slice(first));
+                const step = (moved[0] - beats[last]) / count;
+                const between = Array.from({ length: count - 1 }, (_, k) => beats[last] + step * (k + 1));
+
+                return [...beats.slice(0, last + 1), ...between, ...moved];
+            }
+        }
+
+        return null;
+    };
+
+    /**
+     * Moves the beats that are on the off-beats onto the kicks: those after a slip of half a beat, and then
+     * all of them, if the kicks are clear half a beat from them.  It's done before the downbeats and
+     * phrases are found, as those go by what's on each beat.
+     */
+    const moveOffBeatsOntoKicks = (a, envelopes) => {
+
+        let beats = a.beats;
+
+        for (let round = 0; round < MAX_RECOUNTS; round++) {
+
+            const withoutSlip = getBeatsWithoutSlip(beats, envelopes);
+
+            if (!withoutSlip) break;
+
+            beats = withoutSlip;
+            a.warnings.push("The beats slipped half a beat, and were put back");
+        }
+
+        const { onBeat, offBeat } = countClearKicks(beats, envelopes);
+        if (offBeat >= MIN_CLEAR_KICKS && offBeat >= onBeat * OFF_BEAT_MARGIN) {
+
+            beats = getHalfway(beats);
+            a.warnings.push("Moved half a beat, from the off-beats onto the kicks");
+        }
+
+        if (beats === a.beats) return;
+
+        // The last may now be beyond the end of the track.
+        if (toSeconds(beats[beats.length - 1]) * 1000 >= envelopes.low.length) beats = beats.slice(0, -1);
+
+        a.beats = beats;
+        a.beatyBits = beatyBitsFromBeats(a);
+        generateExtendedBeats(a);
+    };
+
+    /**
+     * Moves the beats onto their kicks, where they have them, and spaces the others evenly between.
+     */
+    const nudgeBeatsOntoKicks = (a, envelopes) => {
+
+        const best = chooseKickFit(a, envelopes);
+
         if (!best) return;
 
-        a.beats = fillUnfittedBeats(a.beats, best.fitted, best.onsets, best.typicalOffset);
+        a.beats = fillUnfittedBeats(a.beats, straightenSteadySections(best.fitted, a.beats), best.onsets, best.typicalOffset);
 
         a.beatyBits = beatyBitsFromBeats(a);
         generateExtendedBeats(a);
@@ -2642,6 +3063,66 @@
     };
 
     /**
+     * Gets how much louder the low band is just after the positions than just before them, on the whole, as
+     * it is where kicks start: the mean difference of its log energy.
+     */
+    const getThump = (envelopes, positions) => {
+
+        const low = envelopes.low;
+        const levelOver = (from, to) => {
+
+            let sum = 0;
+
+            for (let ms = from; ms < to; ms++) sum += low[Math.max(0, Math.min(low.length - 1, ms))];
+
+            return sum / (to - from);
+        };
+
+        let total = 0;
+
+        for (const position of positions) {
+
+            const centre = Math.round(toSeconds(position) * 1000);
+
+            total += levelOver(centre + 8, centre + 50) - levelOver(centre - 25, centre - 2);
+        }
+
+        return total / positions.length;
+    };
+
+    /**
+     * Gets the value at x = 0 of the line most of the points (onsets by beat) are close to, or null if
+     * there are too few, or they're not mostly close to one.  Those far from it (another sound, not the
+     * kick) are left out, rather than have even one of them pull the line off the rest.
+     */
+    const getSteadyValue = (points) => {
+
+        if (points.length < MIN_KICKS) return null;
+
+        // The line through the medians, which up to a quarter or so of strays don't move.
+        const slopes = [];
+
+        for (let i = 0; i < points.length; i++) {
+
+            for (let j = i + 1; j < points.length; j++) slopes.push((points[j].y - points[i].y) / (points[j].x - points[i].x));
+        }
+
+        const roughSlope = getMedian(slopes);
+        const roughValue = getMedian(points.map(point => point.y - roughSlope * point.x));
+        const close = points.filter(point => Math.abs(point.y - roughValue - roughSlope * point.x) <= MAX_KICK_SCATTER);
+
+        if (close.length < MIN_KICKS || close.length < points.length * MIN_CLOSE_SHARE) return null;
+
+        // The best line through those close to it.
+        const meanX = close.reduce((sum, point) => sum + point.x, 0) / close.length;
+        const meanY = close.reduce((sum, point) => sum + point.y, 0) / close.length;
+        const spreadX = close.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
+        const slope = close.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0) / spreadX;
+
+        return meanY - slope * meanX;
+    };
+
+    /**
      * Gets the beats' kicks, looked for closely around where the beats are moved by shift (in
      * slices), and where each beat would be on the line through those around it, if they keep close
      * to it (or null); with how many beats that is, how far the kicks are from them on the whole, and
@@ -2658,7 +3139,10 @@
         const quietest = getMedian(levels) - KICK_LEVEL_RANGE;
         const loud = found.map(onset => onset !== null && onset.level >= quietest ? onset : null);
         const lead = getAttackLead(loud);
-        const onsets = loud.map(onset => onset === null ? null : onset.position + lead);
+
+        // Each kick's own attack where the attacks agree, as how far they are before the low band's onsets
+        // may differ between parts of the track, such as those with and without a bass line.
+        const onsets = loud.map(onset => onset === null ? null : (lead && onset.attack) || onset.position + lead);
         const differences = a.beats.map((beat, i) => onsets[i] === null ? null : onsets[i] - beat).filter(difference => difference !== null);
 
         if (!differences.length) return null;
@@ -2667,47 +3151,19 @@
 
         const fitted = a.beats.map((beat, i) => {
 
-            let count = 0;
-            let sumX = 0;
-            let sumY = 0;
-            let sumXX = 0;
-            let sumXY = 0;
+            const points = [];
 
             for (let j = Math.max(0, i - KICK_FIT_BEATS); j <= Math.min(a.beats.length - 1, i + KICK_FIT_BEATS); j++) {
 
-                if (onsets[j] === null) continue;
-
-                const x = j - i;
-
-                count++;
-                sumX += x;
-                sumY += onsets[j];
-                sumXX += x * x;
-                sumXY += x * onsets[j];
+                if (onsets[j] !== null) points.push({ x: j - i, y: onsets[j] });
             }
 
-            if (count < MIN_KICKS) return null;
-
-            const denominator = count * sumXX - sumX * sumX;
-
-            if (!denominator) return null;
-
-            // The line's value at this beat (x = 0), its intercept, if the onsets keep close to it.
-            const intercept = (sumY * sumXX - sumX * sumXY) / denominator;
-            const slope = (count * sumXY - sumX * sumY) / denominator;
-            let scatter = 0;
-
-            for (let j = Math.max(0, i - KICK_FIT_BEATS); j <= Math.min(a.beats.length - 1, i + KICK_FIT_BEATS); j++) {
-
-                if (onsets[j] !== null) scatter += (onsets[j] - intercept - slope * (j - i)) ** 2;
-            }
-
-            return Math.sqrt(scatter / count) <= MAX_KICK_SCATTER ? intercept : null;
+            return getSteadyValue(points);
         });
 
         const positions = fitted.map((position, i) => position ?? a.beats[i] + typicalOffset);
 
-        return { onsets, fitted, typicalOffset, count: fitted.filter(position => position !== null).length, sharpness: getAttackSharpness(envelopes, positions) };
+        return { onsets, fitted, typicalOffset, count: fitted.filter(position => position !== null).length, sharpness: getAttackSharpness(envelopes, positions), thump: getThump(envelopes, positions) };
     };
 
     // ---------------------------------------------------------------------------------------
@@ -2840,8 +3296,13 @@
             progress(0.45);
 
             determineBeatPositions(a);
+
+            const envelopes = getKickEnvelopes(left, right);
+
+            moveOffBeatsOntoKicks(a, envelopes);
+            recountBeats(a, envelopes);
             chooseGrid(a, left, right);
-            nudgeBeatsOntoKicks(a, left, right);
+            nudgeBeatsOntoKicks(a, envelopes);
             progress(0.8);
 
             result.beats = a.beats.map(beat => round(Math.max(0, toSeconds(beat)), 4));

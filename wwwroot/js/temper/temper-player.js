@@ -1503,6 +1503,14 @@
             changed();
         };
 
+        // A track playing that's analysed again uses its new analysis at once, not the one it was loaded with.
+        Temper.Events.temperTrackAnalysed.handle((trackId) => {
+
+            const analysis = Temper.Analyser.getCachedAnalysis(trackId);
+
+            if (analysis && [current, incoming].some(deck => deck?.trackId === trackId && deck.analysis !== analysis)) useSavedAnalysis(trackId, analysis);
+        });
+
         const setIsClicking = (value) => {
 
             isClicking = !!value;

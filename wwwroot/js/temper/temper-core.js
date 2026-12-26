@@ -1039,7 +1039,7 @@
 
         // The analysis's version, which must match temper-analysis.js's VERSION.  The page
         // doesn't load that script, so it's repeated here.
-        const VERSION = 8;
+        const VERSION = 12;
 
         let worker = null;
         let nextId = 1;
@@ -1235,6 +1235,10 @@
                         const existing = await getAnalysis(trackId);
                         const analysis = existing || await analyseNow(trackId, (fraction) => status(label, fraction), isAskedFor);
 
+                        // One corrected by hand is kept though it's from an older version, so it's done too: it would
+                        // be the next to analyse for ever otherwise, and those after it would never be reached.
+                        if (existing && needsAnalysis(track)) await Temper.Library.updateTrack(trackId, { analysedVersion: VERSION });
+
                         requested.get(trackId)?.resolve(analysis);
                     }
                     catch (error) {
@@ -1409,6 +1413,10 @@
         // tests.
         const BEAT_TOLERANCE = 3 * 512 / 44100;
 
+        // How far out the BPM may be.  Steady tracks corrected by hand differ by a little over 0.01
+        // from the tempo of their own beats.
+        const BPM_TOLERANCE = 0.02;
+
         // Where a mix point other than the expected one is still valid (see checkMixPoint), in beats: the
         // least a mix lasts, one phrase, and how far into the track a mix-in may end, 48 bars.
         const SHORTEST_MIX = 16;
@@ -1549,7 +1557,7 @@
             };
 
             result.passed =
-                result.bpmError !== null && Math.abs(result.bpmError) < 0.01 &&
+                result.bpmError !== null && Math.abs(result.bpmError) < BPM_TOLERANCE &&
                 beatsFound >= 0.95 && extraBeats <= 0.05 && downbeats >= 0.95 && phrases >= 0.9 &&
                 result.mixIn !== null && result.mixOut !== null;
 
@@ -1649,7 +1657,7 @@
             return { imported, unmatched };
         };
 
-        return { getAll, add, setVerified, remove, compare, run, exportJson, importJson, BEAT_TOLERANCE };
+        return { getAll, add, setVerified, remove, compare, run, exportJson, importJson, BEAT_TOLERANCE, BPM_TOLERANCE };
     })();
 
     // -------------------------------------------------------------------------------------------

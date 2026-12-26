@@ -1700,6 +1700,9 @@
 
                                     const fresh = await Temper.Analyser.reanalyse(trackId);
 
+                                    // Without the corrections it was showing.
+                                    Temper.Player.previewAnalysis(trackId, null);
+
                                     working = JSON.parse(JSON.stringify({ ...fresh, overview: null }));
                                     working.overview = fresh.overview;
                                     analysis = fresh;
@@ -2199,7 +2202,7 @@
                 listenBar,
                 h("p", { class: "temper-tests__help" },
                     "Each test analyses the track afresh and compares it with the analysis checked by ear.  A beat counts as found within " +
-                    Math.round(Temper.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within 0.01, 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
+                    Math.round(Temper.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within " + Temper.TestCases.BPM_TOLERANCE + ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
                 table));
 
             // The test case being listened to may have been verified, or corrected again meanwhile, in
