@@ -19,8 +19,8 @@
  *   end, by the phrase score (how much the spectrum before a position differs from after it).
  *
  * What BeatMap didn't have: the phrase starts across the whole track, which are every 4 bars
- * from the downbeat that the phrase score most favours, as 8-bar phrases where that's favoured
- * too; and the waveform overview.  Where BeatMap threw an exception (such as NotSureAboutOffBeats)
+ * from the beat that the whole track's section changes and phrase scores, and where its sound starts,
+ * most favour (see choosePhrasePlace), as 8-bar phrases where that's favoured too; and the waveform overview.  Where BeatMap threw an exception (such as NotSureAboutOffBeats)
  * this carries on, noting it in the result's warnings.
  */
 (function (root) {
@@ -28,7 +28,7 @@
     "use strict";
 
     // Bumped whenever the analysis changes what it finds, so that stored analyses are redone.
-    const VERSION = 2;
+    const VERSION = 8;
 
     const SAMPLE_RATE = 44100;
 
@@ -294,6 +294,13 @@
 
                 output[outputOffset + i] += Math.sqrt(re[i] * re[i] + im[i] * im[i]);
             }
+
+            // The rest, above the frequencies BeatMap uses, summed (not in BeatMap).
+            let rest = 0;
+
+            for (let i = count; i < size / 2; i++) rest += Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+
+            return rest;
         };
 
         return { addMagnitudes };
@@ -302,8 +309,9 @@
     /**
      * Gets each slice's magnitudes (slice-major, NUM_FREQS to a slice, the first always 0),
      * scaled as Bo does, so that the largest is 6,000,000.
+     * Each slice's magnitudes above those go in highs, summed (and unscaled).
      */
-    const getMagnitudes = (left, right, progress) => {
+    const getMagnitudes = (left, right, progress, highs) => {
 
         const numSlices = Math.floor(left.length / SLICE_LENGTH);
         const magnitudes = new Float32Array(numSlices * NUM_FREQS);
@@ -318,7 +326,7 @@
 
                 for (let i = 0; i < SLICE_LENGTH; i++) scaled[i] = channel[s * SLICE_LENGTH + i] * 32767;
 
-                fft.addMagnitudes(scaled, 0, magnitudes, s * NUM_FREQS, NUM_FREQS);
+                highs[s] += fft.addMagnitudes(scaled, 0, magnitudes, s * NUM_FREQS, NUM_FREQS);
             }
 
             if (progress && s % 5000 === 0) progress(0.3 * s / numSlices);
@@ -1537,9 +1545,65 @@
         return indexes;
     };
 
+    // How many beats a phrase's beat length may be fitted to: a 4-bar phrase's 16 alone don't give
+    // it to the 3 decimal places of BPM that beat matching needs.
+    const FIT_BEATS = [64, 96, 128];
+
+    // How much worse than the phrase's own beats' fit (as their root mean square distance from
+    // it) more beats' may be and still be used: more than that, and they're not at one tempo, such
+    // as beats filled in where there's no kick.
+    const FIT_TOLERANCE = 1.25;
+
+    /**
+     * Gets the extended beats a phrase's beat length is fitted to: as many as FIT_BEATS allows that
+     * still fit one tempo about as well as the phrase's own do, the phrase's and those after it, and
+     * then before it, as far as there are beats (not in BeatMap, whose phrases were longer).
+     */
+    const getFitBeats = (a, startIndex, numBeats) => {
+
+        const window = (count) => {
+
+            let start = startIndex;
+            let beats = numBeats;
+
+            while (beats < count && a.extendedBeats.has(start + beats + 1)) beats++;
+            while (beats < count && a.extendedBeats.has(start - 1)) { start--; beats++; }
+
+            return { start, beats };
+        };
+
+        // The beats' root mean square distance from the best line through the first.
+        const misfit = ({ start, beats }) => {
+
+            const first = a.extendedBeats.get(start);
+            let sumXY = 0;
+            let sumXX = 0;
+
+            for (let i = 1; i <= beats; i++) {
+
+                sumXY += i * (a.extendedBeats.get(start + i) - first);
+                sumXX += i * i;
+            }
+
+            const beatLength = sumXY / sumXX;
+            let sum = 0;
+
+            for (let i = 1; i <= beats; i++) sum += (a.extendedBeats.get(start + i) - first - i * beatLength) ** 2;
+
+            return Math.sqrt(sum / beats);
+        };
+
+        // Measured against the phrase's own beats, which more beats mustn't fit much worse.
+        const phrase = { start: startIndex, beats: numBeats };
+        const limit = Math.max(misfit(phrase), 0.5) * FIT_TOLERANCE;
+
+        return FIT_BEATS.filter(count => count > numBeats).map(window).filter(item => misfit(item) <= limit).pop() || phrase;
+    };
+
     const makePhrase = (a, startIndex, stopIndex, numBeats) => {
 
-        const beatLength = determineBestBeatLength(a, startIndex, numBeats);
+        const fit = getFitBeats(a, startIndex, numBeats);
+        const beatLength = determineBestBeatLength(a, fit.start, fit.beats);
         const phrase = new PosBpm(beatLength, a.extendedBeats.get(startIndex), a.extendedBeats.get(stopIndex));
 
         return {
@@ -1556,62 +1620,160 @@
 
     /**
      * The left phrase, the incoming track's part of a mix: it ends on the bar, between the 64th
-     * and 192nd beats, most favoured by the 4 and 16-beat phrase scores and nearness to the start,
-     * and starts 8 to 64 beats before that, where the 4-beat phrase score is highest.
+     * and 192nd beats, most favoured by the 16-beat phrase score and (a little) nearness to the
+     * start, and starts 16 or 8 bars before that, where the 4-beat phrase score is highest.
+     *
+     * Unlike BeatMap's, it ends on a phrase start (see chooseGrid), and starts on one too.
      */
     const determineLeftPhrase = (a) => {
 
         const numBeats = a.beats.length;
-        const scores = new Map();
+        let scores = new Map();
 
-        for (const key of barIndexes(a)) {
+        // On a phrase start, or else (if there's no mix-in on one) on any bar.
+        for (const onPhrases of [true, false]) {
 
-            if (numBeats - key < 128) continue;
+            scores = getLeftPhraseScores(a, numBeats, onPhrases);
 
-            if (key < 64) continue;
-
-            if (key >= 64 * 3) break;
-
-            const score4 = getPh(a, key, 4);
-            const score16 = getPh(a, key, 16);
-
-            if (score4 > 0 && score16 > 0) scores.set(key, score4 * score16 / (100 * key / numBeats));
+            if (scores.size) break;
         }
 
         if (scores.size === 0) throw new AnalysisFailure("No mix-in found");
 
         const phraseBeatIndex = entryWithMaxValue(scores);
+        const startIndex = chooseMixStart(a, phraseBeatIndex, SHORTER_MIX_IN_MARGIN, () => true);
 
-        let bestLength = MIX_BEATS;
-        let bestScore = 0;
+        a.leftPhrase = makePhrase(a, startIndex, phraseBeatIndex, phraseBeatIndex - startIndex);
+    };
 
-        for (let length = 8; length <= 64; length += 4) {
+    // The lengths (in beats) a mix phrase is, 16 or 8 bars, the longer first; and how many times better
+    // the shorter must score to be taken, for the mix-in, and for the mix-out, which is nearly always
+    // the longer.
+    const MIX_LENGTHS = [64, 32];
+    const SHORTER_MIX_IN_MARGIN = 1.035;
+    const SHORTER_MIX_OUT_MARGIN = 1.25;
 
-            const score = getPh(a, phraseBeatIndex - length, 4);
+    // How much the left phrase's end is favoured for being near the start of the track: its score is
+    // divided by the beats before it to this power.
+    const LEFT_PHRASE_NEARNESS = 0.25;
 
-            if (score > bestScore) {
+    /**
+     * Gets where a mix phrase ending at a beat index starts: on the phrase start 16 or 8 bars before
+     * it where the 4-beat phrase score is highest, the longer unless the shorter's is margin times
+     * better; or, if neither is one, on any phrase start 16 to 64 beats before it; or, with none, as BeatMap does, 16, 32,
+     * 48 or 64 beats before it, wherever that score is highest.  Only where allowed (a function of
+     * the beat index) says it may.
+     */
+    const chooseMixStart = (a, stopIndex, margin, allowed) => {
 
-                bestScore = score;
-                bestLength = length;
+        const best = (indexes) => {
+
+            let bestIndex = null;
+            let bestScore = 0;
+
+            for (const index of indexes) {
+
+                if (!allowed(index)) continue;
+
+                const score = getPh(a, index, 4);
+
+                if (bestIndex === null || score > bestScore + Math.abs(bestScore) * (margin - 1)) {
+
+                    bestScore = score;
+                    bestIndex = index;
+                }
             }
+
+            return bestIndex;
+        };
+
+        const onPhrases = [];
+        const onBars = [];
+
+        for (let length = 64; length >= 16; length -= 4) {
+
+            if (isPhraseStart(a, stopIndex - length)) onPhrases.push(stopIndex - length);
+
+            if (length % 16 === 0) onBars.push(stopIndex - length);
         }
 
-        const startIndex = phraseBeatIndex - bestLength;
+        const wholeLengths = onPhrases.filter(index => MIX_LENGTHS.includes(stopIndex - index));
 
-        a.leftPhrase = makePhrase(a, startIndex, phraseBeatIndex, bestLength);
+        return best(wholeLengths) ?? best(onPhrases) ?? best(onBars) ?? stopIndex - MIX_BEATS;
+    };
+
+    // The bars that could end the left phrase, with their scores: only phrase starts if onPhrases.
+    const getLeftPhraseScores = (a, numBeats, onPhrases) => {
+
+        const scores = new Map();
+
+        for (const key of barIndexes(a)) {
+
+            if (onPhrases && !isPhraseStart(a, key)) continue;
+
+            if (numBeats - key < 128) continue;
+
+            if (key < 64) continue;
+
+            if (key > 64 * 3) break;
+
+            const score4 = getPh(a, key, 4);
+            const score16 = getPh(a, key, 16);
+
+            if (score4 > 0 && score16 > 0) scores.set(key, score16 / Math.pow(key, LEFT_PHRASE_NEARNESS));
+        }
+
+        return scores;
     };
 
     /**
      * The right phrase, the outgoing track's part of a mix: it ends on the bar most favoured by
-     * the 4 and 16-beat phrase scores 64 beats before it and nearness to the end, and starts 8 to
-     * 64 beats before that (after the left phrase), where the 4-beat phrase score is highest.
+     * the 4 and 16-beat phrase scores 64 beats before it and nearness to the end, and starts 16
+     * or 8 bars before that (after the left phrase), where the 4-beat phrase score is highest.
+     *
+     * Unlike BeatMap's, it ends on a phrase start (see chooseGrid), and starts on one too.
      */
     const determineRightPhrase = (a) => {
 
         const numBeats = a.beats.length;
+        let scores = new Map();
+
+        // On a phrase start in the second half of the track, so that most of it is played; or else (if
+        // there's no mix-out there) on any phrase start, or on any bar.
+        for (const [onPhrases, earliest] of [[true, numBeats / 2], [true, 0], [false, 0]]) {
+
+            scores = getRightPhraseScores(a, numBeats, onPhrases, earliest);
+
+            if (scores.size) break;
+        }
+
+        if (scores.size === 0) throw new AnalysisFailure("No mix-out found");
+
+        const phraseBeatIndex = entryWithMaxValue(scores);
+        const startIndex = chooseMixStart(a, phraseBeatIndex, SHORTER_MIX_OUT_MARGIN, index => a.extendedBeats.has(index) && a.extendedBeats.get(index) > a.leftPhrase.stopPos);
+        let fitBeats = phraseBeatIndex - startIndex;
+
+        if (phraseBeatIndex >= a.extendedLast) fitBeats -= (phraseBeatIndex - a.extendedLast) + 1;
+
+        if (!a.extendedBeats.has(startIndex) || !a.extendedBeats.has(phraseBeatIndex)) throw new AnalysisFailure("No mix-out found");
+
+        a.rightPhrase = makePhrase(a, startIndex, phraseBeatIndex, fitBeats);
+    };
+
+    // The bars that could end the right phrase, with their scores: only phrase starts if onPhrases,
+    // and only those 64 beats or more after the earliest beat index.
+    const getRightPhraseScores = (a, numBeats, onPhrases, earliest) => {
+
         const scores = new Map();
 
         for (const key of barIndexes(a)) {
+
+            if (onPhrases && !isPhraseStart(a, key)) continue;
+
+            if (key - MIX_BEATS < earliest) continue;
+
+            // With room for its start (16 beats at least) after the left phrase.
+            if (!a.extendedBeats.has(key - 16) || a.extendedBeats.get(key - 16) <= a.leftPhrase.stopPos) continue;
 
             const score4 = getPh(a, key - 64, 4);
             const score16 = getPh(a, key - 64, 16);
@@ -1626,36 +1788,7 @@
             }
         }
 
-        if (scores.size === 0) throw new AnalysisFailure("No mix-out found");
-
-        const phraseBeatIndex = entryWithMaxValue(scores);
-
-        let bestLength = MIX_BEATS;
-        let bestScore = 0;
-
-        for (let length = 8; length <= 64; length += 4) {
-
-            const index = phraseBeatIndex - length;
-
-            if (!a.extendedBeats.has(index) || a.extendedBeats.get(index) <= a.leftPhrase.stopPos) break;
-
-            const score = getPh(a, index, 4);
-
-            if (score > bestScore) {
-
-                bestScore = score;
-                bestLength = length;
-            }
-        }
-
-        const startIndex = phraseBeatIndex - bestLength;
-        let fitBeats = bestLength;
-
-        if (phraseBeatIndex >= a.extendedLast) fitBeats -= (phraseBeatIndex - a.extendedLast) + 1;
-
-        if (!a.extendedBeats.has(startIndex) || !a.extendedBeats.has(phraseBeatIndex)) throw new AnalysisFailure("No mix-out found");
-
-        a.rightPhrase = makePhrase(a, startIndex, phraseBeatIndex, fitBeats);
+        return scores;
     };
 
     const entryWithMaxValue = (map) => {
@@ -1676,50 +1809,905 @@
     };
 
     // ---------------------------------------------------------------------------------------
-    // Phrase starts across the track (not in BeatMap)
+    // The bar and phrase grid (not in BeatMap)
     // ---------------------------------------------------------------------------------------
 
+    // The beats in a phrase: 4 bars.
+    const PHRASE_BEATS = 16;
+
+    // The first FFT bin of each band that a beat's sound is measured in, closer together the lower
+    // they are; and the last band's end.
+    const SOUND_BANDS = [1, 2, 3, 4, 6, 8, 11, 15, 20, 27, 36, 48, NUM_FREQS];
+
+    // The numbers of beats either side of a beat over which its section changes are looked for, and
+    // the most evidence one can be, so that one big change (as at the end of a track) doesn't
+    // outweigh all the rest.
+    const SECTION_WIDTHS = [4, 8, 16];
+    const SECTION_CHANGE_LIMIT = 1.5;
+
+    // How much of a section change's evidence goes to the beats either side of it, as fills and
+    // pick-ups often move where it's found by a beat.
+    const SECTION_CHANGE_SPREAD = 0.5;
+
+    // The numbers of beats of the phrase scores that are evidence of the phrase grid.
+    const GRID_PHRASE_SCORES = [8, 16];
+
+    // What it counts for a phrase grid, in standard deviations of the music's evidence, that the
+    // sound starts on one of its phrases, or on one of its downbeats; and that BeatMap's downbeats are
+    // its downbeats.  Tracks nearly always start on a phrase, whether or not they start with a beat.
+    const START_ON_PHRASE = 5;
+    const START_ON_DOWNBEAT = 2;
+    const BEATMAP_DOWNBEAT = 1;
+
+    // How much quieter than the track on the whole (in decibels) its sound may start, and how far (in
+    // beats) from a beat, for it to have started on that beat.
+    const START_LEVEL = -35;
+    const START_TOLERANCE = 0.15;
+
+    // How many of the bars with the most evidence of starting a phrase scale it: their mean is 1.
+    const STRONG_BOUNDARIES = 10;
+
+    // How many bars either side a bar's evidence of starting a phrase is measured against.
+    const PHRASE_CONTEXT_BARS = 4;
+
+    // The most evidence of starting a phrase a bar can have, so that one big change (as at the end
+    // of a track) doesn't outweigh all the rest.
+    const PHRASE_EVIDENCE_LIMIT = 1.5;
+
+    // What it costs the phrase grid to slip (for a phrase a bar or more longer or shorter than 4
+    // bars), in strong section boundaries: it slips only where more evidence than this says so.
+    // That's a lot, as nearly every track keeps to one grid throughout, however much its sound
+    // changes on other bars.
+    const PHRASE_SLIP_COST = 6;
+
     /**
-     * Gets the beat indexes that start phrases: every 16 beats (4 bars), in step with the end of
-     * the left phrase if there is one (where the track's intro ends, as it's where the incoming
-     * track's mix ends), and otherwise from the downbeat that the 16-beat phrase scores favour
-     * most.  Every other one starts an 8-bar phrase: in step with the left phrase's end again, or
-     * else whichever half the scores favour.
+     * Gets each beat's sound, as the logs of its bands' mean magnitudes, from the beat to the
+     * next: SOUND_BANDS and, for the hi-hats and cymbals, all above them.
      */
-    const findPhraseStarts = (a, anchorIndex) => {
+    const getBeatSounds = (a) => {
 
-        const numBeats = a.beats.length;
-        const sums = [0, 0, 0, 0];
-        const scores = new Map();
+        const magnitudes = a.fft.magnitudes;
+        const highBand = SOUND_BANDS.length - 1;
+        const sounds = [];
 
-        for (let index = 0; index < numBeats; index += 4) {
+        for (let i = 0; i + 1 < a.beats.length; i++) {
 
-            const score = getPh(a, index, 16) - 1;
+            const start = Math.max(0, toInt(a.beats[i]));
+            const stop = Math.min(a.trackLength, toInt(a.beats[i + 1]));
+            const bands = new Array(SOUND_BANDS.length).fill(0);
 
-            scores.set(index, score);
-            sums[(index / 4) % 4] += score;
+            for (let s = start; s < stop; s++) {
+
+                for (let band = 0; band < highBand; band++) {
+
+                    for (let f = SOUND_BANDS[band]; f < SOUND_BANDS[band + 1]; f++) bands[band] += magnitudes[s * NUM_FREQS + f];
+                }
+
+                bands[highBand] += a.highs[s];
+            }
+
+            sounds.push(bands.map(total => Math.log(1 + total / Math.max(1, stop - start))));
         }
 
-        const hasAnchor = anchorIndex !== undefined && anchorIndex !== null;
-        const phase = hasAnchor ? ((anchorIndex / 4) % 4 + 4) % 4 : sums.indexOf(Math.max(...sums));
+        return sounds;
+    };
+
+    /**
+     * Gets how different the sound of the width beats from a beat is from that of the width beats
+     * before it, or 0 where there aren't enough beats.
+     */
+    const getSoundChange = (sounds, index, width) => {
+
+        if (index - width < 0 || index + width > sounds.length) return 0;
+
+        let change = 0;
+
+        for (let band = 0; band < sounds[0].length; band++) {
+
+            let before = 0;
+            let after = 0;
+
+            for (let j = 0; j < width; j++) {
+
+                before += sounds[index - width + j][band];
+                after += sounds[index + j][band];
+            }
+
+            change += Math.abs(after - before) / width;
+        }
+
+        return change;
+    };
+
+    const mod = (value, divisor) => ((value % divisor) + divisor) % divisor;
+
+    /**
+     * Gets each beat's section change over width beats either side, as evidence of a section
+     * starting there: how much more than is typical its sound changes, if that's more than at any
+     * beat near it, and otherwise 0; with some of it on the beats either side.
+     */
+    const getSectionChanges = (sounds, width) => {
+
+        const changes = sounds.map((_, index) => getSoundChange(sounds, index, width));
+        const typical = getMedian(changes.filter(change => change > 0)) || 1;
+        const reach = Math.min(7, width * 2);
+
+        const peaks = changes.map((change, index) => {
+
+            if (change <= typical) return 0;
+
+            for (let other = index - reach; other <= index + reach; other++) if (changes[other] > change) return 0;
+
+            return Math.min(SECTION_CHANGE_LIMIT, Math.sqrt(change / typical - 1));
+        });
+
+        return peaks.map((peak, index) => Math.max(peak, SECTION_CHANGE_SPREAD * Math.max(peaks[index - 1] || 0, peaks[index + 1] || 0)));
+    };
+
+    /**
+     * Gets the beats' mean value at each place in a 4-bar phrase, counting from beat 0, in standard
+     * deviations from the places' mean.
+     */
+    const getPhrasePlaceScores = (values) => {
+
+        const totals = new Array(PHRASE_BEATS).fill(0);
+        const counts = new Array(PHRASE_BEATS).fill(0);
+
+        values.forEach((value, index) => {
+
+            totals[index % PHRASE_BEATS] += value;
+            counts[index % PHRASE_BEATS]++;
+        });
+
+        const means = totals.map((total, place) => total / (counts[place] || 1));
+        const mean = means.reduce((sum, value) => sum + value, 0) / PHRASE_BEATS;
+        const deviation = Math.sqrt(means.reduce((sum, value) => sum + (value - mean) ** 2, 0) / PHRASE_BEATS) || 1;
+
+        return means.map(value => (value - mean) / deviation);
+    };
+
+    /**
+     * Gets the beat index (before beat 0, if it's negative) that the track's sound starts on, or null
+     * if it doesn't start on one.
+     */
+    const getStartBeat = (a, left, right) => {
+
+        const block = Math.round(SAMPLE_RATE / 100);
+        const energies = [];
+
+        for (let start = 0; start + block <= left.length; start += block) {
+
+            let energy = 0;
+
+            for (let i = start; i < start + block; i++) {
+
+                const sample = right ? (left[i] + right[i]) * 0.5 : left[i];
+
+                energy += sample * sample;
+            }
+
+            energies.push(energy);
+        }
+
+        const threshold = energies.reduce((sum, energy) => sum + energy, 0) / energies.length * Math.pow(10, START_LEVEL / 10);
+        const first = energies.findIndex(energy => energy > threshold);
+
+        if (first === -1) return null;
+
+        const position = first * block / SLICE_LENGTH;
+
+        // Within the beats, or before them at the first beats' length.
+        const beatLength = (a.beats[PHRASE_BEATS] - a.beats[0]) / PHRASE_BEATS;
+        const beat = (position - a.beats[0]) / beatLength;
+        const nearest = Math.round(beat);
+
+        return Math.abs(beat - nearest) <= START_TOLERANCE ? nearest : null;
+    };
+
+    /**
+     * Gets which beat of the first 16 starts a phrase (and so which are downbeats too): the one with
+     * the most evidence for the phrases every 4 bars from it.  That's the section changes on their
+     * starts, and the phrase scores there; the sound starting on one; and BeatMap's downbeat, beat 0.
+     * It's all from the whole track, as any one section change may be a bar or more from a phrase's
+     * start: a fill before it, or an instrument coming in part of the way through.
+     */
+    const choosePhrasePlace = (a, sounds, startBeat) => {
+
+        const scores = new Array(PHRASE_BEATS).fill(0);
+        const add = (values) => getPhrasePlaceScores(values).forEach((score, place) => { scores[place] += score; });
+
+        for (const width of SECTION_WIDTHS) add(getSectionChanges(sounds, width));
+
+        for (const numBeats of GRID_PHRASE_SCORES) add(a.beats.map(beat => Math.max(0, getPhraseScore(a, beat, beatLengthAt(a, beat), numBeats))));
+
+        for (let place = 0; place < PHRASE_BEATS; place++) {
+
+            if (startBeat !== null && mod(startBeat, PHRASE_BEATS) === place) scores[place] += START_ON_PHRASE;
+            if (startBeat !== null && mod(startBeat - place, 4) === 0) scores[place] += START_ON_DOWNBEAT;
+            if (place % 4 === 0) scores[place] += BEATMAP_DOWNBEAT;
+        }
+
+        return scores.indexOf(Math.max(...scores));
+    };
+
+    /**
+     * Gets each bar's evidence of starting a phrase: how much more than is typical the sound of
+     * the 4 beats from its downbeat differs from the 4 before (or, for less, of those from a beat
+     * or two either side, as fills and risers before a section often move where it's found); and
+     * then how much more that is than the bars' around it, as many tracks change a little every
+     * bar.  As the square root, so that one big change doesn't outweigh several smaller ones, of
+     * it scaled so that the strongest bars' (away from the track's ends) is 1 on the whole, and
+     * at most PHRASE_EVIDENCE_LIMIT.
+     */
+    const getPhraseEvidence = (sounds, numBars) => {
+
+        const changes = [];
+
+        for (let i = 0; i <= sounds.length; i++) changes.push(getSoundChange(sounds, i, 4));
+
+        const typical = getMedian(changes.filter(change => change > 0));
+        const excess = (index) => index >= 0 && index < changes.length ? Math.max(0, changes[index] - typical) : 0;
+        const raw = [];
+
+        for (let bar = 0; bar < numBars; bar++) {
+
+            const i = bar * 4;
+
+            raw.push(Math.max(excess(i), 0.75 * Math.max(excess(i - 1), excess(i + 1)), 0.5 * Math.max(excess(i - 2), excess(i + 2))));
+        }
+
+        // How much more than the median of the bars around it.
+        const contrast = raw.map((value, bar) => {
+
+            const around = [];
+
+            for (let other = bar - PHRASE_CONTEXT_BARS; other <= bar + PHRASE_CONTEXT_BARS; other++) {
+
+                if (other !== bar && other >= 0 && other < numBars) around.push(raw[other]);
+            }
+
+            return Math.max(0, value - (around.length ? getMedian(around) : 0));
+        });
+
+        const strongest = contrast.slice(2, -2).filter(value => value > 0).sort((x, y) => y - x).slice(0, STRONG_BOUNDARIES);
+        const scale = strongest.length ? strongest.reduce((sum, value) => sum + value, 0) / strongest.length : 1;
+
+        return contrast.map(value => Math.min(PHRASE_EVIDENCE_LIMIT, Math.sqrt(value / scale)));
+    };
+
+    /**
+     * Gets, for each bar, which bar of the 4-bar phrase grid (0 to 3) starts phrases there: the
+     * path through the track that takes in the most evidence of phrases starting on the bars it
+     * says start them, less PHRASE_SLIP_COST each time it slips, so that it follows the music
+     * where a phrase is a bar or more longer or shorter than the rest (an extra bar, a 5-bar
+     * phrase), but not on a whim.  It slips only onto a bar that starts a phrase on the new grid,
+     * and then keeps to that grid for a phrase at least, so as not to follow changes every bar.
+     */
+    const getPhrasePhases = (evidence, mainPhase) => {
+
+        const numBars = evidence.length;
+
+        if (!numBars) return [];
+
+        // The states: the phase, and the bars since the grid last slipped (up to 4, settled).
+        const SETTLED = 4;
+        const state = (phase, since) => phase * (SETTLED + 1) + since;
+        const count = 4 * (SETTLED + 1);
+
+        let totals = new Array(count).fill(-Infinity);
+        const from = [];
+
+        for (let phase = 0; phase < 4; phase++) totals[state(phase, SETTLED)] = (phase === 0 ? evidence[0] : 0) - (phase === mainPhase ? 0 : PHRASE_SLIP_COST);
+
+        from.push(new Array(count).fill(-1));
+
+        for (let bar = 1; bar < numBars; bar++) {
+
+            const next = new Array(count).fill(-Infinity);
+            const back = new Array(count).fill(-1);
+
+            const offer = (to, total, previous) => {
+
+                if (total > next[to]) {
+
+                    next[to] = total;
+                    back[to] = previous;
+                }
+            };
+
+            for (let phase = 0; phase < 4; phase++) {
+
+                const gain = mod(bar - phase, 4) === 0 ? evidence[bar] : 0;
+
+                for (let since = 0; since <= SETTLED; since++) {
+
+                    const total = totals[state(phase, since)];
+
+                    if (total === -Infinity) continue;
+
+                    // On the same grid.
+                    offer(state(phase, Math.min(SETTLED, since + 1)), total + gain, state(phase, since));
+
+                    // Slipping, once settled, onto a grid that starts a phrase on this bar.
+                    if (since < SETTLED) continue;
+
+                    for (let other = 0; other < 4; other++) {
+
+                        if (other !== phase && mod(bar - other, 4) === 0) offer(state(other, 0), total - PHRASE_SLIP_COST + evidence[bar], state(phase, since));
+                    }
+                }
+            }
+
+            totals = next;
+            from.push(back);
+        }
+
+        const phases = new Array(numBars);
+        let at = totals.indexOf(Math.max(...totals));
+
+        for (let bar = numBars - 1; bar >= 0; bar--) {
+
+            phases[bar] = Math.floor(at / (SETTLED + 1));
+            at = from[bar][at];
+        }
+
+        return phases;
+    };
+
+    /**
+     * Gets the phrase starts from the bars' phrase grid phases: the bars that the phase there
+     * says start one, but where the grid slips a bar or two later, not the old grid's last start
+     * (which would leave a phrase of a bar or two), so that the phrase before is 5 or 6 bars long;
+     * and, of those, the ones that start 8-bar phrases: every other one, from whichever of the
+     * first two each stretch of the grid's evidence favours.
+     */
+    const phraseStartsFromPhases = (phases, evidence) => {
+
         const starts = [];
+        const stretches = [];
 
-        for (let index = phase * 4; index < numBeats; index += 16) starts.push(index);
+        phases.forEach((phase, bar) => {
 
-        // The 8-bar phrases start at every other 4-bar one: whichever half scores more.
-        let even = 0;
-        let odd = 0;
+            if (mod(bar - phase, 4) !== 0) return;
 
-        starts.forEach((index, k) => { if (k % 2) odd += scores.get(index) || 0; else even += scores.get(index) || 0; });
+            const isSlip = bar > 0 && phases[bar - 1] !== phase;
 
-        const eightBarParity = hasAnchor
-            ? (Math.round((anchorIndex - phase * 4) / 16) % 2 + 2) % 2
-            : even >= odd ? 0 : 1;
+            // The old grid's start a bar or two before the slip goes.
+            if (isSlip && starts.length && bar * 4 - starts[starts.length - 1] <= 8) {
 
-        return {
-            phraseStarts: starts,
-            eightBarStarts: starts.filter((_, k) => k % 2 === eightBarParity)
+                starts.pop();
+                stretches[stretches.length - 1].pop();
+            }
+
+            if (isSlip || !stretches.length) stretches.push([]);
+
+            starts.push(bar * 4);
+            stretches[stretches.length - 1].push(bar);
+        });
+
+        const eightBarStarts = [];
+
+        for (const bars of stretches) {
+
+            const sums = [0, 0];
+
+            bars.forEach((bar, k) => sums[k % 2] += evidence[bar]);
+
+            const parity = sums[1] > sums[0] ? 1 : 0;
+
+            bars.forEach((bar, k) => { if (k % 2 === parity) eightBarStarts.push(bar * 4); });
+        }
+
+        return { phraseStarts: starts, eightBarStarts };
+    };
+
+    /**
+     * Gets a value indicating whether a beat index (an extended one, perhaps beyond the track)
+     * starts a phrase: one of the phrase starts, or, beyond the track, on the phrase grid at its
+     * end.
+     */
+    const isPhraseStart = (a, index) => {
+
+        if (mod(index, 4) !== 0 || !a.phrasePhases.length) return false;
+
+        const bar = index / 4;
+
+        if (bar >= 0 && bar < a.phrasePhases.length) return a.phrases.phraseStarts.includes(index);
+
+        return mod(bar - a.phrasePhases[bar < 0 ? 0 : a.phrasePhases.length - 1], 4) === 0;
+    };
+
+    /**
+     * Puts the downbeats where the music says they are, by adding (or, at the very start of the
+     * track, dropping) beats before the first so that it's a downbeat, and finds the phrase grid
+     * through the track.
+     */
+    const chooseGrid = (a, left, right) => {
+
+        let sounds = getBeatSounds(a);
+        let place = choosePhrasePlace(a, sounds, getStartBeat(a, left, right));
+
+        const downbeat = place % 4;
+
+        if (downbeat) {
+
+            // Beats added before the first, at the first bar's beat length, as far as the track
+            // goes back, and any beats before the downbeat left over dropped.  One found a little
+            // before the start of the track is at its start.
+            const beatLength = (a.beats[4] - a.beats[0]) / 4;
+            const added = [];
+
+            for (let i = 1; i <= 4 - downbeat && a.beats[0] - beatLength * i >= -beatLength * START_TOLERANCE; i++) added.unshift(Math.max(0, a.beats[0] - beatLength * i));
+
+            const isAdding = added.length === 4 - downbeat;
+
+            a.beats = isAdding ? [...added, ...a.beats] : a.beats.slice(downbeat);
+            place += isAdding ? 4 - downbeat : -downbeat;
+            a.beatyBits = beatyBitsFromBeats(a);
+            generateExtendedBeats(a);
+
+            sounds = getBeatSounds(a);
+
+            a.warnings.push("Downbeat moved by " + downbeat + " beat" + (downbeat === 1 ? "" : "s") + ", by the music");
+        }
+
+        const numBars = Math.ceil(a.beats.length / 4);
+
+        a.phraseEvidence = getPhraseEvidence(sounds, numBars);
+        a.phrasePhases = getPhrasePhases(a.phraseEvidence, mod(place / 4, 4));
+        a.phrases = phraseStartsFromPhases(a.phrasePhases, a.phraseEvidence);
+
+        const slips = a.phrasePhases.filter((phase, bar) => bar > 0 && phase !== a.phrasePhases[bar - 1]).length;
+
+        if (slips) a.warnings.push("The phrases slip " + slips + " time" + (slips === 1 ? "" : "s") + " (a phrase longer or shorter than 4 bars)");
+    };
+
+    // ---------------------------------------------------------------------------------------
+    // Beats on the kicks (not in BeatMap)
+    // ---------------------------------------------------------------------------------------
+
+    // How far either side of a beat (in milliseconds) its kick's onset is looked for.
+    const KICK_SEARCH_MS = 30;
+
+    // How far either side of the beats (in milliseconds) the kicks are also looked for, as the
+    // beats may be early or late throughout by more than the close search reaches: short of a
+    // sixteenth note, as a bass line's notes there are often more regular than the kicks.  How many
+    // of the commonest distances there are tried.  And when one is taken: only if kicks are found
+    // where the beats are for fewer than KICK_NEAR_SHARE of them, and at the distance for many
+    // times as many beats (KICK_SHIFT_MARGIN), and for KICK_SHIFT_SHARE of them at least.
+    const KICK_WIDE_SEARCH_MS = 75;
+    const KICK_SHIFT_CANDIDATES = 4;
+    const KICK_NEAR_SHARE = 0.5;
+    const KICK_SHIFT_MARGIN = 1.5;
+    const KICK_SHIFT_SHARE = 0.25;
+
+    // How sharp the attacks must be at the distance for it to be taken, against those where the beats
+    // are: a bass line's notes may be more regular than the kicks, but they start more softly.
+    const KICK_SHIFT_SHARPNESS = 0.95;
+
+    // How much the low band's log energy must rise over 4 milliseconds for a kick's onset: about
+    // 4.5 times.
+    const KICK_RISE = 1.5;
+
+    // How much quieter (as a log of energy) than the track's typical kick a kick may be: 10 times
+    // (as the relative rise alone finds them in the faint low end of quiet passages).
+    const KICK_LEVEL_RANGE = Math.log(10);
+
+    // How many beats either side of a beat its position is fitted to, and the fewest of them that
+    // must have kicks for the fit to be used.
+    const KICK_FIT_BEATS = 8;
+    const MIN_KICKS = 6;
+
+    // How far (root mean square, in slices: about 8 ms) the onsets around a beat may be from the line
+    // through them for it to be used: more scattered than that, they're not one beat's kicks, such
+    // as off-beat bass notes or claps where the beats aren't on the kicks.
+    const MAX_KICK_SCATTER = 0.69;
+
+    // How far before the low band's onset (in milliseconds) a kick's attack, the click at its start
+    // that the whole band hears first, is looked for, and how much the whole band's log energy
+    // must rise over 2 milliseconds for one: about 1.6 times.
+    const KICK_ATTACK_MS = 15;
+    const KICK_ATTACK_RISE = 0.7;
+
+    // The fewest kicks' attacks that must be found to move the onsets to them, and how far apart
+    // (in slices: about 12 ms, between the quartiles) they may be.
+    const MIN_ATTACKS = 16;
+    const MAX_ATTACK_SPREAD = 1.03;
+
+    /**
+     * Gets the log energy every millisecond of the low band (below about 120 Hz, the kick and
+     * bass), averaged over five, and of the whole band, averaged over three, for the kicks' attacks.
+     */
+    const getKickEnvelopes = (left, right) => {
+
+        const step = SAMPLE_RATE / 1000;
+        const frames = Math.floor(left.length / step);
+        const sums = new Float64Array(frames + 1);
+        const fullSums = new Float64Array(frames + 1);
+        const k = 1 - Math.exp(-2 * Math.PI * 120 / SAMPLE_RATE);
+
+        let lowPass1 = 0;
+        let lowPass2 = 0;
+
+        for (let f = 0; f < frames; f++) {
+
+            let energy = 0;
+            let fullEnergy = 0;
+            const stop = Math.floor((f + 1) * step);
+
+            for (let i = Math.floor(f * step); i < stop; i++) {
+
+                const sample = right ? (left[i] + right[i]) * 0.5 : left[i];
+
+                lowPass1 += k * (sample - lowPass1);
+                lowPass2 += k * (lowPass1 - lowPass2);
+                energy += lowPass2 * lowPass2;
+                fullEnergy += sample * sample;
+            }
+
+            sums[f + 1] = sums[f] + energy;
+            fullSums[f + 1] = fullSums[f] + fullEnergy;
+        }
+
+        const low = new Float32Array(frames);
+        const full = new Float32Array(frames);
+
+        for (let f = 0; f < frames; f++) {
+
+            const from = Math.max(0, f - 2);
+            const to = Math.min(frames, f + 3);
+
+            low[f] = Math.log(1e-9 + (sums[to] - sums[from]) / (to - from));
+
+            const fullFrom = Math.max(0, f - 1);
+            const fullTo = Math.min(frames, f + 2);
+
+            full[f] = Math.log(1e-9 + (fullSums[fullTo] - fullSums[fullFrom]) / (fullTo - fullFrom));
+        }
+
+        return { low, full };
+    };
+
+    /**
+     * Gets where (in slices) a beat's kick starts, as the low band's steepest rise near it, and how
+     * loud the low band gets just after, or null if there's no clear rise (or only at the edge of
+     * the search, where it may be on its way to one further off).  Where the whole band rises
+     * steeply a little before that, at the kick's attack, that's where it starts: as it's heard.
+     */
+    const findKickOnset = (envelopes, beat) => {
+
+        const envelope = envelopes.low;
+
+        const centre = Math.round(toSeconds(beat) * 1000);
+
+        let bestRise = -Infinity;
+        let bestMs = 0;
+
+        for (let ms = centre - KICK_SEARCH_MS; ms <= centre + KICK_SEARCH_MS; ms++) {
+
+            if (ms < 2 || ms + 2 >= envelope.length) continue;
+
+            const rise = envelope[ms + 2] - envelope[ms - 2];
+
+            if (rise > bestRise) {
+
+                bestRise = rise;
+                bestMs = ms;
+            }
+        }
+
+        if (bestRise < KICK_RISE || Math.abs(bestMs - centre) >= KICK_SEARCH_MS - 2) return null;
+
+        let level = -Infinity;
+
+        for (let ms = bestMs; ms < Math.min(envelope.length, bestMs + 15); ms++) level = Math.max(level, envelope[ms]);
+
+        // The attack: the whole band's steepest rise from a little before the low band's to just after.
+        const full = envelopes.full;
+        let attackRise = -Infinity;
+        let attackMs = bestMs;
+
+        for (let ms = bestMs - KICK_ATTACK_MS; ms <= bestMs + 2; ms++) {
+
+            if (ms < 1 || ms + 1 >= full.length) continue;
+
+            const rise = full[ms + 1] - full[ms - 1];
+
+            if (rise > attackRise) {
+
+                attackRise = rise;
+                attackMs = ms;
+            }
+        }
+
+        const toSlices = (ms) => ms / 1000 * SAMPLE_RATE / SLICE_LENGTH;
+
+        return { position: toSlices(bestMs), attack: attackRise >= KICK_ATTACK_RISE ? toSlices(attackMs) : null, level };
+    };
+
+    /**
+     * Gets the beats with those not fitted to kicks (null in fitted) spaced evenly between the
+     * fitted ones either side; before the first fitted one or after the last, moved as far as their
+     * onsets are from them on the whole (or else as the nearest fitted one was), keeping their own
+     * spacing, as carrying a beat length on for many beats would drift; or, with none fitted,
+     * moved by the typical offset.
+     */
+    const fillUnfittedBeats = (beats, fitted, onsets, typicalOffset) => {
+
+        const known = [];
+
+        fitted.forEach((position, i) => { if (position !== null) known.push(i); });
+
+        if (!known.length) return beats.map(beat => beat + typicalOffset);
+
+        // How far a run of beats' onsets are from them on the whole, or null with too few onsets.
+        const runOffset = (from, to) => {
+
+            const differences = [];
+
+            for (let i = from; i <= to; i++) if (onsets[i] !== null) differences.push(onsets[i] - beats[i]);
+
+            return differences.length >= MIN_KICKS ? getMedian(differences) : null;
         };
+
+        const first = known[0];
+        const last = known[known.length - 1];
+        const leadingOffset = runOffset(0, first - 1) ?? fitted[first] - beats[first];
+        const trailingOffset = runOffset(last + 1, beats.length - 1) ?? fitted[last] - beats[last];
+
+        const result = [...fitted];
+
+        for (let i = 0; i < beats.length; i++) {
+
+            if (result[i] !== null) continue;
+
+            // The fitted beats either side: the last before and the first after.
+            const after = known.findIndex(index => index > i);
+            const before = after === -1 ? known.length - 1 : after - 1;
+
+            if (after !== -1 && before >= 0) {
+
+                const i0 = known[before];
+                const i1 = known[after];
+
+                result[i] = fitted[i0] + (fitted[i1] - fitted[i0]) * (i - i0) / (i1 - i0);
+            }
+            else {
+
+                result[i] = beats[i] + (after === -1 ? trailingOffset : leadingOffset);
+            }
+        }
+
+        return result;
+    };
+
+    /**
+     * Moves the beats onto their kicks' onsets, to the millisecond rather than BeatMap's slice:
+     * each to where a line through the onsets of the beats around it puts it, so that it keeps to
+     * the tempo, and one beat's onset found a little out doesn't move it.  Where too few of those
+     * beats have kicks, as in a breakdown, the beats are spaced evenly between the kicks either
+     * side (or carried on from the kicks on one side, at their beat length), as the tempo carries
+     * on through; and where there are no kicks at all, moved as far as the beats are on the whole.
+     */
+    /**
+     * Gets how far before the low band's onsets (in slices, as a negative number) the kicks'
+     * attacks are on the whole: the median of those found, if there are enough and they agree
+     * (as they do for a kick, the same sound every beat, but not for bass notes or pads); and
+     * otherwise 0.
+     */
+    const getAttackLead = (onsets) => {
+
+        const leads = onsets.filter(onset => onset !== null && onset.attack !== null).map(onset => onset.attack - onset.position).sort((x, y) => x - y);
+
+        if (leads.length < MIN_ATTACKS || leads.length < onsets.filter(onset => onset !== null).length / 2) return 0;
+
+        const quartile = (q) => leads[Math.floor((leads.length - 1) * q)];
+        const spread = quartile(0.75) - quartile(0.25);
+
+        return spread <= MAX_ATTACK_SPREAD ? getMedian(leads) : 0;
+    };
+
+    /**
+     * Gets how far (in slices) the kicks may be from the beats on the whole, beyond the close
+     * search's reach, for beats early or late throughout: the distances, within KICK_WIDE_SEARCH_MS,
+     * of the most of the low band's clear rises, give or take 3 milliseconds, the commonest first.
+     * Every clear rise counts, not just the steepest, as a bass note between the kicks may rise
+     * more steeply than they do.
+     */
+    const getKickShifts = (envelopes, beats) => {
+
+        const envelope = envelopes.low;
+        const rises = [];
+
+        for (const beat of beats) {
+
+            const centre = Math.round(toSeconds(beat) * 1000);
+            const riseAt = (ms) => ms >= 2 && ms + 2 < envelope.length ? envelope[ms + 2] - envelope[ms - 2] : -Infinity;
+
+            for (let ms = centre - KICK_WIDE_SEARCH_MS; ms <= centre + KICK_WIDE_SEARCH_MS; ms++) {
+
+                const rise = riseAt(ms);
+
+                if (rise < KICK_RISE) continue;
+
+                // Only the steepest point of each rise, within 5 milliseconds.
+                let isPeak = true;
+
+                for (let d = 1; d <= 5 && isPeak; d++) if (riseAt(ms - d) > rise || riseAt(ms + d) >= rise) isPeak = false;
+
+                if (!isPeak) continue;
+
+                let level = -Infinity;
+
+                for (let after = ms; after < Math.min(envelope.length, ms + 15); after++) level = Math.max(level, envelope[after]);
+
+                rises.push({ offset: ms - centre, level });
+            }
+        }
+
+        if (!rises.length) return [];
+
+        // Only those about as loud as the track's typical kick, counted by the millisecond.
+        const quietest = getMedian(rises.map(rise => rise.level)) - KICK_LEVEL_RANGE;
+        const counts = new Array(2 * KICK_WIDE_SEARCH_MS + 1).fill(0);
+        let total = 0;
+
+        for (const rise of rises) {
+
+            if (rise.level < quietest) continue;
+
+            counts[rise.offset + KICK_WIDE_SEARCH_MS]++;
+            total++;
+        }
+
+        const countAround = (offset) => {
+
+            let count = 0;
+
+            for (let d = -3; d <= 3; d++) count += counts[offset + d + KICK_WIDE_SEARCH_MS] || 0;
+
+            return count;
+        };
+
+        const shifts = [];
+        const ranked = [];
+
+        for (let offset = -KICK_WIDE_SEARCH_MS; offset <= KICK_WIDE_SEARCH_MS; offset++) {
+
+            if (Math.abs(offset) >= KICK_SEARCH_MS - 5) ranked.push({ offset, count: countAround(offset) });
+        }
+
+        ranked.sort((x, y) => y.count - x.count);
+
+        for (const item of ranked) {
+
+            if (shifts.length >= KICK_SHIFT_CANDIDATES || !item.count) break;
+
+            if (shifts.every(offset => Math.abs(offset - item.offset) > 6)) shifts.push(item.offset);
+        }
+
+        return shifts.map(offset => offset / 1000 * SAMPLE_RATE / SLICE_LENGTH);
+    };
+
+    const nudgeBeatsOntoKicks = (a, left, right) => {
+
+        const envelopes = getKickEnvelopes(left, right);
+
+        // The kicks where the beats are, or, if few are found there, a little further off where many
+        // more are.
+        const near = fitKicks(a, envelopes, 0);
+        const nearCount = near?.count || 0;
+        let best = near;
+
+        if (nearCount < a.beats.length * KICK_NEAR_SHARE) {
+
+            for (const shift of getKickShifts(envelopes, a.beats)) {
+
+                const fit = fitKicks(a, envelopes, shift);
+                const isEnough = fit && fit.count >= nearCount * KICK_SHIFT_MARGIN && fit.count >= a.beats.length * KICK_SHIFT_SHARE &&
+                    fit.sharpness >= (near?.sharpness || 0) * KICK_SHIFT_SHARPNESS;
+
+                if (isEnough && fit.count > (best?.count || 0)) best = fit;
+            }
+        }
+
+        if (!best) return;
+
+        a.beats = fillUnfittedBeats(a.beats, best.fitted, best.onsets, best.typicalOffset);
+
+        a.beatyBits = beatyBitsFromBeats(a);
+        generateExtendedBeats(a);
+    };
+
+    /**
+     * Gets how sharply the whole band rises at the positions, on the whole: the mean of its log
+     * energy's steepest rise over 2 milliseconds within 4 milliseconds of each.
+     */
+    const getAttackSharpness = (envelopes, positions) => {
+
+        const full = envelopes.full;
+        let total = 0;
+
+        for (const position of positions) {
+
+            const centre = Math.round(toSeconds(position) * 1000);
+            let steepest = 0;
+
+            for (let ms = Math.max(1, centre - 4); ms <= Math.min(full.length - 2, centre + 4); ms++) steepest = Math.max(steepest, full[ms + 1] - full[ms - 1]);
+
+            total += steepest;
+        }
+
+        return total / positions.length;
+    };
+
+    /**
+     * Gets the beats' kicks, looked for closely around where the beats are moved by shift (in
+     * slices), and where each beat would be on the line through those around it, if they keep close
+     * to it (or null); with how many beats that is, how far the kicks are from them on the whole, and
+     * how sharp the attacks are there; or null if there are none.
+     */
+    const fitKicks = (a, envelopes, shift) => {
+
+        const found = a.beats.map(beat => findKickOnset(envelopes, beat + shift));
+        const levels = found.filter(onset => onset !== null).map(onset => onset.level);
+
+        if (!levels.length) return null;
+
+        // Only those about as loud as the track's typical kick.
+        const quietest = getMedian(levels) - KICK_LEVEL_RANGE;
+        const loud = found.map(onset => onset !== null && onset.level >= quietest ? onset : null);
+        const lead = getAttackLead(loud);
+        const onsets = loud.map(onset => onset === null ? null : onset.position + lead);
+        const differences = a.beats.map((beat, i) => onsets[i] === null ? null : onsets[i] - beat).filter(difference => difference !== null);
+
+        if (!differences.length) return null;
+
+        const typicalOffset = getMedian(differences);
+
+        const fitted = a.beats.map((beat, i) => {
+
+            let count = 0;
+            let sumX = 0;
+            let sumY = 0;
+            let sumXX = 0;
+            let sumXY = 0;
+
+            for (let j = Math.max(0, i - KICK_FIT_BEATS); j <= Math.min(a.beats.length - 1, i + KICK_FIT_BEATS); j++) {
+
+                if (onsets[j] === null) continue;
+
+                const x = j - i;
+
+                count++;
+                sumX += x;
+                sumY += onsets[j];
+                sumXX += x * x;
+                sumXY += x * onsets[j];
+            }
+
+            if (count < MIN_KICKS) return null;
+
+            const denominator = count * sumXX - sumX * sumX;
+
+            if (!denominator) return null;
+
+            // The line's value at this beat (x = 0), its intercept, if the onsets keep close to it.
+            const intercept = (sumY * sumXX - sumX * sumXY) / denominator;
+            const slope = (count * sumXY - sumX * sumY) / denominator;
+            let scatter = 0;
+
+            for (let j = Math.max(0, i - KICK_FIT_BEATS); j <= Math.min(a.beats.length - 1, i + KICK_FIT_BEATS); j++) {
+
+                if (onsets[j] !== null) scatter += (onsets[j] - intercept - slope * (j - i)) ** 2;
+            }
+
+            return Math.sqrt(scatter / count) <= MAX_KICK_SCATTER ? intercept : null;
+        });
+
+        const positions = fitted.map((position, i) => position ?? a.beats[i] + typicalOffset);
+
+        return { onsets, fitted, typicalOffset, count: fitted.filter(position => position !== null).length, sharpness: getAttackSharpness(envelopes, positions) };
     };
 
     // ---------------------------------------------------------------------------------------
@@ -1807,7 +2795,8 @@
 
         const progress = options.progress || (() => { });
         const duration = left.length / SAMPLE_RATE;
-        const magnitudes = getMagnitudes(left, right, progress);
+        const highs = new Float32Array(Math.floor(left.length / SLICE_LENGTH));
+        const magnitudes = getMagnitudes(left, right, progress, highs);
         const fft = buildFftData(magnitudes);
 
         const result = {
@@ -1838,6 +2827,7 @@
             fft,
             trackLength: fft.trackLength,
             sliceMagsMax,
+            highs,
             beatyBitThreshold: Math.max(vlfMax / 2, 12),
             warnings: result.warnings
         };
@@ -1850,23 +2840,17 @@
             progress(0.45);
 
             determineBeatPositions(a);
+            chooseGrid(a, left, right);
+            nudgeBeatsOntoKicks(a, left, right);
             progress(0.8);
 
-            result.beats = a.beats.map(beat => round(toSeconds(beat), 4));
+            result.beats = a.beats.map(beat => round(Math.max(0, toSeconds(beat)), 4));
             result.bpm = round(getBpm(getMedian(getDifferences(a.beats))), 4);
 
-            const phrases = findPhraseStarts(a);
-
-            result.phraseStarts = phrases.phraseStarts;
-            result.eightBarStarts = phrases.eightBarStarts;
+            result.phraseStarts = a.phrases.phraseStarts;
+            result.eightBarStarts = a.phrases.eightBarStarts;
 
             determineLeftPhrase(a);
-
-            const anchored = findPhraseStarts(a, a.leftPhrase.stopIndex);
-
-            result.phraseStarts = anchored.phraseStarts;
-            result.eightBarStarts = anchored.eightBarStarts;
-
             determineRightPhrase(a);
 
             const toMixPoint = (phrase) => ({
@@ -1893,7 +2877,7 @@
 
             if (a.beats && a.beats.length && !result.beats.length) {
 
-                result.beats = a.beats.map(beat => round(toSeconds(beat), 4));
+                result.beats = a.beats.map(beat => round(Math.max(0, toSeconds(beat)), 4));
                 result.bpm = round(getBpm(getMedian(getDifferences(a.beats))), 4);
             }
         }

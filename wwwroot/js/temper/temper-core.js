@@ -1039,7 +1039,7 @@
 
         // The analysis's version, which must match temper-analysis.js's VERSION.  The page
         // doesn't load that script, so it's repeated here.
-        const VERSION = 2;
+        const VERSION = 8;
 
         let worker = null;
         let nextId = 1;
@@ -1399,6 +1399,9 @@
      * corrected) by ear, kept with what they should be, against which the analysis is tested.
      * They can be exported to a file, and imported on another computer, where they're matched to
      * its tracks by artist, title and duration.
+     *
+     * A test case can be marked as verified (its verifiedOn is when, or null): the whole track has
+     * been listened to with the corrected beats, and they're right.
      */
     Temper.TestCases = (() => {
 
@@ -1422,6 +1425,11 @@
         const add = async (trackId, analysis) => {
 
             const track = Temper.Library.getTrack(trackId);
+            const expected = expectedFrom(analysis);
+            const existing = await Temper.Store.get("testCases", trackId);
+
+            // Still verified only if nothing has changed since it was listened to.
+            const isUnchanged = !!existing && JSON.stringify(existing.expected) === JSON.stringify(expected);
 
             await Temper.Store.put("testCases", {
                 trackId,
@@ -1429,9 +1437,23 @@
                 artist: track?.artist || "",
                 duration: analysis.duration,
                 savedOn: Date.now(),
-                expected: expectedFrom(analysis)
+                verifiedOn: isUnchanged ? existing.verifiedOn || null : null,
+                expected
             });
 
+            changed();
+        };
+
+        /**
+         * Marks a test case as verified, or no longer so.
+         */
+        const setVerified = async (trackId, isVerified) => {
+
+            const testCase = await Temper.Store.get("testCases", trackId);
+
+            if (!testCase) return;
+
+            await Temper.Store.put("testCases", { ...testCase, verifiedOn: isVerified ? Date.now() : null });
             changed();
         };
 
@@ -1504,11 +1526,15 @@
          * Runs the tests: analyses each test case's track afresh (without storing the result) and
          * compares it with what was expected.
          *
-         * @param {function} onResult - Called with each test case and its result, or its error.
+         * @param {function} onResult - Called with each test case and its result, or its error, and
+         * the fresh analysis.
+         * @param {string[]} [trackIds] - Only these tracks' test cases; all of them if left out.
          */
-        const run = async (onResult) => {
+        const run = async (onResult, trackIds) => {
 
             for (const testCase of await getAll()) {
+
+                if (trackIds && !trackIds.includes(testCase.trackId)) continue;
 
                 if (!Temper.Library.isAvailable(testCase.trackId)) {
 
@@ -1589,7 +1615,7 @@
             return { imported, unmatched };
         };
 
-        return { getAll, add, remove, compare, run, exportJson, importJson, BEAT_TOLERANCE };
+        return { getAll, add, setVerified, remove, compare, run, exportJson, importJson, BEAT_TOLERANCE };
     })();
 
     // -------------------------------------------------------------------------------------------

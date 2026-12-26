@@ -979,6 +979,27 @@
   font-weight: 600;
 }
 
+.temper-tests__listen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--temper-line);
+  border-radius: 4px;
+}
+
+.temper-tests__listen-hint {
+  color: var(--temper-muted);
+}
+
+.temper-tests__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .temper-tests__help {
   margin: 0.5rem 0;
   color: var(--temper-muted);

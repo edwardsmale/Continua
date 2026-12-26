@@ -261,6 +261,39 @@
         }
 
         /**
+         * Plays at each step's rate from its time until the next step's (and the last's from then on),
+         * replacing any change after the first.
+         */
+        setRates(steps) {
+
+            const from = steps[0].t;
+            const param = this.source.playbackRate;
+            let position = this.positionAt(from);
+
+            this.segments = this.segments.filter(segment => segment.t0 < from);
+
+            const last = this.segments[this.segments.length - 1];
+
+            if (last) {
+
+                last.r1 = last.t1 === Infinity || last.r1 === last.r0 ? last.r0 : this.rateAtSegment(last, from);
+                last.t1 = from;
+            }
+
+            param.cancelScheduledValues(from);
+
+            steps.forEach((step, i) => {
+
+                const until = i + 1 < steps.length ? steps[i + 1].t : Infinity;
+
+                this.segments.push({ t0: step.t, p0: position, r0: step.rate, t1: until, r1: step.rate });
+                param.setValueAtTime(step.rate, step.t);
+
+                if (until !== Infinity) position += step.rate * (until - step.t);
+            });
+        }
+
+        /**
          * Holds the rate from `from` at what it is then, cancelling any change after.
          */
         holdRate(from) {
@@ -339,6 +372,11 @@
         let isPaused = false;
         let volume = 0.8;
         let autoMix = true;
+
+        // What holds the queue for now (such as "tests" while test cases are listened to): while
+        // anything does, the player moves on to nothing by itself, mixing or otherwise, but stops at
+        // the end of the track.
+        const queueHolders = new Set();
         let returnToOwnTempo = true;
         let lastFallback = "brake";
 
@@ -374,7 +412,7 @@
             duration: deck.duration,
             rate: deck.rateAt(now()),
             tempo: deck.tempoAt(now()),
-            analysis: deck.analysis
+            analysis: shownAnalysis(deck)
         };
 
         const getState = () => ({
@@ -386,6 +424,7 @@
             queue: queue.slice(),
             volume,
             autoMix,
+            isQueueHeld: queueHolders.size > 0,
             returnToOwnTempo,
             clicks: { ...clicks },
             error: lastError
@@ -569,6 +608,130 @@
             queueChanged();
         };
 
+        // How much tempo difference (as a rate change) a shuffle for mixing prefers between tracks:
+        // the closer, the likelier, by this scale.
+        const SHUFFLE_TEMPO_SCALE = 0.012;
+
+        // How much likelier a track is next in a shuffle for mixing if it's by another artist.
+        const SHUFFLE_OTHER_ARTIST = 4;
+
+        // How many shuffles for mixing are made, for a list of up to 300 tracks, to take the best.
+        const SHUFFLE_TRIES = 20;
+
+        /**
+         * Gets how far apart two tempos are for beat matching, as the rate change it takes, at the
+         * same tempo or half or double it.
+         */
+        const tempoDistance = (fromBpm, toBpm) => Math.min(...[1, 2, 0.5].map(multiple => Math.abs(Math.log(fromBpm / (toBpm * multiple)))));
+
+        /**
+         * Gets the tracks in an order in which each mixes well into the next, but still a shuffle:
+         * from a random first, each next one picked at random, much likelier the nearer its tempo
+         * is to the one before's (only neighbours' tempos matter, so the tempo may drift a long way
+         * through the list), if it's by another artist, and if few tracks left are near its tempo, so
+         * that those aren't left to the end with nothing to mix from.  Of several such orders (for a
+         * list short enough), the one with the fewest steps too big to beat match, and then the
+         * smallest steps, is taken.  Tracks that can't be beat matched (not analysed yet, or with no
+         * mix points) go at the end, shuffled.
+         */
+        const shuffleForMixing = (trackIds) => {
+
+            const tracks = trackIds.map(id => Temper.Library.getTrack(id)).filter(Boolean);
+            const mixable = tracks.filter(track => track.bpm && track.canMix);
+            const others = tracks.filter(track => !(track.bpm && track.canMix));
+            const reach = Math.log(1 + MAX_RATE_CHANGE);
+
+            // Each track's neighbours: those it could be beat matched with.
+            const neighbours = mixable.map(track => mixable.flatMap((other, j) => other !== track && tempoDistance(track.bpm, other.bpm) <= reach ? [j] : []));
+
+            const makeOrder = () => {
+
+                const left = new Set(mixable.map((_, i) => i));
+                const nearby = neighbours.map(list => list.length);
+                const order = [];
+
+                const take = (index) => {
+
+                    left.delete(index);
+                    order.push(index);
+
+                    for (const j of neighbours[index]) nearby[j]--;
+                };
+
+                if (mixable.length) take(Math.floor(Math.random() * mixable.length));
+
+                while (left.size) {
+
+                    const last = mixable[order[order.length - 1]];
+                    const candidates = [...left];
+
+                    // Falling off with the tempo change from the last track, and to almost nothing
+                    // beyond what the player can beat match; likelier for another artist, and for a
+                    // track with few others left to mix from.
+                    const weights = candidates.map(index => {
+
+                        const track = mixable[index];
+                        const distance = tempoDistance(last.bpm, track.bpm);
+                        const artist = track.artist && track.artist === last.artist ? 1 : SHUFFLE_OTHER_ARTIST;
+
+                        return Math.exp(-distance / SHUFFLE_TEMPO_SCALE) * artist * (distance <= reach ? 1 : 1e-6) / Math.sqrt(1 + nearby[index]);
+                    });
+
+                    let pick = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+                    let k = 0;
+
+                    while (k < weights.length - 1 && pick >= weights[k]) pick -= weights[k++];
+
+                    take(candidates[k]);
+                }
+
+                return order;
+            };
+
+            // An order's cost: its steps too big to beat match, and then the sum of its steps.
+            const cost = (order) => {
+
+                let tooBig = 0;
+                let total = 0;
+
+                for (let i = 1; i < order.length; i++) {
+
+                    const distance = tempoDistance(mixable[order[i - 1]].bpm, mixable[order[i]].bpm);
+
+                    if (distance > reach) tooBig++;
+
+                    total += distance;
+                }
+
+                return tooBig * 1000 + total;
+            };
+
+            const tries = mixable.length <= 300 ? SHUFFLE_TRIES : mixable.length <= 1500 ? 3 : 1;
+            let best = null;
+            let bestCost = Infinity;
+
+            for (let i = 0; i < tries; i++) {
+
+                const order = makeOrder();
+                const orderCost = cost(order);
+
+                if (orderCost < bestCost) {
+
+                    best = order;
+                    bestCost = orderCost;
+                }
+            }
+
+            for (let i = others.length - 1; i > 0; i--) {
+
+                const j = Math.floor(Math.random() * (i + 1));
+
+                [others[i], others[j]] = [others[j], others[i]];
+            }
+
+            return [...(best || []).map(index => mixable[index].id), ...others.map(track => track.id)];
+        };
+
         // ---------------------------------------------------------------------------------------
         // Planning the transitions
         // ---------------------------------------------------------------------------------------
@@ -667,6 +830,7 @@
                 beats,
                 tempo,
                 rate: match.rate,
+                multiple: match.multiple,
                 offset: incomingAnalysis.mixIn.time,
                 isAsap: !!asap
             };
@@ -745,7 +909,7 @@
                     // Started decoding now, as it takes a moment.
                     Temper.Decoder.decode(trackId).catch(() => { });
 
-                    if (current === deck && queue[0] === trackId && !plan) {
+                    if (current === deck && queue[0] === trackId && !plan && !queueHolders.size) {
 
                         plan = planTransition(deck, trackId, incomingAnalysis, false);
                         changed();
@@ -938,18 +1102,105 @@
             changed();
         };
 
+        /**
+         * Gets where (seconds into the track) a beat is, by a beat index that may be fractional (between
+         * beats, in step) or beyond the track's beats (carried on at the nearest 8 beats' length).
+         */
+        const beatPosition = (beats, index) => {
+
+            const last = beats.length - 1;
+
+            if (index < 0) return beats[0] + index * (beats[Math.min(8, last)] - beats[0]) / Math.min(8, last);
+
+            if (index > last) return beats[last] + (index - last) * (beats[last] - beats[Math.max(0, last - 8)]) / Math.min(8, last);
+
+            const below = Math.floor(index);
+
+            return below === index ? beats[below] : beats[below] + (index - below) * (beats[below + 1] - beats[below]);
+        };
+
+        // The beat index (fractional) of a position in the track, between the beats either side.
+        const beatIndexOf = (beats, position) => {
+
+            let low = 0;
+            let high = beats.length - 1;
+
+            if (position <= beats[0]) return (position - beats[0]) / (beats[1] - beats[0]);
+            if (position >= beats[high]) return high + (position - beats[high]) / (beats[high] - beats[high - 1]);
+
+            while (high - low > 1) {
+
+                const middle = (low + high) >> 1;
+
+                if (beats[middle] <= position) low = middle;
+                else high = middle;
+            }
+
+            return low + (position - beats[low]) / (beats[high] - beats[low]);
+        };
+
+        /**
+         * Gets the incoming track's rate for each of the outgoing track's beats in a mix, so that
+         * each of its beats lands on the outgoing one's, however either's own tempo changes: for
+         * each beat, its stretch of the incoming track over the time the outgoing beat takes.  Or
+         * null if either track's beats there aren't usable.
+         *
+         *  {Array} Steps of { t: when (the audio clock), rate }, one to a beat, and the
+         *     times of the outgoing track's beats in the mix, from its first to its last.
+         */
+        const lockToBeats = (outgoing, deck, transition, at) => {
+
+            const outBeats = outgoing.analysis?.beats;
+            const inBeats = deck.analysis?.beats;
+
+            if (!(outBeats?.length >= 16) || !(inBeats?.length >= 16)) return null;
+
+            // The beats the mix starts on, in each track.
+            const outFirst = Math.round(beatIndexOf(outBeats, outgoing.positionAt(at)));
+            const inFirst = Math.round(beatIndexOf(inBeats, transition.offset));
+            const multiple = transition.multiple || 1;
+
+            // The incoming track's position for the outgoing track's kth beat of the mix: a beat to
+            // a beat, or at half or double time, a beat to two or two to a beat.
+            const inPosition = (k) => beatPosition(inBeats, inFirst + k / multiple);
+
+            const times = [];
+
+            for (let k = 0; k <= transition.beats; k++) times.push(outgoing.timeAtPosition(beatPosition(outBeats, outFirst + k)));
+
+            const steps = [];
+
+            for (let k = 0; k < transition.beats; k++) {
+
+                const duration = times[k + 1] - times[k];
+                const rate = (inPosition(k + 1) - inPosition(k)) / duration;
+
+                // A beat that would need the incoming track far off its own speed is one wrongly
+                // found: the mix is played at the planned rate instead.
+                if (!(duration > 0) || !(Math.abs(rate - transition.rate) <= MAX_RATE_CHANGE)) return null;
+
+                steps.push({ t: times[k], rate });
+            }
+
+            return { steps, times, offset: inPosition(0) };
+        };
+
         const scheduleBeatmix = (outgoing, deck, transition, at) => {
 
-            const beatLength = 60 / transition.tempo;
-            const length = transition.beats * beatLength;
-            const middle = at + length / 2;
-            const end = at + length;
-
-            // The outgoing track's tempo is held from here, so that the incoming one stays with it.
+            // The outgoing track's rate is held from here, so that its beats' times are known.
             outgoing.holdRate(at - 0.01);
 
+            const locked = lockToBeats(outgoing, deck, transition, at);
+            const beatLength = 60 / transition.tempo;
+
+            // On the outgoing track's beats: the bass swaps half way through, on a bar line.
+            const start = locked ? locked.times[0] : at;
+            const end = locked ? locked.times[transition.beats] : at + transition.beats * beatLength;
+            const middle = locked ? locked.times[transition.beats / 2] : at + transition.beats * beatLength / 2;
+            at = start;
+
             deck.gain.gain.setValueAtTime(0, 0);
-            deck.gain.gain.setValueCurveAtTime(fadeCurve(true), at, length / 2);
+            deck.gain.gain.setValueCurveAtTime(fadeCurve(true), at, middle - at);
 
             deck.eq.gain.setValueAtTime(BASS_CUT, 0);
             deck.eq.gain.setValueAtTime(BASS_CUT, middle - 0.02);
@@ -959,17 +1210,28 @@
             outgoing.eq.gain.linearRampToValueAtTime(BASS_CUT, middle + 0.02);
 
             outgoing.gain.gain.setValueAtTime(1, middle);
-            outgoing.gain.gain.setValueCurveAtTime(fadeCurve(false), middle, length / 2);
+            outgoing.gain.gain.setValueCurveAtTime(fadeCurve(false), middle, end - middle);
 
             outgoing.stop(end + 0.05);
 
-            deck.start(at, transition.offset, transition.rate);
+            // Beat by beat, its beats on the outgoing track's, or else at the planned rate.
+            if (locked) {
+
+                deck.start(at, locked.offset, locked.steps[0].rate);
+                deck.setRates([...locked.steps, { t: end, rate: locked.steps[locked.steps.length - 1].rate }]);
+            }
+            else {
+
+                deck.start(at, transition.offset, transition.rate);
+            }
 
             // Back to its own tempo, gradually, once the outgoing track has gone.
-            if (returnToOwnTempo && Math.abs(transition.rate - 1) > 0.0005) {
+            if (returnToOwnTempo && Math.abs(deck.rateAt(end) - 1) > 0.0005) {
 
                 deck.rampRate(end, end + 32 * beatLength, 1);
             }
+
+            transition.isBeatLocked = !!locked;
 
             transition.end = end;
         };
@@ -1120,8 +1382,9 @@
             plan = null;
             deck.dispose();
 
-            // The next track, if there is one but there wasn't time to plan a transition to it.
-            if (queue.length) {
+            // The next track, if there is one but there wasn't time to plan a transition to it, and
+            // the queue isn't held.
+            if (queue.length && !queueHolders.size) {
 
                 const trackId = queue.shift();
 
@@ -1151,9 +1414,16 @@
             return buffer;
         };
 
+        // Analyses being corrected in the analysis window, by track: their clicks, and the player's
+        // waveform, follow the corrections before they're saved.
+        const previews = new Map();
+
+        // The analysis a deck's clicks and waveform show: the one being corrected, if it is.
+        const shownAnalysis = (deck) => previews.get(deck.trackId) || deck.analysis;
+
         const scheduleClicks = (deck) => {
 
-            const analysis = deck.analysis;
+            const analysis = shownAnalysis(deck);
 
             if (!analysis?.beats?.length || !(clicks.beats || clicks.downbeats || clicks.phrases)) return;
 
@@ -1192,18 +1462,55 @@
                 source.buffer = buffer;
                 source.connect(master);
                 source.start(when);
+
+                deck.clickSources = (deck.clickSources || []).filter(item => item.when > now());
+                deck.clickSources.push({ source, when });
             }
+        };
+
+        // Clicks are scheduled afresh from the playing position, those already scheduled stopped.
+        const rescheduleClicks = () => {
+
+            for (const deck of [current, incoming]) {
+
+                if (!deck) continue;
+
+                for (const item of deck.clickSources || []) if (item.when > now()) item.source.stop();
+
+                deck.clickSources = [];
+
+                if (shownAnalysis(deck)) deck.clickedUpTo = deck.beatIndexAtPosition(deck.positionAt(now())) - 1;
+            }
+        };
+
+        /**
+         * Has a track's clicks and waveform show an analysis being corrected, before it's saved, or
+         * (with null) its own again.
+         */
+        const previewAnalysis = (trackId, analysis) => {
+
+            if (analysis) previews.set(trackId, analysis);
+            else previews.delete(trackId);
+
+            rescheduleClicks();
+            changed();
+        };
+
+        /**
+         * Has the decks playing a track use its analysis as just saved, corrected, for their mixes too.
+         */
+        const useSavedAnalysis = (trackId, analysis) => {
+
+            for (const deck of [current, incoming]) if (deck?.trackId === trackId) deck.analysis = analysis;
+
+            rescheduleClicks();
+            changed();
         };
 
         const setClicks = (changes) => {
 
             Object.assign(clicks, changes);
-
-            // Clicks are scheduled afresh from the playing position.
-            for (const deck of [current, incoming]) {
-
-                if (deck?.analysis) deck.clickedUpTo = deck.beatIndexAtPosition(deck.positionAt(now())) - 1;
-            }
+            rescheduleClicks();
 
             changed();
         };
@@ -1230,7 +1537,7 @@
                 changed();
             }
 
-            if (current && !plan && queue.length) planNext();
+            if (current && !plan && queue.length && !queueHolders.size) planNext();
 
             if (current && plan && !plan.committed && plan.type !== "preparing" && plan.at - now() <= SCHEDULE_AHEAD) commit();
 
@@ -1312,6 +1619,10 @@
             const deck = current;
             const when = now() + 0.02;
 
+            // The rate to play at: as it was before any transition under way (a brake slows the track
+            // almost to a stop).
+            const rate = deck.rateAt(plan?.committed ? Math.min(now(), plan.at) : now());
+
             if (keepBeat) {
 
                 const playingBar = barAround(deck.analysis, deck.positionAt(when));
@@ -1345,7 +1656,6 @@
 
             plan = null;
 
-            const rate = deck.rateAt(now());
             const gain = deck.gain.gain;
             const eq = deck.eq.gain;
 
@@ -1382,6 +1692,21 @@
             Temper.Store.setSetting("autoMix", autoMix);
 
             if (plan && !plan.committed && !plan.isAsap) plan = null;
+
+            changed();
+        };
+
+        /**
+         * Holds the queue (or lets it go again, with false) for a holder: while held, the player
+         * moves on to the next track neither by mixing nor at the end of the track, but stops.
+         * Mixing a track in now still works.
+         */
+        const holdQueue = (holder, value) => {
+
+            if (value) queueHolders.add(holder);
+            else queueHolders.delete(holder);
+
+            if (queueHolders.size && plan && !plan.committed && !plan.isAsap) plan = null;
 
             changed();
         };
@@ -1429,6 +1754,7 @@
             moveInQueue,
             clearQueue,
             shuffleQueue,
+            shuffleForMixing,
             mixNow,
             next,
             previous,
@@ -1436,8 +1762,11 @@
             seek,
             setVolume,
             setAutoMix,
+            holdQueue,
             setReturnToOwnTempo,
             setClicks,
+            previewAnalysis,
+            useSavedAnalysis,
             canBeatmix,
             now
         };
