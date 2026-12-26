@@ -109,6 +109,22 @@
         }
     });
 
+    /**
+     * Makes an icon button a pause button while playing, or else a play button.  Only when it changes, as
+     * this may be called several times a second: replacing the icon between the mouse going down on it and
+     * coming up would lose the click.
+     */
+    const showPlayOrPause = (button, isPlaying) => {
+
+        const title = isPlaying ? "Pause" : "Play";
+
+        if (button.title === title) return;
+
+        button.innerHTML = icon(isPlaying ? "pause" : "play");
+        button.title = title;
+        button.setAttribute("aria-label", title);
+    };
+
     const textButton = (text, onClick, extraClass, title) => h("button", {
         type: "button",
         class: "temper-button" + (extraClass ? " " + extraClass : ""),
@@ -385,7 +401,7 @@
 
         const element = h("section", { class: "temper-now-playing", "aria-label": "Now playing" });
 
-        const playButton = iconButton("play", "Play", () => Temper.Player.togglePause(), "temper-icon-button--large");
+        const playButton = iconButton("play", "Play", () => Temper.Player.togglePause(), "temper-icon-button--filled temper-icon-button--large");
         const mixButton = iconButton("mixNow", "Mix in the next track now", () => {
 
             const queue = Temper.Player.getState().queue;
@@ -502,6 +518,10 @@
         const MIN_DETAIL_HEIGHT = 60;
         const DEFAULT_DETAIL_HEIGHT = 88;
 
+        // Where the height is kept: in localStorage, not Temper's store, as that can only be read after the
+        // page is first drawn, and the page would then move as the height changed.
+        const DETAIL_HEIGHT_KEY = "temper-waveform-height";
+
         let detailHeight = DEFAULT_DETAIL_HEIGHT;
 
         const setDetailHeight = (height, save) => {
@@ -513,7 +533,7 @@
             detail.style.height = detailHeight + "px";
             overview.style.height = Math.round(Math.max(40, detailHeight * 0.55)) + "px";
 
-            if (save) Temper.Store.setSetting("waveformHeight", detailHeight);
+            if (save) localStorage.setItem(DETAIL_HEIGHT_KEY, detailHeight);
 
             draw();
         };
@@ -556,8 +576,6 @@
 
         // Back to the standard height.
         resizeHandle.addEventListener("dblclick", () => setDetailHeight(DEFAULT_DETAIL_HEIGHT, true));
-
-        Temper.Store.getSetting("waveformHeight", DEFAULT_DETAIL_HEIGHT).then(height => setDetailHeight(height, false));
 
         const draw = () => {
 
@@ -602,14 +620,24 @@
             }
         };
 
+        const savedDetailHeight = Number(localStorage.getItem(DETAIL_HEIGHT_KEY));
+
+        setDetailHeight(savedDetailHeight || DEFAULT_DETAIL_HEIGHT, false);
+
+        // One saved in Temper's store, where it used to be kept, is moved.
+        if (!savedDetailHeight) {
+
+            Temper.Store.getSetting("waveformHeight", null).then(height => { if (height) setDetailHeight(height, true); });
+        }
+
         const update = () => {
 
             const state = Temper.Player.getState();
             const track = state.current && Temper.Library.getTrack(state.current.trackId);
             const nextTrack = state.queue.length ? Temper.Library.getTrack(state.queue[0]) : null;
 
-            playButton.innerHTML = icon(state.isPlaying ? "pause" : "play");
-            playButton.title = state.isPlaying ? "Pause" : "Play";
+            showPlayOrPause(playButton, state.isPlaying);
+
             mixButton.disabled = !state.current || !state.queue.length || !!state.plan?.committed;
 
             title.textContent = track ? track.title || "Untitled" : "Nothing playing";
@@ -689,9 +717,7 @@
             const state = Temper.Player.getState();
 
             return [
-                { text: "Click on the beats", id: "temper-click-beats", ticked: () => state.clicks.beats, action: () => Temper.Player.setClicks({ beats: !state.clicks.beats }) },
-                { text: "Click on the downbeats", id: "temper-click-downbeats", ticked: () => state.clicks.downbeats, action: () => Temper.Player.setClicks({ downbeats: !state.clicks.downbeats }) },
-                { text: "Click on the phrase starts", id: "temper-click-phrases", ticked: () => state.clicks.phrases, action: () => Temper.Player.setClicks({ phrases: !state.clicks.phrases }) },
+                { text: "Click on the beats", id: "temper-clicks", ticked: () => state.isClicking, action: () => Temper.Player.setIsClicking(!state.isClicking) },
                 { text: "Return to each track's own tempo after mixing", id: "temper-return-tempo", ticked: () => state.returnToOwnTempo, action: () => Temper.Player.setReturnToOwnTempo(!state.returnToOwnTempo) }
             ];
         });
@@ -1434,6 +1460,10 @@
     // Analysis window
     // -------------------------------------------------------------------------------------------
 
+    // Whether the player was clicking on the beats before the Analysis window opened, to go back to when it
+    // closes, or null when it isn't open.
+    let wasClickingBeforeAnalysis = null;
+
     const openAnalysis = async (trackId) => {
 
         const track = Temper.Library.getTrack(trackId);
@@ -1465,10 +1495,18 @@
 
         let isChanged = false;
 
-        Ren.PopupWindow("temper-analysis", (container) => {
+        // The clicks are on when the window opens (but not when it's open already, showing another track, so as
+        // to keep what was chosen in it).
+        if (wasClickingBeforeAnalysis === null) {
+
+            wasClickingBeforeAnalysis = Temper.Player.getState().isClicking;
+            Temper.Player.setIsClicking(true);
+        }
+
+        Ren.PopupWindow("temper-analysis-window", (container) => {
 
             const summary = h("div", { class: "temper-analysis__summary" });
-            const canvas = h("canvas", { class: "temper-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor; zoomed in, drag a beat to move it (and those around it)" });
+            const canvas = h("canvas", { class: "temper-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor" });
             const saveButton = textButton("Save corrections", () => save(), "temper-button--primary");
 
             let from = 0;
@@ -1482,20 +1520,37 @@
                 // Nothing follows it automatically meanwhile: the player stops at its end.
                 Temper.Player.holdQueue("analysis", true);
 
-                if (isThisTrackPlaying()) Temper.Player.seek(time);
+                if (isThisTrackPlaying()) {
+
+                    Temper.Player.seek(time);
+
+                    // Asked to play, it does, even if it was paused.
+                    if (!Temper.Player.getState().isPlaying) Temper.Player.togglePause();
+                }
                 else Temper.Player.playNow(trackId, time);
             };
 
-            const clickToggle = (key, text) => {
+            // Pauses this track, or plays it on from where it was paused, or, if it's not in the player, from
+            // the cursor.
+            const playPauseButton = iconButton("play", "Play", () => {
 
-                const input = h("input", {
-                    type: "checkbox",
-                    checked: Temper.Player.getState().clicks[key],
-                    onChange: () => Temper.Player.setClicks({ [key]: input.checked })
-                });
+                if (isThisTrackPlaying()) Temper.Player.togglePause();
+                else playFrom(cursor);
+            }, "temper-icon-button--filled");
 
-                return h("label", { class: "temper-analysis__toggle" }, input, text);
-            };
+            const updatePlayPauseButton = () => showPlayOrPause(playPauseButton, isThisTrackPlaying() && Temper.Player.getState().isPlaying);
+
+            updatePlayPauseButton();
+            Temper.Events.temperPlayerChanged.handle(updatePlayPauseButton);
+
+            const clicksBox = h("input", {
+                type: "checkbox",
+                checked: Temper.Player.getState().isClicking,
+                onChange: () => Temper.Player.setIsClicking(clicksBox.checked)
+            });
+
+            // It can be changed from the player's menu too.
+            Temper.Events.temperPlayerChanged.handle(() => { clicksBox.checked = Temper.Player.getState().isClicking; });
 
             const shiftGroup = (label, onLeft, onRight, unit) => h("span", { class: "temper-analysis__shift" },
                 h("span", { class: "temper-analysis__shift-label" }, label),
@@ -1573,9 +1628,6 @@
                 changedNow();
             };
 
-            // How far either side of a dragged beat the beats around it follow it, less and less.
-            const DRAG_REACH = 8;
-
             // The mix points stay on their beats as the beats move.
             const keepMixPointsOnBeats = () => {
 
@@ -1596,32 +1648,6 @@
                 working.beats = working.beats.map(beat => Math.max(0, beat + seconds));
                 keepMixPointsOnBeats();
                 changedNow();
-            };
-
-            /**
-             * Moves a beat by seconds from where it was (in original), and the beats around it with it,
-             * less and less to DRAG_REACH beats either side, so that the tempo stays smooth; as far as
-             * keeps each beat at least half of the original gap from its neighbours.
-             */
-            const moveBeat = (original, index, seconds) => {
-
-                const gap = Math.min(
-                    index > 0 ? original[index] - original[index - 1] : Infinity,
-                    index + 1 < original.length ? original[index + 1] - original[index] : Infinity);
-
-                seconds = Math.max(-gap / 2, Math.min(gap / 2, seconds));
-
-                working.beats = original.map((beat, j) => {
-
-                    const distance = Math.abs(j - index);
-
-                    if (distance > DRAG_REACH) return beat;
-
-                    // A raised cosine: all of it at the beat, none just beyond the reach.
-                    return beat + seconds * 0.5 * (1 + Math.cos(Math.PI * distance / (DRAG_REACH + 1)));
-                });
-
-                keepMixPointsOnBeats();
             };
 
             const save = async () => {
@@ -1652,12 +1678,9 @@
                             textButton("Play from the cursor", () => playFrom(cursor)),
                             textButton("Play from the mix-in", () => working.mixIn && playFrom(Math.max(0, working.mixIn.time - 2))),
                             textButton("Play from the mix-out", () => working.mixOut && playFrom(Math.max(0, working.mixOut.time - 2))),
-                            iconButton("pause", "Pause", () => { if (Temper.Player.getState().isPlaying) Temper.Player.togglePause(); })),
+                            playPauseButton),
                         h("span", { class: "temper-analysis__group" },
-                            "Clicks:",
-                            clickToggle("beats", "Beats"),
-                            clickToggle("downbeats", "Downbeats"),
-                            clickToggle("phrases", "Phrases"))),
+                            h("label", { class: "temper-analysis__toggle", title: "Click on the beats, with different clicks for downbeats and phrase starts" }, clicksBox, "Clicks"))),
                     h("div", { class: "temper-analysis__controls" },
                         h("span", { class: "temper-analysis__group" },
                             h("span", { class: "temper-analysis__shift" },
@@ -1719,29 +1742,7 @@
                     ...(working.warnings || []).map(warning => h("span", { class: "temper-analysis__warning" }, warning)));
             };
 
-            // The beat within a few pixels of a point on the canvas, to drag, or null; only once
-            // zoomed in far enough for the beats to be told apart.
-            const beatNear = (clientX) => {
-
-                const rect = canvas.getBoundingClientRect();
-                const pixelsPerSecond = rect.width / (to - from);
-                const beats = working.beats;
-
-                if (beats.length < 2 || (beats[1] - beats[0]) * pixelsPerSecond < 12) return null;
-
-                const time = from + (clientX - rect.left) / pixelsPerSecond;
-                let best = null;
-
-                beats.forEach((beat, index) => {
-
-                    if (Math.abs(beat - time) * pixelsPerSecond <= 5 && (best === null || Math.abs(beat - time) < Math.abs(beats[best] - time))) best = index;
-                });
-
-                return best;
-            };
-
-            // Zooming about the pointer, dragging a beat to move it (and those around it), and
-            // dragging elsewhere to move the view.
+            // Zooming about the pointer, and dragging to move the view.
             canvas.addEventListener("wheel", (event) => {
 
                 event.preventDefault();
@@ -1761,32 +1762,15 @@
 
             canvas.addEventListener("pointerdown", (event) => {
 
-                const beat = beatNear(event.clientX);
-
-                drag = beat === null
-                    ? { x: event.clientX, from, to, moved: false }
-                    : { x: event.clientX, from, to, moved: false, beat, original: [...working.beats] };
-
+                drag = { x: event.clientX, from, to, moved: false };
                 canvas.setPointerCapture(event.pointerId);
             });
 
             canvas.addEventListener("pointermove", (event) => {
 
-                if (!drag) {
-
-                    canvas.style.cursor = beatNear(event.clientX) === null ? "" : "ew-resize";
-                    return;
-                }
+                if (!drag) return;
 
                 const rect = canvas.getBoundingClientRect();
-
-                if (drag.beat !== undefined) {
-
-                    drag.moved = true;
-                    moveBeat(drag.original, drag.beat, (event.clientX - drag.x) / rect.width * (drag.to - drag.from));
-                    draw();
-                    return;
-                }
 
                 const shift = (drag.x - event.clientX) / rect.width * (drag.to - drag.from);
 
@@ -1803,15 +1787,6 @@
             });
 
             canvas.addEventListener("pointerup", (event) => {
-
-                // A beat dragged: the player's clicks follow it.
-                if (drag?.beat !== undefined) {
-
-                    if (drag.moved) changedNow();
-
-                    drag = null;
-                    return;
-                }
 
                 if (drag && !drag.moved) {
 
@@ -1862,11 +1837,15 @@
             height: 430,
             centred: true,
             popupReuseId: "temper-analysis",
-            // The player goes back to the saved analysis, and moving on.
+            // The player goes back to the saved analysis, its clicks as they were, and moving on.
             onClose: () => {
 
                 Temper.Player.previewAnalysis(trackId, null);
                 Temper.Player.holdQueue("analysis", false);
+
+                if (wasClickingBeforeAnalysis !== null) Temper.Player.setIsClicking(wasClickingBeforeAnalysis);
+
+                wasClickingBeforeAnalysis = null;
             }
         });
     };
@@ -1897,9 +1876,14 @@
     // Test cases window
     // -------------------------------------------------------------------------------------------
 
+    // Listening to a test case in the Test cases window: its track, with the clicks on the beats as corrected
+    // by hand or as the analysis finds them afresh, switched between while it plays.  Kept outside the window's
+    // contents, as it's also needed when the window closes.
+    const listening = { testCase: null, found: null, which: "corrected", isAnalysing: false };
+
     const openTestCases = () => {
 
-        Ren.PopupWindow("temper-tests", (container) => {
+        Ren.PopupWindow("temper-tests-window", (container) => {
 
             const summary = h("div", { class: "temper-tests__summary" });
             const table = h("table", { class: "temper-tests__table" });
@@ -1907,9 +1891,6 @@
 
             const percent = (fraction) => fraction === undefined || fraction === null ? "" : Math.round(fraction * 100) + "%";
 
-            // Listening to a test case: its track, with the clicks on the beats as corrected by
-            // hand or as the analysis finds them afresh, switched between while it plays.
-            const listening = { testCase: null, found: null, which: "corrected", isAnalysing: false };
             const listenBar = h("div", { class: "temper-tests__listen" });
 
             // The test case's analysis as corrected by hand: the fresh one with the expected
@@ -1931,15 +1912,27 @@
 
                 const trackId = listening.testCase.trackId;
 
-                // Clicks are needed to hear the beats: the beats and downbeats, if none are on.
-                const clicks = Temper.Player.getState().clicks;
-
-                if (!clicks.beats && !clicks.downbeats && !clicks.phrases) Temper.Player.setClicks({ beats: true, downbeats: true });
+                // Clicks are needed to hear the beats.
+                if (!Temper.Player.getState().isClicking) Temper.Player.setIsClicking(true);
 
                 Temper.Player.previewAnalysis(trackId, shownToPlayer());
 
-                if (isListeningTrackPlaying()) Temper.Player.seek(time);
+                if (isListeningTrackPlaying()) {
+
+                    Temper.Player.seek(time);
+
+                    // Asked to play, it does, even if it was paused.
+                    if (!Temper.Player.getState().isPlaying) Temper.Player.togglePause();
+                }
                 else Temper.Player.playNow(trackId, time).then(() => Temper.Player.previewAnalysis(trackId, shownToPlayer())).catch(showError);
+            };
+
+            // From a little before the mix-in, or from the start if there's none.
+            const playListeningFromMixIn = () => {
+
+                const { mixIn } = listening.testCase.expected;
+
+                playListeningFrom(mixIn ? Math.max(0, mixIn.time - 2) : 0);
             };
 
             // The tick box marking a test case as verified.
@@ -1966,17 +1959,24 @@
                 renderListenBar();
             };
 
+            // The bar's play or pause button: it pauses the track listened to, or plays it on from where it was
+            // paused, or, if it's not in the player (as when it's ended), from its mix-in.
+            const playListeningButton = iconButton("play", "Play", () => {
+
+                if (isListeningTrackPlaying()) Temper.Player.togglePause();
+                else playListeningFromMixIn();
+            }, "temper-icon-button--filled");
+
+            const updatePlayListeningButton = () => showPlayOrPause(playListeningButton, isListeningTrackPlaying() && Temper.Player.getState().isPlaying);
+
+            // The bar has the same controls whatever it's doing, disabled when they can't be used, and one
+            // line of text above them, so that it's always as tall and nothing below it moves.
             const renderListenBar = () => {
 
-                listenBar.innerHTML = "";
+                const { testCase, isAnalysing } = listening;
+                const expected = testCase?.expected;
+                const hint = "Listen to a test case (the play button on its row) to compare your corrected beats with those the analysis finds.";
 
-                if (!listening.testCase) {
-
-                    listenBar.append(h("span", { class: "temper-tests__listen-hint" }, "Listen to a test case (the play button on its row) to compare your corrected beats with those the analysis finds."));
-                    return;
-                }
-
-                const { expected } = listening.testCase;
                 const radio = (which, text, title) => h("label", { class: "temper-tests__choice", title },
                     h("input", {
                         type: "radio",
@@ -1986,19 +1986,40 @@
                     }),
                     text);
 
+                const pointButton = (text, point) => {
+
+                    const button = textButton(text, () => playListeningFrom(Math.max(0, point.time - 2)));
+
+                    button.disabled = !point;
+
+                    return button;
+                };
+
+                const playing = h("fieldset", { class: "temper-analysis__group temper-tests__controls" },
+                    textButton("Play from the start", () => playListeningFrom(0)),
+                    pointButton("From the mix-in", expected?.mixIn),
+                    pointButton("From the mix-out", expected?.mixOut),
+                    playListeningButton);
+
+                const comparing = h("fieldset", { class: "temper-analysis__group temper-tests__controls" },
+                    "Beats:",
+                    radio("corrected", "Corrected", "The beats as you corrected them, saved in the test case"),
+                    radio("found", "Found by the analysis", "The beats the analysis finds in the track now, before any correction"),
+                    textButton("Switch", () => choose(listening.which === "found" ? "corrected" : "found"), null, "Switch between the two while it plays"),
+                    verifiedBox(testCase || {}, "Verified"));
+
+                playing.disabled = !testCase || isAnalysing;
+                comparing.disabled = !testCase;
+
+                updatePlayListeningButton();
+
+                listenBar.innerHTML = "";
                 listenBar.append(
-                    h("strong", {}, trackLabel(listening.testCase)),
-                    listening.isAnalysing ? h("span", {}, "Analysing…") : h("span", { class: "temper-analysis__group" },
-                        textButton("Play from the start", () => playListeningFrom(0)),
-                        expected.mixIn ? textButton("From the mix-in", () => playListeningFrom(Math.max(0, expected.mixIn.time - 2))) : null,
-                        expected.mixOut ? textButton("From the mix-out", () => playListeningFrom(Math.max(0, expected.mixOut.time - 2))) : null,
-                        iconButton("pause", "Pause", () => { if (Temper.Player.getState().isPlaying) Temper.Player.togglePause(); })),
-                    h("span", { class: "temper-analysis__group" },
-                        "Beats:",
-                        radio("corrected", "Corrected", "The beats as you corrected them, saved in the test case"),
-                        radio("found", "Found by the analysis", "The beats the analysis finds in the track now, before any correction"),
-                        textButton("Switch", () => choose(listening.which === "found" ? "corrected" : "found"), null, "Switch between the two while it plays")),
-                    verifiedBox(listening.testCase, "Verified"));
+                    testCase
+                        ? h("strong", { class: "temper-tests__listen-title" }, trackLabel(testCase) + (isAnalysing ? " (analysing…)" : ""))
+                        : h("span", { class: "temper-tests__listen-title temper-tests__listen-hint", title: hint }, hint),
+                    playing,
+                    comparing);
             };
 
             const listen = async (testCase) => {
@@ -2040,7 +2061,7 @@
                 }
 
                 renderListenBar();
-                playListeningFrom(testCase.expected.mixIn ? Math.max(0, testCase.expected.mixIn.time - 2) : 0);
+                playListeningFromMixIn();
             };
 
             const render = async () => {
@@ -2057,7 +2078,23 @@
 
                     const entry = results.get(testCase.trackId);
                     const result = entry?.result;
-                    const yesNo = (value) => result ? (value ? "✓" : "✗") : "";
+
+                    // A mix point's result: with its time if it's not the expected one, valid or not.
+                    const mixPointCell = (key) => {
+
+                        if (!result) return h("td");
+
+                        const found = entry.found?.[key];
+                        const expected = testCase.expected[key];
+                        const describe = (point) => point ? formatTime(point.time) : "none";
+                        const text = (result[key] ? "✓" : "✗") + (result[key] === "same" ? "" : " " + describe(found));
+                        const verdict = {
+                            same: "As expected",
+                            valid: "Not the one expected, but a valid place to mix: on one of the test case's phrase starts, in the right part of the track"
+                        }[result[key]] || "Not the one expected, nor another valid place to mix";
+
+                        return h("td", { title: verdict + ".  Expected: " + describe(expected) + ", found: " + describe(found) }, text);
+                    };
 
                     body.append(h("tr", { class: result ? (result.passed ? "temper-tests__passed" : "temper-tests__failed") : null },
                         h("td", {}, trackLabel(testCase)),
@@ -2068,8 +2105,8 @@
                         h("td", {}, percent(result?.extraBeats)),
                         h("td", {}, percent(result?.downbeats)),
                         h("td", {}, percent(result?.phrases)),
-                        h("td", {}, yesNo(result?.mixIn)),
-                        h("td", {}, yesNo(result?.mixOut)),
+                        mixPointCell("mixIn"),
+                        mixPointCell("mixOut"),
                         h("td", {}, entry ? (entry.error ? entry.error : entry.running ? "Running…" : result.passed ? "Passed" : "Failed") : ""),
                         h("td", { class: "temper-tests__buttons" },
                             iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "temper-icon-button--small"),
@@ -2162,7 +2199,7 @@
                 listenBar,
                 h("p", { class: "temper-tests__help" },
                     "Each test analyses the track afresh and compares it with the analysis checked by ear.  A beat counts as found within " +
-                    Math.round(Temper.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within 0.01, 95% of the beats and downbeats, 90% of the phrase starts, and both mix points."),
+                    Math.round(Temper.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within 0.01, 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
                 table));
 
             // The test case being listened to may have been verified, or corrected again meanwhile, in
@@ -2192,12 +2229,18 @@
                 refreshListening().catch(showError);
             });
 
+            Temper.Events.temperPlayerChanged.handle(() => {
+
+                if (table.isConnected) updatePlayListeningButton();
+            });
+
             render();
             renderListenBar();
 
         }, "Test cases", {
+            // Most of the screen's height, for the table.
             width: 1300,
-            height: 460,
+            height: Math.max(460, window.innerHeight - 80),
             centred: true,
             popupReuseId: "temper-tests",
             // The player goes back to the saved analysis of the track listened to, and moving on.
@@ -2208,6 +2251,10 @@
                     Temper.Player.previewAnalysis(listening.testCase.trackId, null);
                     Temper.Player.holdQueue("tests", false);
                 }
+
+                listening.testCase = null;
+                listening.found = null;
+                listening.isAnalysing = false;
             }
         });
     };

@@ -380,8 +380,8 @@
         let returnToOwnTempo = true;
         let lastFallback = "brake";
 
-        // Which clicks to play over the playing tracks: beats, downbeats and phrase starts.
-        const clicks = { beats: false, downbeats: false, phrases: false };
+        // Whether to click on the playing tracks' beats, with different clicks for downbeats and phrase starts.
+        let isClicking = false;
 
         let clickBuffers = null;
 
@@ -426,7 +426,7 @@
             autoMix,
             isQueueHeld: queueHolders.size > 0,
             returnToOwnTempo,
-            clicks: { ...clicks },
+            isClicking,
             error: lastError
         });
 
@@ -1425,7 +1425,7 @@
 
             const analysis = shownAnalysis(deck);
 
-            if (!analysis?.beats?.length || !(clicks.beats || clicks.downbeats || clicks.phrases)) return;
+            if (!analysis?.beats?.length || !isClicking) return;
 
             clickBuffers ??= {
                 beat: makeClick(1200, 0.03, 0.5),
@@ -1449,13 +1449,9 @@
 
                 if (when < now() || when >= deck.stopTime) continue;
 
-                const isPhrase = phraseStarts.has(index);
-                const isDownbeat = index % 4 === firstDownbeat;
-                const buffer = isPhrase && clicks.phrases ? clickBuffers.phrase
-                    : isDownbeat && clicks.downbeats ? clickBuffers.downbeat
-                        : clicks.beats ? clickBuffers.beat : null;
-
-                if (!buffer) continue;
+                const buffer = phraseStarts.has(index) ? clickBuffers.phrase
+                    : index % 4 === firstDownbeat ? clickBuffers.downbeat
+                        : clickBuffers.beat;
 
                 const source = context.createBufferSource();
 
@@ -1507,9 +1503,9 @@
             changed();
         };
 
-        const setClicks = (changes) => {
+        const setIsClicking = (value) => {
 
-            Object.assign(clicks, changes);
+            isClicking = !!value;
             rescheduleClicks();
 
             changed();
@@ -1764,7 +1760,7 @@
             setAutoMix,
             holdQueue,
             setReturnToOwnTempo,
-            setClicks,
+            setIsClicking,
             previewAnalysis,
             useSavedAnalysis,
             canBeatmix,

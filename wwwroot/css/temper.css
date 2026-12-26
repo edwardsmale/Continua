@@ -55,6 +55,12 @@
   color-scheme: dark;
 }
 
+/* The page doesn't scroll.  It's said on the html element too, as Ren makes the body's overflow visible
+   while a window's dragged. */
+html:has(> .site-body--temper) {
+  overflow: hidden;
+}
+
 .site-body--temper {
   height: 100vh;
   overflow: hidden;
@@ -128,6 +134,10 @@
 }
 
 @media (max-width: 60rem) {
+  html:has(> .site-body--temper) {
+    overflow: visible;
+  }
+
   .site-body--temper {
     height: auto;
     overflow: auto;
@@ -147,6 +157,9 @@
   width: 1.25rem;
   height: 1.25rem;
   flex: none;
+
+  /* Presses go to the button, so that one isn't lost if its icon changes during it. */
+  pointer-events: none;
 }
 
 .temper-icon-button {
@@ -180,16 +193,21 @@
   background: transparent;
 }
 
-.temper-icon-button--large {
-  width: 2.75rem;
-  height: 2.75rem;
+/* A blue circle, as the play buttons are. */
+.temper-icon-button--filled,
+.temper-icon-button--filled:disabled {
   background: var(--temper-accent-fill);
   color: #fff;
 }
 
-.temper-icon-button--large:hover {
+.temper-icon-button--filled:hover:not(:disabled) {
   background: var(--temper-accent-fill-hover);
   color: #fff;
+}
+
+.temper-icon-button--large {
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
 .temper-icon-button--large .temper-icon {
@@ -316,6 +334,12 @@
 .temper-now-playing__next {
   color: var(--temper-green-text);
   font-size: 0.8rem;
+}
+
+/* A line with nothing in it yet keeps its place, so that nothing below moves when it's filled. */
+.temper-now-playing__track > :empty::before,
+.temper-now-playing__readouts > :empty::before {
+  content: "\00a0";
 }
 
 .temper-now-playing__readouts {
@@ -883,7 +907,21 @@
   color: var(--temper-red-text) !important;
 }
 
+/* A minimised window is only its title bar, which stands above the window's own top. */
+.ren-report-popup-window--minimised:is(.temper-analysis-window, .temper-tests-window) {
+  height: 0 !important;
+}
+
+.ren-report-popup-window--minimised:is(.temper-analysis-window, .temper-tests-window) > .ren-report-popup-window__content-container {
+  display: none;
+}
+
 /* ---- Analysis window ---- */
+
+/* The contents fill the window, so that the waveform takes what the controls leave. */
+.temper-analysis-window > .ren-report-popup-window__content-container {
+  height: 100%;
+}
 
 .temper-analysis {
   display: flex;
@@ -988,6 +1026,26 @@
   padding: 0.4rem 0.5rem;
   border: 1px solid var(--temper-line);
   border-radius: 4px;
+}
+
+/* On a line of its own, and only ever one line, so that the bar's height doesn't change. */
+.temper-tests__listen-title {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.temper-tests__controls {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.temper-tests__controls:disabled {
+  color: var(--temper-faint);
 }
 
 .temper-tests__listen-hint {
