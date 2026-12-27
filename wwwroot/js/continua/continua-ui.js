@@ -531,6 +531,7 @@
             if (save) Continua.Store.setSetting("darkMode", dark);
 
             Continua.Events.continuaDarkModeChanged.notify();
+            Ren.Messages.Events.themeChanged.notify();
         };
 
         darkModeSwitch.onClick(() => setDarkMode(!isDarkMode(), true));
@@ -2092,12 +2093,19 @@
     // contents, as it's also needed when the window closes.
     const listening = { testCase: null, found: null, which: "corrected", isAnalysing: false };
 
+    // Removes the Test cases window's grid from Ren, which would otherwise keep it once the window has closed.
+    let removeTestsGrid = null;
+
     const openTestCases = () => {
 
         Ren.PopupWindow("continua-tests-window", (container) => {
 
+            removeTestsGrid?.();
+
             const summary = h("div", { class: "continua-tests__summary" });
-            const table = h("table", { class: "continua-tests__table" });
+            const gridElement = h("div", { class: "continua-tests__grid" });
+            const none = h("p", { class: "continua-tests__none", hidden: true },
+                "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need be), and add it to the test cases.");
             const percent = (fraction) => fraction === undefined || fraction === null ? "" : Math.round(fraction * 100) + "%";
 
             const listenBar = h("div", { class: "continua-tests__listen" });
@@ -2275,76 +2283,333 @@
                 playListeningFromMixIn();
             };
 
+            // The columns of the grid of test cases.  Each has its value, which the grid sorts, filters and
+            // exports by, and show, which draws its cell (see Ren.Extensions.registerCellRenderer) from the test
+            // case and how its test stands, so that it can be redrawn while the tests run without redrawing the grid.
+            const percentageColumn = (name, heading, tooltip) => ({
+                name,
+                heading,
+                tooltip,
+                format: "percentage",
+                minWidth: 80,
+                getValue: ({ result }) => result?.[name] ?? null,
+                show: ({ result }) => percent(result?.[name])
+            });
+
+            // A mix point's result: with its time if it's not the expected one, valid or not.
+            const mixPointColumn = (name, heading) => {
+
+                const getText = ({ entry, result }) => {
+
+                    if (!result) return "";
+
+                    return (result[name] ? "✓" : "✗") + (result[name] === "same" ? "" : " " + describeMixPoint(entry.found?.[name]));
+                };
+
+                return {
+                    name,
+                    heading,
+                    type: "string",
+                    minWidth: 80,
+                    getValue: getText,
+                    show: (test) => {
+
+                        if (!test.result) return "";
+
+                        const verdict = {
+                            same: "As expected",
+                            valid: "Not the one expected, but a valid place to mix: on one of the test case's phrase starts, in the right part of the track"
+                        }[test.result[name]] || "Not the one expected, nor another valid place to mix";
+
+                        return h("span", {
+                            title: verdict + ".  Expected: " + describeMixPoint(test.testCase.expected[name]) + ", found: " + describeMixPoint(test.entry.found?.[name])
+                        }, getText(test));
+                    }
+                };
+            };
+
+            const describeMixPoint = (point) => point ? formatTime(point.time) : "none";
+
+            const showButtons = ({ testCase, isPending }) => {
+
+                const testButton = iconButton("tests", "Test this track", () => Continua.TestCases.run([testCase.trackId]).catch(showError), "continua-icon-button--small");
+
+                testButton.disabled = isPending;
+
+                return h("span", { class: "continua-tests__buttons" },
+                    testButton,
+                    iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "continua-icon-button--small"),
+                    iconButton("analysis", "Analysis", () => Continua.Requests.continuaAnalysisWindow.notify(testCase.trackId), "continua-icon-button--small"),
+                    iconButton("remove", "Remove this test case", () => {
+
+                        Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Continua.TestCases.remove(testCase.trackId));
+                    }, "continua-icon-button--small"));
+            };
+
+            const getOutcome = ({ entry, result }) => !entry ? "" : entry.isRunning ? "Running…" : entry.isWaiting ? "Waiting…" : entry.error || (result.passed ? "Passed" : "Failed");
+
+            const COLUMNS = [
+                { name: "trackId", heading: "Track ID", type: "string", isHidden: true, getValue: ({ testCase }) => testCase.trackId },
+                // Shown by a renderer as its text, as Ren would show any HTML in a title as HTML.
+                {
+                    name: "track",
+                    heading: "Track",
+                    type: "string",
+                    getValue: ({ testCase }) => trackLabel(testCase),
+                    show: ({ testCase }) => trackLabel(testCase)
+                },
+                {
+                    name: "verified",
+                    heading: "Verified",
+                    type: "string",
+                    minWidth: 75,
+                    getValue: ({ testCase }) => testCase.verifiedOn ? "Yes" : "No",
+                    show: ({ testCase }) => verifiedBox(testCase)
+                },
+                {
+                    name: "expectedBpm",
+                    heading: "BPM",
+                    tooltip: "The BPM expected",
+                    type: "number",
+                    minWidth: 75,
+                    getValue: ({ testCase }) => testCase.expected.bpm || null,
+                    show: ({ testCase }) => formatBpm(testCase.expected.bpm, 3)
+                },
+                {
+                    name: "bpmError",
+                    heading: "BPM error",
+                    tooltip: "How far the BPM found is from the one expected",
+                    type: "number",
+                    minWidth: 85,
+                    getValue: ({ result }) => result?.bpmError ?? null,
+                    show: ({ result }) => {
+
+                        const error = result?.bpmError ?? null;
+
+                        return error === null ? "" : (error >= 0 ? "+" : "") + error.toFixed(4);
+                    }
+                },
+                percentageColumn("beatsFound", "Beats", "How many of the expected beats were found"),
+                percentageColumn("extraBeats", "Extra", "Beats found that weren't expected"),
+                percentageColumn("downbeats", "Downbeats", "How many of the expected downbeats were found"),
+                percentageColumn("phrases", "Phrases", "How many of the expected phrase starts were found"),
+                mixPointColumn("mixIn", "Mix-in"),
+                mixPointColumn("mixOut", "Mix-out"),
+                {
+                    name: "outcome",
+                    heading: "Result",
+                    type: "string",
+                    minWidth: 90,
+                    getValue: getOutcome,
+                    show: (test) => h("span", {
+                        class: test.result ? (test.result.passed ? "continua-tests__passed" : "continua-tests__failed") : null,
+                        title: test.entry?.error
+                    }, getOutcome(test))
+                },
+                { name: "actions", heading: "Actions", type: "string", minWidth: 125, getValue: () => "", show: showButtons }
+            ];
+
+            const DATA_SOURCE = "ContinuaTestCases";
+            const ROW_HEIGHT = 30;
+
+            // The test cases shown, by track id, and what the grid's data was last made from.
+            const shown = new Map();
+            let shownData = null;
+            let grid = null;
+
+            const getTest = (testCase) => {
+
+                const entry = Continua.TestCases.getResult(testCase);
+
+                return { testCase, entry, result: entry?.result, isPending: !!(entry?.isRunning || entry?.isWaiting) };
+            };
+
+            const fillCell = (cell) => {
+
+                const testCase = shown.get(cell.dataset.trackId);
+                const column = COLUMNS.find(({ name }) => name === cell.dataset.column);
+
+                if (testCase) cell.replaceChildren(column.show(getTest(testCase)));
+            };
+
+            for (const { name, show } of COLUMNS) {
+
+                if (!show) continue;
+
+                Ren.Extensions.registerCellRenderer("continuaTests-" + name, ({ rowVals, isGroupRow }) => {
+
+                    if (isGroupRow) return null;
+
+                    const cell = h("span", { class: "continua-tests__cell", "data-column": name, "data-track-id": rowVals["Track ID"] });
+
+                    fillCell(cell);
+
+                    return cell;
+                });
+            }
+
+            const setData = (tests) => {
+
+                const collection = Ren.DataSourcesAdapter_ArrayOfObjects.adaptResponse({
+                    columns: COLUMNS.map(({ name, heading, type, format }) => ({ name, heading, type, format })),
+                    rows: tests.map(test => Object.fromEntries(COLUMNS.map(({ name, getValue }) => [name, getValue(test)])))
+                }, DATA_SOURCE, "Test cases");
+
+                for (const columnModel of collection.TabularDataSets[0].TabularDatas[0].ColumnModels) {
+
+                    if (COLUMNS.find(({ name }) => name === columnModel.ColumnId)?.isHidden) columnModel.Visible = false;
+                }
+
+                Ren.DataSources_ProduceDataSource.produceDataSourceFromTabularDataSetCollection(collection, DATA_SOURCE);
+            };
+
+            // Once, so that columns widened by hand stay as they are: wide enough for what the cells show, with
+            // the track's name taking the rest of the window.
+            const setColumnWidths = () => {
+
+                const gridState = grid.instance.gridState[0];
+                const { ColumnModels } = grid.instance.dataGrids[0].tabularData;
+                const widths = new Map();
+                let trackIndex = null;
+                let total = 0;
+
+                ColumnModels.forEach(({ ColumnId, Visible }, index) => {
+
+                    if (!Visible) return;
+
+                    if (ColumnId === "track") {
+
+                        trackIndex = index;
+                        return;
+                    }
+
+                    const width = Math.max(gridState.columnWidths[index], COLUMNS.find(({ name }) => name === ColumnId).minWidth);
+
+                    widths.set(index, width);
+                    total += width;
+                });
+
+                widths.set(trackIndex, Math.max(160, gridElement.clientWidth - total - gridState.rowHeadingWidth - 24));
+                gridState.setColumnWidths(widths);
+            };
+
+            const createGrid = () => {
+
+                grid = Ren.VisualisationCreator.createVisualisation({
+                    visualisationTypeName: "GridSet",
+                    dataSourceUri: DATA_SOURCE,
+                    targetElement: gridElement,
+                    dataGroupingSettingsGroup: DATA_SOURCE,
+                    gridStateGroup: DATA_SOURCE,
+                    excludeFromSerialization: true,
+                    settingsNonSerializable: true,
+                    columnDefaults: {},
+                    rowHeight: ROW_HEIGHT,
+                    maxHeight: "100%",
+                    maxWidth: "100%",
+                    statBar: false,
+                    totalsRow: "None",
+                    variations: false,
+                    quickLinks: false,
+                    undoLinks: false
+                });
+
+                Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(DATA_SOURCE, grid.visualisationGuid, (settings) => {
+
+                    for (const { name, tooltip, show } of COLUMNS) {
+
+                        const column = settings.dataRows.columns[name] ??= {};
+
+                        if (show) column.cellRenderer = "continuaTests-" + name;
+                        if (tooltip) column.headingTooltip = tooltip;
+                    }
+                });
+
+                Ren.Messages.Events.visualisationRendered.handle(() => {
+
+                    if (!grid?.isRendered) return;
+
+                    setColumnWidths();
+
+                    return false;
+                });
+            };
+
+            // Draws the grid again from its new data, scrolled to where it was.  Ren keeps its sorting, filters and columns.
+            const recreateGrid = () => {
+
+                const getViewport = () => gridElement.querySelector(".ren-grid-set__viewport");
+                const { scrollLeft, scrollTop } = getViewport();
+
+                Ren.Messages.Events.visualisationRendered.handle(() => {
+
+                    if (!grid?.isRendered) return;
+
+                    // Ren sizes the rows in the next frame.
+                    requestAnimationFrame(() => requestAnimationFrame(() => getViewport()?.scrollTo(scrollLeft, scrollTop)));
+
+                    return false;
+                });
+
+                grid.recreate();
+            };
+
+            const destroyGrid = () => {
+
+                if (grid) Ren.VisualisationCollection.destroyVisualisation(grid);
+
+                grid = null;
+                shownData = null;
+            };
+
+            // The grid fits its rows to its own height, so it's told when the window changes it.
+            const resizeObserver = new ResizeObserver(() => Ren.Messages.Requests.repaint.notify());
+
+            resizeObserver.observe(gridElement);
+
+            removeTestsGrid = () => {
+
+                resizeObserver.disconnect();
+                destroyGrid();
+                removeTestsGrid = null;
+            };
+
             const render = async () => {
 
                 const testCases = await Continua.TestCases.getAll();
 
-                table.innerHTML = "";
-                table.append(h("thead", {}, h("tr", {},
-                    ...["Track", "Verified", "Expected BPM", "BPM error", "Beats found", "Extra beats", "Downbeats", "Phrases", "Mix-in", "Mix-out", "Result", ""].map(text => h("th", {}, text)))));
+                if (!gridElement.isConnected) return;
 
-                const body = h("tbody");
+                shown.clear();
+                testCases.forEach(testCase => shown.set(testCase.trackId, testCase));
 
-                for (const testCase of testCases) {
+                const tests = testCases.map(getTest);
 
-                    const entry = Continua.TestCases.getResult(testCase);
-                    const result = entry?.result;
-                    const isPending = !!(entry?.isRunning || entry?.isWaiting);
+                // While tests are running, only the cells are redrawn, so that the rows stay where they are.  The
+                // grid's data, which it sorts and filters by, follows once they've finished.
+                const isRunning = tests.some(({ isPending }) => isPending);
+                const caseData = JSON.stringify(testCases.map(({ trackId, savedOn, verifiedOn }) => [trackId, savedOn, verifiedOn]));
+                const data = { caseData, all: caseData + JSON.stringify(tests.map(test => COLUMNS.map(({ getValue }) => getValue(test)))) };
 
-                    const testButton = iconButton("tests", "Test this track", () => Continua.TestCases.run([testCase.trackId]).catch(showError), "continua-icon-button--small");
+                none.hidden = testCases.length > 0;
 
-                    testButton.disabled = isPending;
+                if (!testCases.length) destroyGrid();
+                else if (!grid) {
 
-                    // A mix point's result: with its time if it's not the expected one, valid or not.
-                    const mixPointCell = (key) => {
-
-                        if (!result) return h("td");
-
-                        const found = entry.found?.[key];
-                        const expected = testCase.expected[key];
-                        const describe = (point) => point ? formatTime(point.time) : "none";
-                        const text = (result[key] ? "✓" : "✗") + (result[key] === "same" ? "" : " " + describe(found));
-                        const verdict = {
-                            same: "As expected",
-                            valid: "Not the one expected, but a valid place to mix: on one of the test case's phrase starts, in the right part of the track"
-                        }[result[key]] || "Not the one expected, nor another valid place to mix";
-
-                        return h("td", { title: verdict + ".  Expected: " + describe(expected) + ", found: " + describe(found) }, text);
-                    };
-
-                    body.append(h("tr", { class: result ? (result.passed ? "continua-tests__passed" : "continua-tests__failed") : null },
-                        h("td", {}, trackLabel(testCase)),
-                        h("td", {}, verifiedBox(testCase)),
-                        h("td", {}, testCase.expected.bpm ? testCase.expected.bpm.toFixed(3) : ""),
-                        h("td", {}, result?.bpmError !== null && result?.bpmError !== undefined ? (result.bpmError >= 0 ? "+" : "") + result.bpmError.toFixed(4) : ""),
-                        h("td", {}, percent(result?.beatsFound)),
-                        h("td", {}, percent(result?.extraBeats)),
-                        h("td", {}, percent(result?.downbeats)),
-                        h("td", {}, percent(result?.phrases)),
-                        mixPointCell("mixIn"),
-                        mixPointCell("mixOut"),
-                        h("td", {}, entry ? (entry.isRunning ? "Running…" : entry.isWaiting ? "Waiting…" : entry.error ? entry.error : result.passed ? "Passed" : "Failed") : ""),
-                        h("td", { class: "continua-tests__buttons" },
-                            testButton,
-                            iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "continua-icon-button--small"),
-                            iconButton("analysis", "Analysis", () => Continua.Requests.continuaAnalysisWindow.notify(testCase.trackId), "continua-icon-button--small"),
-                            iconButton("remove", "Remove this test case", () => {
-
-                                Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Continua.TestCases.remove(testCase.trackId));
-                            }, "continua-icon-button--small"))));
+                    setData(tests);
+                    createGrid();
+                    shownData = data;
                 }
+                else if (data.caseData !== shownData.caseData || (!isRunning && data.all !== shownData.all)) {
 
-                if (!testCases.length) {
-
-                    body.append(h("tr", {}, h("td", { colspan: "12", class: "continua-tests__none" },
-                        "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need be), and add it to the test cases.")));
+                    setData(tests);
+                    recreateGrid();
+                    shownData = data;
                 }
+                else gridElement.querySelectorAll(".continua-tests__cell").forEach(fillCell);
 
-                table.append(body);
-
-                const done = testCases.map(testCase => Continua.TestCases.getResult(testCase)?.result).filter(result => result);
-                const passed = done.filter(result => result.passed).length;
-
+                const done = tests.filter(({ result }) => result);
+                const passed = done.filter(({ result }) => result.passed).length;
                 const verified = testCases.filter(testCase => testCase.verifiedOn).length;
 
                 summary.textContent = (done.length ? passed + " of " + done.length + " passed" : testCases.length + " test cases") +
@@ -2395,7 +2660,8 @@
                 h("p", { class: "continua-tests__help" },
                     "Each test analyses the track afresh and compares it with the analysis checked by ear.  A beat counts as found within " +
                     Math.round(Continua.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within " + Continua.TestCases.BPM_TOLERANCE + ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
-                table));
+                none,
+                gridElement));
 
             // The test case being listened to may have been verified, or corrected again meanwhile, in
             // which case the clicks follow the new corrections.
@@ -2444,12 +2710,17 @@
 
         }, "Test cases", {
             // Most of the screen's height, for the table.
-            width: 1300,
+            width: Math.min(1400, window.innerWidth - 40),
             height: Math.max(460, window.innerHeight - 80),
             centred: true,
+            // The grid scrolls its own rows.
+            verticalScrollbar: false,
+            horizontalScrollbar: false,
             popupReuseId: "continua-tests",
             // The player goes back to the saved analysis of the track listened to, and moving on.
             onClose: () => {
+
+                removeTestsGrid?.();
 
                 if (listening.testCase) {
 
