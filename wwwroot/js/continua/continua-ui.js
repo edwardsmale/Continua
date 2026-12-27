@@ -1916,6 +1916,8 @@
             height: 430,
             centred: true,
             popupReuseId: "continua-analysis",
+            // Escape mustn't lose corrections that haven't been saved.
+            disableCloseOnEscape: () => isChanged,
             // The player goes back to the saved analysis, its clicks as they were, and moving on.
             onClose: () => {
 
