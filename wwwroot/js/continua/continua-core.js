@@ -708,8 +708,10 @@
          */
         const removeMissing = async (folder, found) => {
 
-            const missing = getTracks().filter(track => track.folderId === folder.id && !found.has(track.id)).map(track => track.id);
+            const missingTracks = getTracks().filter(track => track.folderId === folder.id && !found.has(track.id));
+            const missing = missingTracks.map(track => track.id);
 
+            await Continua.Playlists.rememberTracks(missingTracks);
             missing.forEach(id => tracks.delete(id));
 
             if (missing.length) {
@@ -753,9 +755,7 @@
             }
             finally {
 
-                isScanning = false;
-                notifyChanged();
-                Continua.Analyser.start();
+                finishReading();
             }
         };
 
@@ -775,6 +775,82 @@
 
             notifyChanged();
             await rescan();
+        };
+
+        /**
+         * Gets a value indicating whether a track is gone from the library, or is in an imported folder that
+         * hasn't been chosen here.
+         */
+        const isLost = (trackId) => {
+
+            if (isAvailable(trackId)) return false;
+
+            const track = tracks.get(trackId);
+
+            return !track || !folders.find(folder => folder.id === track.folderId)?.handle;
+        };
+
+        /**
+         * Makes a function that finds a lost track among those that can be played.  A folder taken out of the
+         * library and added again is a new one, as is one added by way of the folder it's in, so its tracks
+         * have new ids.
+         *
+         * The function takes the track's old id, its title, artist, duration and stamp as far as they're known,
+         * and optionally whether a track may be chosen.  It goes by its being the same file, or else by the
+         * path, or else by artist and title, in each case checking the duration.  With only the path to go by, it must be the only track with it.
+         */
+        const createTrackFinder = () => {
+
+            const byFileName = new Map();
+            const byTitle = new Map();
+
+            const addTo = (map, key, track) => {
+
+                if (map.has(key)) map.get(key).push(track);
+                else map.set(key, [track]);
+            };
+
+            for (const track of tracks.values()) {
+
+                if (!isAvailable(track.id)) continue;
+
+                addTo(byFileName, track.path.split("/").pop(), track);
+                addTo(byTitle, track.title, track);
+            }
+
+            return (lostId, details, isAllowed = () => true) => {
+
+                // A track's id is its folder's and then its path in the folder.
+                const path = lostId.slice(lostId.indexOf(":") + 1);
+
+                const isPossible = (track) => isAllowed(track) &&
+                    (!track.duration || !details?.duration || Math.abs(track.duration - details.duration) < 2);
+
+                const sameName = (byFileName.get(path.split("/").pop()) || []).filter(isPossible);
+                const sameFile = details?.stamp && sameName.find(track => track.stamp === details.stamp);
+
+                if (sameFile) return sameFile;
+
+                const samePath = sameName.filter(track => track.path === path);
+                const partlySamePath = sameName.filter(track => path.endsWith("/" + track.path) || track.path.endsWith("/" + path));
+                const matches = samePath.length ? samePath : partlySamePath;
+
+                if (!details) return matches.length === 1 ? matches[0] : null;
+
+                return matches[0] || (details.title && byTitle.get(details.title) || [])
+                    .find(track => isPossible(track) && (track.artist || "") === (details.artist || "")) || null;
+            };
+        };
+
+        // Once folders have been read: tells the page, finds the test cases' and playlists' tracks, and analyses
+        // any new ones.
+        const finishReading = () => {
+
+            isScanning = false;
+            notifyChanged();
+            Continua.TestCases.relink().catch(error => console.error(error));
+            Continua.Playlists.relink().catch(error => console.error(error));
+            Continua.Analyser.start();
         };
 
         const hasFile = async (directory, path) => {
@@ -887,9 +963,7 @@
                 }
                 finally {
 
-                    isScanning = false;
-                    notifyChanged();
-                    Continua.Analyser.start();
+                    finishReading();
                 }
 
                 return;
@@ -932,8 +1006,7 @@
                 await Continua.Store.putAll("tracks", changed);
                 await removeMissing(folder, found);
 
-                notifyChanged();
-                Continua.Analyser.start();
+                finishReading();
             });
 
             input.click();
@@ -947,8 +1020,10 @@
             folders = folders.filter(folder => folder.id !== folderId);
             foldersNeedingPermission = foldersNeedingPermission.filter(folder => folder.id !== folderId);
 
-            const ids = getTracks().filter(track => track.folderId === folderId).map(track => track.id);
+            const folderTracks = getTracks().filter(track => track.folderId === folderId);
+            const ids = folderTracks.map(track => track.id);
 
+            await Continua.Playlists.rememberTracks(folderTracks);
             ids.forEach(id => { tracks.delete(id); fileSources.delete(id); });
 
             await Continua.Store.remove("folders", folderId);
@@ -1009,6 +1084,8 @@
             getFoldersNeedingPermission,
             getFile,
             isAvailable,
+            isLost,
+            createTrackFinder,
             isWaitingToBeChosen,
             canKeepFolders
         };
@@ -1461,7 +1538,70 @@
             changed();
         };
 
-        return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove };
+        /**
+         * Keeps what tracks being taken out of the library are with the playlists they're in (as lostTracks, by
+         * id), to find them by if they're added again.
+         */
+        const rememberTracks = async (tracks) => {
+
+            const removed = new Map(tracks.map(track => [track.id, track]));
+
+            for (const playlist of playlists) {
+
+                const lost = playlist.trackIds.filter(trackId => removed.has(trackId));
+
+                if (!lost.length) continue;
+
+                playlist.lostTracks ??= {};
+
+                for (const trackId of lost) {
+
+                    const { title, artist, duration, stamp } = removed.get(trackId);
+
+                    playlist.lostTracks[trackId] = { title, artist, duration, stamp };
+                }
+
+                await Continua.Store.put("playlists", playlist);
+            }
+        };
+
+        /**
+         * Finds the tracks playlists have lost, if they've been added to the library again.
+         */
+        const relink = async () => {
+
+            let find = null;
+            let isAnyMoved = false;
+
+            for (const playlist of playlists) {
+
+                const moved = new Map();
+
+                for (const trackId of new Set(playlist.trackIds)) {
+
+                    if (!Continua.Library.isLost(trackId)) continue;
+
+                    find ??= Continua.Library.createTrackFinder();
+
+                    const track = find(trackId, playlist.lostTracks?.[trackId] || Continua.Library.getTrack(trackId));
+
+                    if (track) moved.set(trackId, track.id);
+                }
+
+                if (!moved.size) continue;
+
+                playlist.trackIds = playlist.trackIds.map(trackId => moved.get(trackId) || trackId);
+
+                if (playlist.lostTracks) for (const trackId of moved.keys()) delete playlist.lostTracks[trackId];
+
+                await Continua.Store.put("playlists", playlist);
+                isAnyMoved = true;
+            }
+
+            if (isAnyMoved) changed();
+        };
+
+        return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove, rememberTracks, relink };
     })();
 
     // -------------------------------------------------------------------------------------------
@@ -1547,6 +1687,89 @@
             await Continua.Store.remove("testCases", trackId);
             changed();
         };
+
+        /**
+         * Moves test cases that have lost their tracks to where those are now, if they've been added to the
+         * library again, and restores their corrections.
+         */
+        const relink = async () => {
+
+            const testCases = await getAll();
+            const lost = testCases.filter(testCase => Continua.Library.isLost(testCase.trackId));
+
+            if (lost.length) {
+
+                const find = Continua.Library.createTrackFinder();
+                const taken = new Set(testCases.map(testCase => testCase.trackId));
+
+                let isAnyMoved = false;
+
+                for (const testCase of lost) {
+
+                    const track = find(testCase.trackId, testCase, (item) => !taken.has(item.id));
+
+                    if (!track) continue;
+
+                    taken.add(track.id);
+                    await Continua.Store.put("testCases", { ...testCase, trackId: track.id });
+                    await Continua.Store.remove("testCases", testCase.trackId);
+                    isAnyMoved = true;
+                }
+
+                if (isAnyMoved) changed();
+            }
+
+            for (const { trackId } of await getAll()) await restoreCorrections(trackId);
+        };
+
+        /**
+         * Puts a test case's beats, phrases and mix points back in its track's analysis, if the track has been
+         * taken out of the library, which loses its analysis, and added again since the test case was saved.
+         * It's only done once for a track (its id is kept as restoredTo), so that analysing it again still
+         * throws its corrections away.
+         */
+        const restoreCorrections = async (trackId) => {
+
+            const testCase = await Continua.Store.get("testCases", trackId);
+            const track = Continua.Library.getTrack(trackId);
+
+            if (!testCase?.expected?.beats?.length || !track || testCase.restoredTo === trackId || !(testCase.savedOn < track.addedOn)) return;
+
+            // If it's not been analysed yet, it's done once it has.
+            const analysis = await Continua.Analyser.getAnalysis(trackId);
+
+            if (!analysis) return;
+
+            await Continua.Store.put("testCases", { ...testCase, restoredTo: trackId });
+
+            const { expected } = testCase;
+
+            const isNeeded = !analysis.corrected &&
+                Math.abs(analysis.duration - testCase.duration) < 2 &&
+                JSON.stringify(expectedFrom(analysis)) !== JSON.stringify(expected);
+
+            if (!isNeeded) return;
+
+            const mixPoint = (key) => expected[key] && { ...analysis[key], ...expected[key] };
+
+            // The test case doesn't have which phrases start 8 bars, so they're those the analysis found.
+            const eightBarTimes = timesOf(analysis.beats, analysis.eightBarStarts || []);
+
+            const isEightBarStart = (index) => eightBarTimes.some(time => Math.abs(time - expected.beats[index]) <= BEAT_TOLERANCE);
+
+            await Continua.Analyser.saveCorrected(trackId, {
+                ...analysis,
+                ...expected,
+                mixIn: mixPoint("mixIn"),
+                mixOut: mixPoint("mixOut"),
+                eightBarStarts: expected.phraseStarts.filter(isEightBarStart)
+            });
+        };
+
+        Continua.Events.continuaTrackAnalysed.handle((trackId) => {
+
+            restoreCorrections(trackId).catch(error => console.error(error));
+        });
 
         // The fraction of the expected times that have one of the actual times near them.
         const matchedFraction = (expected, actual) => {
@@ -1650,7 +1873,9 @@
 
                 if (!Continua.Library.isAvailable(testCase.trackId)) {
 
-                    onResult(testCase, null, "The track's folder isn't connected");
+                    onResult(testCase, null, Continua.Library.getTrack(testCase.trackId)
+                        ? "The track's folder isn't connected"
+                        : "The track isn't in the library: add its folder");
                     continue;
                 }
 
@@ -1723,7 +1948,8 @@
                     continue;
                 }
 
-                await Continua.Store.put("testCases", { ...testCase, trackId: track.id });
+                // Its corrections are for testing against, and not for this track's own analysis.
+                await Continua.Store.put("testCases", { ...testCase, trackId: track.id, restoredTo: track.id });
                 imported++;
             }
 
@@ -1732,7 +1958,7 @@
             return { imported, unmatched };
         };
 
-        return { getAll, add, setVerified, remove, compare, run, exportJson, importJson, BEAT_TOLERANCE, BPM_TOLERANCE };
+        return { getAll, add, setVerified, remove, relink, compare, run, exportJson, importJson, BEAT_TOLERANCE, BPM_TOLERANCE };
     })();
 
     // -------------------------------------------------------------------------------------------

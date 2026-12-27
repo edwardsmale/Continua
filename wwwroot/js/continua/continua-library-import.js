@@ -188,7 +188,8 @@
 
             if (existing && existing.savedOn >= testCase.savedOn) continue;
 
-            await Continua.Store.put("testCases", { ...testCase, trackId });
+            // Its corrections come with the track's analysis.
+            await Continua.Store.put("testCases", { ...testCase, trackId, restoredTo: trackId });
             outcome.testCases++;
         }
 
