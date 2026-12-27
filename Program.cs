@@ -20,6 +20,7 @@ builder.Services.AddWebOptimizer(pipeline =>
     // The analysis runs on a worker, which loads js/continua/continua-analysis-worker.js and
     // continua-analysis.js as they are, so they aren't in the bundle.
     pipeline.AddBundle("/bundles/continua.js", "text/javascript; charset=UTF-8",
+            "js/continua/continua-downbeats.js",
             "js/continua/continua-core.js",
             "js/continua/continua-library-export.js",
             "js/continua/continua-library-import.js",

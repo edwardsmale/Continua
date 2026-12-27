@@ -302,17 +302,22 @@
 
         // The beats, downbeats and phrase starts, where they're far enough apart to see.
         const beatSpacing = beats.length > 1 ? scale * (beats[beats.length - 1] - beats[0]) / (beats.length - 1) : 0;
-        const firstDownbeat = (analysis.firstDownbeat || 0) % 4;
+        const downbeats = new Set(Continua.Downbeats.getIndexes(analysis));
         const phraseSet = new Set(phraseStarts);
+
+        // The number of the bar the beat is in.
+        let bar = 0;
 
         for (let index = 0; index < beats.length; index++) {
 
             const time = beats[index];
+            const isDownbeat = downbeats.has(index);
+
+            if (isDownbeat) bar++;
 
             if (time < from || time > to) continue;
 
             const isPhrase = phraseSet.has(index);
-            const isDownbeat = index % 4 === firstDownbeat;
 
             if (isPhrase) {
 
@@ -323,7 +328,7 @@
 
                     context.fillStyle = palette.label;
                     context.font = "10px sans-serif";
-                    context.fillText("bar " + (Math.floor((index - firstDownbeat) / 4) + 1), x(time) + 3, top + 11);
+                    context.fillText("bar " + bar, x(time) + 3, top + 11);
                 }
             }
             else if (isDownbeat && beatSpacing * 4 >= 6) {
@@ -1598,6 +1603,10 @@
             let to = Math.min(working.duration, 30);
             let cursor = working.mixIn?.time ?? 0;
 
+            // The moves being made from the cursor, by pressing the same control several times (see
+            // shiftFromCursor), or null.
+            let fromCursor = null;
+
             const isThisTrackPlaying = () => Continua.Player.getState().current?.trackId === trackId;
 
             const playFrom = (time) => {
@@ -1646,69 +1655,81 @@
             const changedNow = () => {
 
                 isChanged = true;
+                fromCursor = null;
                 saveButton.disabled = false;
                 Continua.Player.previewAnalysis(trackId, working);
                 draw();
             };
 
-            const shiftPhrases = (beats) => {
+            const shiftPhrases = (bars) => {
 
                 const count = working.beats.length;
-                const shift = (list) => list.map(index => index + beats).filter(index => index >= 0 && index < count);
+                const downbeats = Continua.Downbeats.getIndexes(working);
+                const shift = (list) => list.map(index => Continua.Downbeats.moveByBars(downbeats, index, bars)).filter(index => index >= 0 && index < count);
 
                 working.phraseStarts = shift(working.phraseStarts);
                 working.eightBarStarts = shift(working.eightBarStarts || []);
 
                 // A phrase start pushed off the start comes back on at the other end of its phrase.
-                if (beats > 0 && working.phraseStarts[0] >= 16) working.phraseStarts.unshift(working.phraseStarts[0] - 16);
+                if (bars > 0 && working.phraseStarts[0] >= 16) working.phraseStarts.unshift(working.phraseStarts[0] - 16);
 
+                changedNow();
+            };
+
+            const shiftDownbeats = (beats) => {
+
+                Continua.Downbeats.shiftAll(working, beats);
                 changedNow();
             };
 
             /**
-             * Moves the phrase starts from the cursor on (from the first a couple of beats before it,
-             * or after it) by a number of beats, leaving those before it, so that the phrase before
-             * them is longer or shorter: for a track with an extra bar, or a 3 or 5-bar phrase.  A
-             * phrase start before them that they're moved onto or past goes, and one is added in a
-             * gap left 8 bars or longer.
+             * Moves things from the cursor on, leaving those before it.  Each press of the same control, until
+             * the cursor is next put somewhere, moves what the first did, by one more, from where it was at first:
+             * so they're the same ones even once they've been moved past the cursor, and moving them back
+             * puts everything back as it was.
+             *
+             * @param {function} shift - Given the analysis, the first beat from the cursor on, and how far to
+             * move by in all.
              */
-            const shiftPhrasesFromCursor = (beats) => {
+            const shiftFromCursor = (shift, by) => {
 
-                const count = working.beats.length;
-                const cursorIndex = working.beats.findIndex(time => time >= cursor - 0.02);
-                const from = (cursorIndex === -1 ? count : cursorIndex) - 2;
+                if (fromCursor?.shift !== shift) {
 
-                if (!working.phraseStarts.some(index => index >= from)) return;
+                    // A beat the cursor is on counts as from it, give or take rounding.
+                    const index = working.beats.findIndex(time => time >= cursor - 0.005);
 
-                // Those kept and those moved.
-                const shift = (list) => {
+                    if (index === -1) return;
 
-                    const moved = list.filter(index => index >= from).map(index => index + beats).filter(index => index >= 0 && index < count);
-                    const kept = list.filter(index => index < from && (!moved.length || index < moved[0]));
+                    const { firstDownbeat, downbeats, phraseStarts, eightBarStarts, mixIn, mixOut } = working;
 
-                    return { kept, moved };
-                };
+                    fromCursor = { shift, index, by: 0, before: { firstDownbeat, downbeats, phraseStarts, eightBarStarts, mixIn, mixOut } };
+                }
 
-                const { kept, moved } = shift(working.phraseStarts);
+                const moves = fromCursor;
 
-                // A gap of 8 bars or more where they were moved later gets a phrase start in it.
-                if (kept.length && moved.length && moved[0] - kept[kept.length - 1] >= 32) kept.push(kept[kept.length - 1] + 16);
-
-                const eightBar = shift(working.eightBarStarts || []);
-
-                working.phraseStarts = [...kept, ...moved];
-                working.eightBarStarts = [...eightBar.kept, ...eightBar.moved];
-
+                moves.by += by;
+                Object.assign(working, moves.before);
+                keepMixPointsOnBeats();
+                shift(working, moves.index, moves.by);
                 changedNow();
+                fromCursor = moves;
             };
 
-            const shiftPoint = (key, beats) => {
+            // For a track with an odd bar.  Four beats on, the downbeats are back where they were.
+            const moveDownbeats = (analysis, index, beats) => Continua.Downbeats.shiftDownbeatsFrom(analysis, index, beats % 4);
+
+            const shiftDownbeatsFromCursor = (beats) => shiftFromCursor(moveDownbeats, beats);
+
+            // For a track with an extra bar, or a 3 or 5-bar phrase.
+            const shiftPhrasesFromCursor = (bars) => shiftFromCursor(Continua.Downbeats.shiftPhrasesFrom, bars);
+
+            const shiftPoint = (key, bars) => {
 
                 const point = working[key];
 
                 if (!point) return;
 
-                point.beatIndex = Math.max(0, Math.min(working.beats.length - 1, point.beatIndex + beats));
+                point.beatIndex = Math.max(0, Math.min(working.beats.length - 1, Continua.Downbeats.moveByBars(Continua.Downbeats.getIndexes(working), point.beatIndex, bars)));
                 point.time = working.beats[point.beatIndex];
                 changedNow();
             };
@@ -1772,11 +1793,12 @@
                                 h("span", { class: "continua-analysis__shift-label" }, "Beats"),
                                 iconButton("left", "Beats: all a millisecond earlier (with Shift, 10)", (event) => nudgeBeats(event.shiftKey ? -0.01 : -0.001), "continua-icon-button--small"),
                                 iconButton("right", "Beats: all a millisecond later (with Shift, 10)", (event) => nudgeBeats(event.shiftKey ? 0.01 : 0.001), "continua-icon-button--small")),
-                            shiftGroup("Downbeat", () => { Continua.Analysis_shift(working, -1); changedNow(); }, () => { Continua.Analysis_shift(working, 1); changedNow(); }, "beat"),
-                            shiftGroup("Phrases", () => shiftPhrases(-4), () => shiftPhrases(4), "bar"),
-                            shiftGroup("Phrases from the cursor", () => shiftPhrasesFromCursor(-4), () => shiftPhrasesFromCursor(4), "bar"),
-                            shiftGroup("Mix-in", () => shiftPoint("mixIn", -4), () => shiftPoint("mixIn", 4), "bar"),
-                            shiftGroup("Mix-out", () => shiftPoint("mixOut", -4), () => shiftPoint("mixOut", 4), "bar")),
+                            shiftGroup("Downbeat", () => shiftDownbeats(-1), () => shiftDownbeats(1), "beat"),
+                            shiftGroup("Downbeats from the cursor", () => shiftDownbeatsFromCursor(-1), () => shiftDownbeatsFromCursor(1), "beat"),
+                            shiftGroup("Phrases", () => shiftPhrases(-1), () => shiftPhrases(1), "bar"),
+                            shiftGroup("Phrases from the cursor", () => shiftPhrasesFromCursor(-1), () => shiftPhrasesFromCursor(1), "bar"),
+                            shiftGroup("Mix-in", () => shiftPoint("mixIn", -1), () => shiftPoint("mixIn", 1), "bar"),
+                            shiftGroup("Mix-out", () => shiftPoint("mixOut", -1), () => shiftPoint("mixOut", 1), "bar")),
                         h("span", { class: "continua-analysis__group" },
                             saveButton,
                             textButton("Analyse again", async () => {
@@ -1792,6 +1814,7 @@
                                     working.overview = fresh.overview;
                                     analysis = fresh;
                                     isChanged = false;
+                                    fromCursor = null;
                                     saveButton.disabled = true;
                                     draw();
                                 }
@@ -1819,7 +1842,7 @@
                 const beats = working.beats;
 
                 summary.innerHTML = "";
-                summary.append(
+                summary.append(...[
                     h("strong", {}, trackLabel(track)),
                     h("span", {}, working.bpm ? working.bpm.toFixed(4) + " BPM" : "No tempo found"),
                     h("span", {}, beats.length + " beats"),
@@ -1827,7 +1850,8 @@
                     h("span", {}, "mix-out " + (working.mixOut ? formatTime(working.mixOut.time) + " (" + working.mixOut.beats + " beats)" : "none")),
                     working.corrected ? h("span", { class: "continua-analysis__corrected" }, "corrected by hand") : null,
                     working.failure ? h("span", { class: "continua-analysis__failure" }, working.failure) : null,
-                    ...(working.warnings || []).map(warning => h("span", { class: "continua-analysis__warning" }, warning)));
+                    ...(working.warnings || []).map(warning => h("span", { class: "continua-analysis__warning" }, warning))
+                ].filter(Boolean));
             };
 
             // Zooming about the pointer, and dragging to move the view.
@@ -1845,6 +1869,15 @@
                 from = Math.max(0, to - span);
                 draw();
             }, { passive: false });
+
+            // A click on a downbeat's line, or as good as, puts the cursor on it, so that it's clear whether
+            // it's one of those from the cursor on.
+            const toDownbeat = (time, tolerance) => {
+
+                const isOnIt = (downbeat) => Math.abs(downbeat - time) <= Math.min(tolerance, 0.1);
+
+                return Continua.Downbeats.getTimes(working).find(isOnIt) ?? time;
+            };
 
             let drag = null;
 
@@ -1880,7 +1913,10 @@
 
                     const rect = canvas.getBoundingClientRect();
 
-                    cursor = from + (event.clientX - rect.left) / rect.width * (to - from);
+                    cursor = toDownbeat(from + (event.clientX - rect.left) / rect.width * (to - from), 3 * (to - from) / rect.width);
+
+                    // Even one that puts it where it was: what's before it now is left alone.
+                    fromCursor = null;
 
                     if (isThisTrackPlaying()) Continua.Player.seek(cursor);
 
@@ -1938,28 +1974,6 @@
                 wasClickingBeforeAnalysis = null;
             }
         });
-    };
-
-    // The downbeat shift, from the analysis module's own (which the page doesn't load).
-    Continua.Analysis_shift = (analysis, beats) => {
-
-        const count = analysis.beats.length;
-        const shift = (index) => index + beats;
-
-        analysis.firstDownbeat = ((analysis.firstDownbeat + beats) % 4 + 4) % 4;
-        analysis.phraseStarts = analysis.phraseStarts.map(shift).filter(index => index >= 0 && index < count);
-        analysis.eightBarStarts = (analysis.eightBarStarts || []).map(shift).filter(index => index >= 0 && index < count);
-
-        for (const key of ["mixIn", "mixOut"]) {
-
-            const point = analysis[key];
-
-            if (point) {
-
-                point.beatIndex = Math.max(0, Math.min(count - 1, point.beatIndex + beats));
-                point.time = analysis.beats[point.beatIndex];
-            }
-        }
     };
 
     // -------------------------------------------------------------------------------------------

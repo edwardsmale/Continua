@@ -9,6 +9,7 @@ It's an ASP.NET Core site with a single page, built with [Ren](https://www.nuget
 - `Views/Home/Index.cshtml`: the page
 - `wwwroot/js/continua/`: the player
   - `continua-core.js`: storage, tags, the library, analysis, playlists and test cases
+  - `continua-downbeats.js`: which beats are downbeats, and moving them and the phrases by hand
   - `continua-player.js`: playing and mixing
   - `continua-ui.js`: the page's visualisations and windows
   - `continua-analysis.js`: finds the beats, downbeats, phrases and mix points, on a worker

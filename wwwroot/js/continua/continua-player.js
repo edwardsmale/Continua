@@ -758,7 +758,7 @@
         };
 
         // The times (seconds into the track) of a deck's downbeats and phrase starts.
-        const downbeatTimes = (analysis) => analysis.beats.filter((_, index) => index % 4 === (analysis.firstDownbeat || 0) % 4);
+        const downbeatTimes = (analysis) => Continua.Downbeats.getTimes(analysis);
         const phraseTimes = (analysis) => analysis.phraseStarts.map(index => analysis.beats[index]).filter(time => time !== undefined);
 
         // The deck's next downbeat (or phrase start) at least `lead` seconds from now.
@@ -1435,7 +1435,7 @@
 
             const horizon = now() + CLICK_LOOKAHEAD;
             const phraseStarts = new Set(analysis.phraseStarts);
-            const firstDownbeat = (analysis.firstDownbeat || 0) % 4;
+            const downbeats = new Set(Continua.Downbeats.getIndexes(analysis));
 
             let index = Math.max(deck.clickedUpTo + 1, deck.beatIndexAtPosition(deck.positionAt(now())));
 
@@ -1450,7 +1450,7 @@
                 if (when < now() || when >= deck.stopTime) continue;
 
                 const buffer = phraseStarts.has(index) ? clickBuffers.phrase
-                    : index % 4 === firstDownbeat ? clickBuffers.downbeat
+                    : downbeats.has(index) ? clickBuffers.downbeat
                         : clickBuffers.beat;
 
                 const source = context.createBufferSource();
@@ -1597,16 +1597,17 @@
 
             if (!beats || beats.length < 8) return null;
 
-            const first = (analysis.firstDownbeat || 0) % 4;
-            const last = first + Math.floor((beats.length - 1 - first) / 4) * 4;
+            const downbeats = downbeatTimes(analysis);
 
-            let index = first;
+            if (downbeats.length < 2) return null;
 
-            while (index + 4 <= last && beats[index + 4] <= position) index += 4;
+            let bar = 0;
+
+            while (bar + 1 < downbeats.length && downbeats[bar + 1] <= position) bar++;
 
             // The last bar's end is a bar on from its start.
-            const start = beats[index];
-            const end = index + 4 <= last ? beats[index + 4] : start + (start - beats[index - 4]);
+            const start = downbeats[bar];
+            const end = downbeats[bar + 1] ?? start + (start - downbeats[bar - 1]);
 
             return { start, end };
         };

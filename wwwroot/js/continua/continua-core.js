@@ -1500,6 +1500,8 @@
             bpm: analysis.bpm,
             beats: analysis.beats.slice(),
             firstDownbeat: analysis.firstDownbeat,
+            // Only if they're not simply every fourth beat (see continua-downbeats.js).
+            ...(analysis.downbeats && { downbeats: analysis.downbeats.slice() }),
             phraseStarts: analysis.phraseStarts.slice(),
             mixIn: analysis.mixIn && { beatIndex: analysis.mixIn.beatIndex, time: analysis.mixIn.time, beats: analysis.mixIn.beats },
             mixOut: analysis.mixOut && { beatIndex: analysis.mixOut.beatIndex, time: analysis.mixOut.time, beats: analysis.mixOut.beats }
@@ -1566,8 +1568,6 @@
             return matched / expected.length;
         };
 
-        const downbeatTimes = (beats, firstDownbeat) => beats.filter((_, index) => index % 4 === (firstDownbeat % 4));
-
         const timesOf = (beats, indexes) => indexes.map(index => beats[index]).filter(time => time !== undefined);
 
         /**
@@ -1613,7 +1613,7 @@
 
             const beatsFound = matchedFraction(expected.beats, actual.beats);
             const extraBeats = 1 - matchedFraction(actual.beats, expected.beats);
-            const downbeats = matchedFraction(downbeatTimes(expected.beats, expected.firstDownbeat), downbeatTimes(actual.beats, actual.firstDownbeat));
+            const downbeats = matchedFraction(Continua.Downbeats.getTimes(expected), Continua.Downbeats.getTimes(actual));
             const phrases = matchedFraction(timesOf(expected.beats, expected.phraseStarts), timesOf(actual.beats, actual.phraseStarts));
 
             const result = {
