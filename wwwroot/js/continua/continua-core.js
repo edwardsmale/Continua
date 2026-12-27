@@ -1,8 +1,8 @@
 /**
  * Continua's core, under window.Continua:
  *
- * - Continua.Events, its messages on Ren's message bus: the library, an analysis, the queue, the
- *   playlists or the player's state has changed, or the background analysis has moved on.
+ * - Continua.Events and Continua.Requests, its messages on Ren's message bus: that something, such as the
+ *   library, an analysis, the queue or the player's state, has changed; and to open a window.
  * - Continua.Store, the browser's IndexedDB database it keeps everything in, so that nothing is
  *   worked out twice: the music folders (their handles), the tracks' tags, their analyses (beats,
  *   downbeats, phrases, mix points and waveform), the playlists, the test cases and the settings.
@@ -26,30 +26,45 @@
     const WORKER_URL = new URL("../js/continua/continua-analysis-worker.js", document.currentScript.src).href;
 
     // -------------------------------------------------------------------------------------------
-    // Events
+    // Messages
     // -------------------------------------------------------------------------------------------
 
-    // The tracks or folders have changed; a track has been analysed (or its analysis corrected);
+    // The parts of the page tell each other what's happened with events, and ask for windows with requests,
+    // on Ren's message bus, so that they needn't know of each other.  What needs an answer, or to be done
+    // in order, is called directly.
+
+    // The tracks or folders have changed; the music folders have been read; a track has been analysed (or its analysis corrected);
     // the background analysis has moved on, as its status says; the queue has changed; the
     // playlists have changed; the player has started, stopped, paused or begun a mix; the test
-    // cases have changed; the waveforms are to be drawn taller or shorter.
+    // cases have changed; a test case has been run, or is waiting to be; the waveforms are to be drawn taller or
+    // shorter; dark mode has been turned on or off.
     const EVENTS = {
         continuaLibraryChanged: Ren.MessageBus.createMessageType([]),
+        continuaFoldersRead: Ren.MessageBus.createMessageType([]),
         continuaTrackAnalysed: Ren.MessageBus.createMessageType(["trackId"]),
         continuaAnalysisProgress: Ren.MessageBus.createMessageType(["status"]),
         continuaQueueChanged: Ren.MessageBus.createMessageType([]),
         continuaPlaylistsChanged: Ren.MessageBus.createMessageType([]),
         continuaPlayerChanged: Ren.MessageBus.createMessageType([]),
         continuaTestCasesChanged: Ren.MessageBus.createMessageType([]),
-        // A test case has been run, or is waiting to be.
         continuaTestResultsChanged: Ren.MessageBus.createMessageType([]),
-        continuaWaveformHeightChanged: Ren.MessageBus.createMessageType([])
+        continuaWaveformHeightChanged: Ren.MessageBus.createMessageType([]),
+        continuaDarkModeChanged: Ren.MessageBus.createMessageType([])
+    };
+
+    // The Analysis window, for a track; the Test cases window.
+    const REQUESTS = {
+        continuaAnalysisWindow: Ren.MessageBus.createMessageType(["trackId"]),
+        continuaTestCasesWindow: Ren.MessageBus.createMessageType([])
     };
 
     Object.assign(Ren.Messages.Events, EVENTS);
+    Object.assign(Ren.Messages.Requests, REQUESTS);
     Ren.MessageBus.populateMessageNames(EVENTS);
+    Ren.MessageBus.populateMessageNames(REQUESTS);
 
     Continua.Events = Ren.Messages.Events;
+    Continua.Requests = Ren.Messages.Requests;
 
     // -------------------------------------------------------------------------------------------
     // Store
@@ -845,15 +860,13 @@
             };
         };
 
-        // Once folders have been read: tells the page, finds the test cases' and playlists' tracks, and analyses
-        // any new ones.
+        // Once folders have been read: the test cases and playlists then find their tracks again, and any new
+        // tracks are analysed.
         const finishReading = () => {
 
             isScanning = false;
             notifyChanged();
-            Continua.TestCases.relink().catch(error => console.error(error));
-            Continua.Playlists.relink().catch(error => console.error(error));
-            Continua.Analyser.start();
+            Continua.Events.continuaFoldersRead.notify();
         };
 
         const hasFile = async (directory, path) => {
@@ -1448,10 +1461,11 @@
             isBackgroundEnabled = await Continua.Store.getSetting("backgroundAnalysis", true);
         };
 
+        Continua.Events.continuaFoldersRead.handle(() => start());
+
         return {
             VERSION,
             load,
-            start,
             ensure,
             getAnalysis,
             getCachedAnalysis,
@@ -1604,7 +1618,9 @@
             if (isAnyMoved) changed();
         };
 
-        return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove, rememberTracks, relink };
+        Continua.Events.continuaFoldersRead.handle(() => relink().catch(error => console.error(error)));
+
+        return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove, rememberTracks };
     })();
 
     // -------------------------------------------------------------------------------------------
@@ -2109,7 +2125,9 @@
             return { imported, unmatched };
         };
 
-        return { load, getAll, add, setVerified, remove, relink, compare, run, getResult, exportJson, importJson, BEAT_TOLERANCE, BPM_TOLERANCE };
+        Continua.Events.continuaFoldersRead.handle(() => relink().catch(error => console.error(error)));
+
+        return { load, getAll, add, setVerified, remove, compare, run, getResult, exportJson, importJson, BEAT_TOLERANCE, BPM_TOLERANCE };
     })();
 
     // -------------------------------------------------------------------------------------------

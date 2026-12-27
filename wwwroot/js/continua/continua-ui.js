@@ -530,8 +530,7 @@
 
             if (save) Continua.Store.setSetting("darkMode", dark);
 
-            // The waveforms are redrawn in the new colours.
-            Continua.Events.continuaPlayerChanged.notify();
+            Continua.Events.continuaDarkModeChanged.notify();
         };
 
         darkModeSwitch.onClick(() => setDarkMode(!isDarkMode(), true));
@@ -594,10 +593,10 @@
 
                         const state = Continua.Player.getState();
 
-                        if (state.current) openAnalysis(state.current.trackId);
+                        if (state.current) Continua.Requests.continuaAnalysisWindow.notify(state.current.trackId);
                         else Ren.PopupErrorMessage("Play a track, or use a track's menu in the library, to see its analysis.", { title: "Analysis" });
                     }),
-                    iconButton("tests", "Test cases", () => openTestCases()),
+                    iconButton("tests", "Test cases", () => Continua.Requests.continuaTestCasesWindow.notify()),
                     darkModeControl,
                     h("span", { class: "continua-volume-icon", html: icon("volume") }),
                     volume)),
@@ -819,6 +818,8 @@
         Continua.Events.continuaPlayerChanged.handle(() => { update(); draw(); });
         Continua.Events.continuaTrackAnalysed.handle(() => draw());
         Continua.Events.continuaWaveformHeightChanged.handle(() => draw());
+        // The waveforms are redrawn in the new colours.
+        Continua.Events.continuaDarkModeChanged.handle(() => draw());
 
         for (const canvas of [overview, detail]) Ren.AddContextMenuItems(canvas, Continua.WaveformStyle.getMenuItems);
 
@@ -1279,7 +1280,7 @@
             const items = [
                 { text: "Play next", id: "continua-play-next", action: () => Continua.Player.playNext(track.id) },
                 { text: "Add to the end of the queue", id: "continua-queue-end", action: () => Continua.Player.addToQueue(track.id) },
-                { text: "Analysis...", id: "continua-analysis", action: () => openAnalysis(track.id) },
+                { text: "Analysis...", id: "continua-analysis", action: () => Continua.Requests.continuaAnalysisWindow.notify(track.id) },
                 { text: "Analyse again", id: "continua-reanalyse", action: () => Continua.Analyser.reanalyse(track.id).catch(showError) },
                 { text: "Add to a new playlist...", id: "continua-new-playlist", action: () => newPlaylist([track.id]) }
             ];
@@ -1623,7 +1624,7 @@
                 Ren.AddContextMenuItems(item, () => [
                     { text: "Move to the top", id: "continua-queue-top", action: () => Continua.Player.moveInQueue(index, 0) },
                     { text: "Move to the bottom", id: "continua-queue-bottom", action: () => Continua.Player.moveInQueue(index, state.queue.length - 1) },
-                    { text: "Analysis...", id: "continua-queue-analysis", action: () => openAnalysis(trackId) }
+                    { text: "Analysis...", id: "continua-queue-analysis", action: () => Continua.Requests.continuaAnalysisWindow.notify(trackId) }
                 ]);
 
                 list.append(item);
@@ -2058,7 +2059,9 @@
 
             Ren.AddContextMenuItems(canvas, Continua.WaveformStyle.getMenuItems);
 
-            Continua.Events.continuaWaveformHeightChanged.handle(() => { if (canvas.isConnected) draw(); });
+            // Ren removes a window's handlers with it.
+            Continua.Events.continuaWaveformHeightChanged.handle(() => draw());
+            Continua.Events.continuaDarkModeChanged.handle(() => draw());
 
         }, "Analysis: " + (track.title || "Untitled"), {
             width: 1100,
@@ -2324,7 +2327,7 @@
                         h("td", { class: "continua-tests__buttons" },
                             testButton,
                             iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "continua-icon-button--small"),
-                            iconButton("analysis", "Analysis", () => openAnalysis(testCase.trackId), "continua-icon-button--small"),
+                            iconButton("analysis", "Analysis", () => Continua.Requests.continuaAnalysisWindow.notify(testCase.trackId), "continua-icon-button--small"),
                             iconButton("remove", "Remove this test case", () => {
 
                                 Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Continua.TestCases.remove(testCase.trackId));
@@ -2415,15 +2418,11 @@
 
             Continua.Events.continuaTestCasesChanged.handle(() => {
 
-                if (!table.isConnected) return;
-
                 render();
                 refreshListening().catch(showError);
             });
 
             Continua.Events.continuaTestResultsChanged.handle(() => {
-
-                if (!table.isConnected) return;
 
                 render();
 
@@ -2438,10 +2437,7 @@
                 if (isListeningTrackPlaying()) Continua.Player.previewAnalysis(testCase.trackId, shownToPlayer());
             });
 
-            Continua.Events.continuaPlayerChanged.handle(() => {
-
-                if (table.isConnected) updatePlayListeningButton();
-            });
+            Continua.Events.continuaPlayerChanged.handle(updatePlayListeningButton);
 
             render();
             renderListenBar();
@@ -2467,6 +2463,9 @@
             }
         });
     };
+
+    Continua.Requests.continuaAnalysisWindow.handle((trackId) => openAnalysis(trackId).catch(showError));
+    Continua.Requests.continuaTestCasesWindow.handle(() => openTestCases());
 
     // -------------------------------------------------------------------------------------------
     // The visualisation types
