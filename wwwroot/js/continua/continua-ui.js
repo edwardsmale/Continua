@@ -63,7 +63,8 @@
         previous: "M6 5h2.5v14H6zM20 5v14L9.5 12z",
         next: "M15.5 5H18v14h-2.5zM4 5v14l10.5-7z",
         mixNow: "M2.5 5.5v13l9.5-6.5zM12 5.5v13l9.5-6.5z",
-        mix: "M3 7h4.5c3 0 4.5 1.6 6 5s3 5 6 5H21M3 17h4.5c3 0 4.5-1.6 6-5s3-5 6-5H21M18 4l3 3-3 3M18 14l3 3-3 3",
+        // The logo's rings, fewer and in one colour.
+        rings: "M21.2 8A10 10 0 0 1 9.2 21.6M2.8 16A10 10 0 0 1 14.8 2.4M18 10.1A6.3 6.3 0 0 1 10.9 18.2M6 13.9A6.3 6.3 0 0 1 13.1 5.8M14.7 11.8A2.7 2.7 0 0 1 12.2 14.7M9.3 12.2A2.7 2.7 0 0 1 11.8 9.3",
         queueEnd: "M3 6h12M3 11h12M3 16h7M17 13v8M13 17h8",
         queueNext: "M3 8h7M3 13h12M3 18h12M17 2v8M13.5 5.5 17 2l3.5 3.5",
         remove: "M6 6l12 12M18 6 6 18",
@@ -473,8 +474,16 @@
             tabindex: "0"
         });
 
+        // The name is from the logo's file, in the text's colour, for dark mode.
+        const logo = h("div", {
+            class: "continua-logo", role: "img", "aria-label": "Continua",
+            html: '<img class="continua-logo__rings" src="images/continua-icon.svg" alt="">' +
+                '<svg class="continua-logo__name" aria-hidden="true"><use href="images/continua-logo.svg#continua-name"/></svg>'
+        });
+
         element.append(
             h("div", { class: "continua-now-playing__bar" },
+                logo,
                 h("div", { class: "continua-transport" },
                     iconButton("previous", "Previous", () => Continua.Player.previous()),
                     playButton,
@@ -1500,7 +1509,7 @@
                     },
                     onDragend: () => { dragIndex = null; }
                 },
-                    h("div", { class: "continua-queue__transition continua-queue__transition--" + transition.type, html: icon("mix") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
+                    h("div", { class: "continua-queue__transition continua-queue__transition--" + transition.type, html: icon("rings") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
                     h("div", { class: "continua-queue__title" }, track?.title || "(not in the library)"),
                     h("div", { class: "continua-queue__artist" }, [track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""].filter(Boolean).join(" · ")),
                     h("div", { class: "continua-queue__buttons" },

@@ -286,6 +286,44 @@ html:has(> .continua-body) {
   margin-bottom: 0.5rem;
 }
 
+/* The logo: its rings, and its name, placed as in images/continua-logo.svg. */
+.continua-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
+  margin-right: 0.75rem;
+}
+
+.continua-logo__rings {
+  width: 1.92rem;
+  height: 1.92rem;
+  transform: translateY(-1px);
+}
+
+.continua-logo__name {
+  width: 7.75rem;
+  height: 2rem;
+  margin-bottom: 0.7rem;
+}
+
+/* Only the rings where there's little room, and larger. */
+@media (max-width: 70rem) {
+  .continua-logo {
+    margin-right: 0;
+  }
+
+  .continua-logo__rings {
+    width: 2.4rem;
+    height: 2.4rem;
+    transform: none;
+  }
+
+  .continua-logo__name {
+    display: none;
+  }
+}
+
 .continua-transport {
   display: flex;
   align-items: center;

@@ -1,0 +1,5 @@
+<!-- The musical note from continua-logo.svg, bolder, to be clear at the size of a tab's icon, and light on a dark tab. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1053.5 34 208 208">
+  <style>path { fill: #101018; stroke: #101018; } @media (prefers-color-scheme: dark) { path { fill: #fff; stroke: #fff; } }</style>
+  <path stroke-width="8" stroke-linejoin="round" d="M1157 45C1157 38 1167 38 1167 45C1170 85 1219 95 1219 138C1219 155 1212 170 1201 178C1216 140 1195 102 1167 94V200C1167 222 1147 236 1125 236C1108 236 1096 227 1096 213C1096 193 1116 177 1138 177C1146 177 1152 178 1157 181Z"/>
+</svg>
