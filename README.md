@@ -12,7 +12,8 @@ It's an ASP.NET Core site with a single page, built with [Ren](https://www.nuget
   - `continua-player.js`: playing and mixing
   - `continua-ui.js`: the page's visualisations and windows
   - `continua-analysis.js`: finds the beats, downbeats, phrases and mix points, on a worker
-  - `continua-earlier-data.js`: copies what was kept in the browser under the player's earlier name
+  - `continua-library-export.js` and `continua-library-import.js`: move a library, with its playlists,
+    analyses and test cases, to another browser or site through a file
 
 When the analysis changes, `VERSION` must be raised in both `continua-analysis.js` and
 `Continua.Analyser` in `continua-core.js`.
@@ -21,8 +22,8 @@ When the analysis changes, `VERSION` must be raised in both `continua-analysis.j
 
 `dotnet run` serves it at http://localhost:5094.  `Publish.bat` publishes it to `C:\inetpub\Continua`.
 
-It works both at the root of a site and in a folder of one, as an IIS application.  It needs an app
-pool of its own, with "No Managed Code", which can modify `C:\inetpub\ContinuaShadowCopy`.
+It's served at https://www.continuamusic.com by the IIS site Continua.  Its other addresses redirect there
+(see `appsettings.Production.json`), and win-acme renews its certificate.  It needs an app pool of its own, with "No Managed Code", which can modify `C:\inetpub\ContinuaShadowCopy`.
 
-A browser keeps each site's data apart, so libraries, playlists, analyses and test cases don't
-follow the player to another domain.  Only test cases can be exported and imported.
+A browser keeps each site's data apart, so a library doesn't follow the player to another domain: it's
+exported from one and imported into the other, where the music folders have to be chosen again.

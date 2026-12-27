@@ -765,6 +765,67 @@
             onChange: () => Continua.Analyser.setBackgroundEnabled(backgroundToggle.checked)
         });
 
+        // ---- Exporting and importing the library ----
+
+        const IMPORTED_KEY = "continua-imported";
+
+        const showProgress = (text) => (fraction) => { status.textContent = text + " " + Math.round(fraction * 100) + "%"; };
+
+        const exportLibrary = async () => {
+
+            exportButton.disabled = true;
+
+            try {
+
+                await Continua.LibraryExport.download(showProgress("Exporting the library:"));
+                status.textContent = "Library exported";
+            }
+            finally {
+
+                exportButton.disabled = false;
+            }
+        };
+
+        const importLibrary = () => {
+
+            const input = h("input", { type: "file", accept: ".gz,.json,application/gzip,application/json" });
+
+            input.addEventListener("change", async () => {
+
+                importButton.disabled = true;
+
+                try {
+
+                    const outcome = await Continua.LibraryImport.importFile(input.files[0], showProgress("Importing the library:"));
+
+                    // Said once the page has loaded again, with what was imported.
+                    sessionStorage.setItem(IMPORTED_KEY, "Imported.  New tracks: " + outcome.tracks + ", playlists: " +
+                        outcome.playlists + ", test cases: " + outcome.testCases + ".");
+                    location.reload();
+                }
+                catch (error) {
+
+                    importButton.disabled = false;
+                    status.textContent = "";
+                    showError(error);
+                }
+            });
+
+            input.click();
+        };
+
+        const importedMessage = sessionStorage.getItem(IMPORTED_KEY);
+
+        if (importedMessage) {
+
+            sessionStorage.removeItem(IMPORTED_KEY);
+            setTimeout(() => Ren.PopupSuccessMessage(importedMessage), 500);
+        }
+
+        const exportButton = textButton("Export…", () => exportLibrary().catch(showError), "",
+            "Save the library, playlists, analyses and test cases (not the music) to a file, to import elsewhere");
+        const importButton = textButton("Import…", importLibrary, "", "Add a library exported from another browser, computer or site to this one");
+
         const side = h("div", { class: "continua-library__side" },
             sources,
             h("div", { class: "continua-library__side-buttons" },
@@ -777,6 +838,7 @@
                     onClick: () => Continua.Library.addFolder().catch(showError)
                 })),
             folderList,
+            h("div", { class: "continua-library__transfer" }, exportButton, importButton),
             h("label", { class: "continua-background-toggle" }, backgroundToggle, "Analyse in the background"),
             status);
 
@@ -877,6 +939,11 @@
             }
         };
 
+        const removeFolderButton = (folder) => iconButton("remove", "Take " + folder.name + " out of the library", () => {
+
+            Ren.PopupConfirm("Take " + folder.name + " out of the library?  Its files aren't touched.", "Remove folder", () => Continua.Library.removeFolder(folder.id));
+        }, "continua-icon-button--small");
+
         const renderFolders = () => {
 
             folderList.innerHTML = "";
@@ -895,13 +962,22 @@
 
             for (const folder of Continua.Library.getFolders()) {
 
+                if (Continua.Library.isWaitingToBeChosen(folder)) {
+
+                    folderList.append(h("div", { class: "continua-folder" },
+                        h("button", {
+                            type: "button", class: "continua-button continua-button--wide continua-button--attention",
+                            title: "This folder was imported.  Choose it on this computer to play its tracks, which keep their analyses.",
+                            onClick: () => Continua.Library.addFolder().catch(showError)
+                        }, "Choose " + folder.name + " again"),
+                        removeFolderButton(folder)));
+                    continue;
+                }
+
                 folderList.append(h("div", { class: "continua-folder" },
                     h("span", { class: "continua-folder__name", title: folder.handle ? "Music folder" : "Chosen this visit only: this browser can't keep folders" }, folder.name),
                     iconButton("reconnect", "Read " + folder.name + " again for new tracks", () => Continua.Library.rescan().catch(showError), "continua-icon-button--small"),
-                    iconButton("remove", "Take " + folder.name + " out of the library", () => {
-
-                        Ren.PopupConfirm("Take " + folder.name + " out of the library?  Its files aren't touched.", "Remove folder", () => Continua.Library.removeFolder(folder.id));
-                    }, "continua-icon-button--small")));
+                    removeFolderButton(folder)));
             }
 
             backgroundToggle.checked = Continua.Analyser.isBackgroundAnalysisEnabled();

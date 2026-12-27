@@ -20,8 +20,9 @@ builder.Services.AddWebOptimizer(pipeline =>
     // The analysis runs on a worker, which loads js/continua/continua-analysis-worker.js and
     // continua-analysis.js as they are, so they aren't in the bundle.
     pipeline.AddBundle("/bundles/continua.js", "text/javascript; charset=UTF-8",
-            "js/continua/continua-earlier-data.js",
             "js/continua/continua-core.js",
+            "js/continua/continua-library-export.js",
+            "js/continua/continua-library-import.js",
             "js/continua/continua-player.js",
             "js/continua/continua-ui.js")
         .Concatenate();
@@ -34,6 +35,21 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error");
     app.UseHsts();
 }
+
+// The site's other addresses redirect to its main one (see appsettings.Production.json).
+var mainHost = app.Configuration["Hosts:Main"];
+var redirectedHosts = app.Configuration.GetSection("Hosts:Redirected").Get<string[]>() ?? [];
+
+app.Use((context, next) =>
+{
+    var request = context.Request;
+
+    if (mainHost is null || !redirectedHosts.Contains(request.Host.Host, StringComparer.OrdinalIgnoreCase)) return next(context);
+
+    context.Response.Redirect($"https://{mainHost}{request.PathBase}{request.Path}{request.QueryString}", permanent: true, preserveMethod: true);
+
+    return Task.CompletedTask;
+});
 
 app.UseHttpsRedirection();
 

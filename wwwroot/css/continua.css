@@ -512,11 +512,21 @@ html:has(> .continua-body) {
   text-overflow: ellipsis;
 }
 
+.continua-library__transfer {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: auto;
+}
+
+.continua-library__transfer .continua-button {
+  flex: 1;
+  justify-content: center;
+}
+
 .continua-background-toggle {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin-top: auto;
   color: var(--continua-muted);
   font-size: 0.8rem;
 }

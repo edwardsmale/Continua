@@ -79,11 +79,6 @@
 
                 request.onsuccess = () => resolve(request.result);
                 request.onerror = () => reject(request.error);
-            }).then(async (db) => {
-
-                await Continua.EarlierData.copyTo(db);
-
-                return db;
             });
 
             return opening;
@@ -106,6 +101,7 @@
 
         const get = (storeName, key) => run(storeName, "readonly", store => store.get(key));
         const getAll = (storeName) => run(storeName, "readonly", store => store.getAll());
+        const getAllKeys = (storeName) => run(storeName, "readonly", store => store.getAllKeys());
         const put = (storeName, value) => run(storeName, "readwrite", store => store.put(value));
         const remove = (storeName, key) => run(storeName, "readwrite", store => store.delete(key));
 
@@ -134,7 +130,7 @@
 
         const setSetting = (key, value) => put("settings", { key, value });
 
-        return { get, getAll, put, putAll, remove, removeAll, getSetting, setSetting };
+        return { get, getAll, getAllKeys, put, putAll, remove, removeAll, getSetting, setSetting };
     })();
 
     // -------------------------------------------------------------------------------------------
@@ -781,8 +777,64 @@
             await rescan();
         };
 
+        const hasFile = async (directory, path) => {
+
+            const names = path.split("/");
+            const fileName = names.pop();
+
+            try {
+
+                for (const name of names) directory = await directory.getDirectoryHandle(name);
+
+                await directory.getFileHandle(fileName);
+
+                return true;
+            }
+            catch {
+
+                return false;
+            }
+        };
+
         /**
-         * Asks the user for a folder of music, and adds it to the library.
+         * Finds the imported folder (see Continua.LibraryImport) that a folder the user has chosen is, by
+         * whether it has at least half of a sample of its tracks, whatever its name.
+         */
+        const findImportedFolder = async (handle) => {
+
+            const SAMPLE_SIZE = 20;
+
+            for (const folder of folders) {
+
+                if (folder.handle) continue;
+
+                const folderTracks = getTracks().filter(track => track.folderId === folder.id);
+                const step = Math.max(1, folderTracks.length / SAMPLE_SIZE);
+
+                let checked = 0;
+                let found = 0;
+
+                for (let i = 0; i < folderTracks.length; i += step) {
+
+                    checked++;
+
+                    if (await hasFile(handle, folderTracks[Math.floor(i)].path)) found++;
+                }
+
+                if (checked && found * 2 >= checked) return folder;
+            }
+
+            return null;
+        };
+
+        /**
+         * Gets a value indicating whether the folder was imported, and has yet to be chosen here.
+         */
+        const isWaitingToBeChosen = (folder) => !folder.handle && canKeepFolders();
+
+        /**
+         * Asks the user for a folder of music, and adds it to the library, or connects it to the imported
+         * folder it is.
          */
         const addFolder = async () => {
 
@@ -812,10 +864,20 @@
                     }
                 }
 
-                const folder = { name: handle.name, handle };
+                let folder = await findImportedFolder(handle);
 
-                folder.id = await Continua.Store.put("folders", folder);
-                folders.push(folder);
+                if (folder) {
+
+                    folder.name = handle.name;
+                    folder.handle = handle;
+                    await Continua.Store.put("folders", folder);
+                }
+                else {
+
+                    folder = { name: handle.name, handle };
+                    folder.id = await Continua.Store.put("folders", folder);
+                    folders.push(folder);
+                }
 
                 isScanning = true;
 
@@ -947,6 +1009,7 @@
             getFoldersNeedingPermission,
             getFile,
             isAvailable,
+            isWaitingToBeChosen,
             canKeepFolders
         };
     })();
@@ -1626,6 +1689,9 @@
 
         const TEST_CASES_FORMAT = "ContinuaTestCases";
 
+        // What files exported before the player was called Continua say.
+        const EARLIER_TEST_CASES_FORMAT = "TemperTestCases";
+
         const exportJson = async () => JSON.stringify({ format: TEST_CASES_FORMAT, version: 1, testCases: await getAll() }, null, 1);
 
         /**
@@ -1638,7 +1704,7 @@
 
             const data = JSON.parse(json);
 
-            if (![TEST_CASES_FORMAT, Continua.EarlierData.TEST_CASES_FORMAT].includes(data.format)) throw new Error("That isn't a file of Continua test cases.");
+            if (![TEST_CASES_FORMAT, EARLIER_TEST_CASES_FORMAT].includes(data.format)) throw new Error("That isn't a file of Continua test cases.");
 
             let imported = 0;
             let unmatched = 0;
