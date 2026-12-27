@@ -1,0 +1,1101 @@
+/* Continua (Reports/Continua.cshtml, js/continua/continua-ui.js): a music player filling the window, with
+   the player across the top, the library on the left and the queue on the right. */
+
+/* The colours, light and, with continua-dark on the body (the player's dark mode button), dark.
+   The waveforms' are js/continua/continua-ui.js's PALETTES. */
+.site-body--continua {
+  --continua-page: #eceef3;
+  --continua-panel: #fff;
+  --continua-side: #f7f8fb;
+  --continua-odd: #f9fafc;
+  --continua-hover: #eef1f9;
+  --continua-selected: #dfe6fb;
+  --continua-line: #e3e6ee;
+  --continua-border: #ccd2e0;
+  --continua-text: #1f2430;
+  --continua-text-soft: #3a4257;
+  --continua-muted: #5b6378;
+  --continua-faint: #8a91a3;
+  --continua-unavailable: #a2a8b8;
+  --continua-accent-text: #1d3fa8;
+  --continua-accent-fill: #1d3fa8;
+  --continua-accent-fill-hover: #2d52c8;
+  --continua-focus: #3d63dd;
+  --continua-green-text: #23874b;
+  --continua-orange-text: #b0661f;
+  --continua-red-text: #b42318;
+  --continua-shadow: 0 1px 3px rgba(20, 30, 60, 0.12);
+
+  color-scheme: light;
+}
+
+.site-body--continua.continua-dark {
+  --continua-page: #0f1117;
+  --continua-panel: #181b24;
+  --continua-side: #141720;
+  --continua-odd: #1b1f29;
+  --continua-hover: #232838;
+  --continua-selected: #263259;
+  --continua-line: #2a2f3d;
+  --continua-border: #394052;
+  --continua-text: #e4e7ef;
+  --continua-text-soft: #c4c9d6;
+  --continua-muted: #9aa1b3;
+  --continua-faint: #737a8c;
+  --continua-unavailable: #555b6b;
+  --continua-accent-text: #8fa9ff;
+  --continua-accent-fill: #3b5bd9;
+  --continua-accent-fill-hover: #4c6ce6;
+  --continua-focus: #7d97ff;
+  --continua-green-text: #5cc98a;
+  --continua-orange-text: #e59a52;
+  --continua-red-text: #ff8a7a;
+  --continua-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  color-scheme: dark;
+}
+
+/* The page doesn't scroll.  It's said on the html element too, as Ren makes the body's overflow visible
+   while a window's dragged. */
+html:has(> .site-body--continua) {
+  overflow: hidden;
+}
+
+.site-body--continua {
+  height: 100vh;
+  overflow: hidden;
+  background: var(--continua-page);
+  color: var(--continua-text);
+}
+
+.site-page--continua {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "breadcrumb breadcrumb"
+    "player player"
+    "library queue";
+  gap: 0.5rem;
+  height: 100vh;
+  padding: 0.5rem 0.75rem 0.75rem;
+  box-sizing: border-box;
+}
+
+.site-page--continua .site-breadcrumb {
+  grid-area: breadcrumb;
+  margin: 0;
+}
+
+.continua-dark .site-breadcrumb {
+  color: var(--continua-muted);
+}
+
+.continua-dark .site-breadcrumb__link {
+  color: var(--continua-accent-text);
+}
+
+.continua-dark .site-breadcrumb__current {
+  color: var(--continua-text);
+}
+
+.continua-layout__player {
+  grid-area: player;
+  min-width: 0;
+}
+
+.continua-layout__library {
+  grid-area: library;
+  min-width: 0;
+  min-height: 0;
+}
+
+.continua-layout__queue {
+  grid-area: queue;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Ren's visualisation wrappers fill their places. */
+.continua-layout__library > *,
+.continua-layout__queue > * {
+  height: 100%;
+}
+
+.continua-now-playing,
+.continua-library,
+.continua-queue {
+  box-sizing: border-box;
+  background: var(--continua-panel);
+  border-radius: 0.5rem;
+  box-shadow: var(--continua-shadow);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 60rem) {
+  html:has(> .site-body--continua) {
+    overflow: visible;
+  }
+
+  .site-body--continua {
+    height: auto;
+    overflow: auto;
+  }
+
+  .site-page--continua {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 70vh auto;
+    grid-template-areas: "breadcrumb" "player" "library" "queue";
+    height: auto;
+  }
+}
+
+/* ---- Buttons ---- */
+
+.continua-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+
+  /* Presses go to the button, so that one isn't lost if its icon changes during it. */
+  pointer-events: none;
+}
+
+.continua-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--continua-text-soft);
+  cursor: pointer;
+}
+
+.continua-icon-button:hover {
+  background: var(--continua-hover);
+  color: var(--continua-accent-text);
+}
+
+.continua-icon-button:focus-visible,
+.continua-button:focus-visible {
+  outline: 2px solid var(--continua-focus);
+  outline-offset: 1px;
+}
+
+.continua-icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+/* A blue circle, as the play buttons are. */
+.continua-icon-button--filled,
+.continua-icon-button--filled:disabled {
+  background: var(--continua-accent-fill);
+  color: #fff;
+}
+
+.continua-icon-button--filled:hover:not(:disabled) {
+  background: var(--continua-accent-fill-hover);
+  color: #fff;
+}
+
+.continua-icon-button--large {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.continua-icon-button--large .continua-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.continua-icon-button--small {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.continua-icon-button--small .continua-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.continua-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--continua-border);
+  border-radius: 0.35rem;
+  background: var(--continua-panel);
+  color: var(--continua-text);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.continua-button .continua-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.continua-button:hover {
+  border-color: var(--continua-focus);
+  color: var(--continua-accent-text);
+}
+
+.continua-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.continua-button--primary {
+  border-color: var(--continua-accent-fill);
+  background: var(--continua-accent-fill);
+  color: #fff;
+}
+
+.continua-button--primary:hover {
+  background: var(--continua-accent-fill-hover);
+  color: #fff;
+}
+
+.continua-button--wide {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.continua-button--attention {
+  border-color: var(--continua-orange-text);
+  color: var(--continua-orange-text);
+}
+
+.continua-toggle {
+  border-radius: 1rem;
+}
+
+.continua-toggle--on {
+  border-color: var(--continua-green-text);
+  background: #23874b;
+  color: #fff;
+}
+
+.continua-toggle--on:hover {
+  background: #2c9c58;
+  color: #fff;
+}
+
+/* ---- Now playing ---- */
+
+.continua-now-playing {
+  padding: 0.6rem 0.75rem 0.5rem;
+}
+
+.continua-now-playing__bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.continua-transport {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+
+.continua-now-playing__track {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.continua-now-playing__title {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-now-playing__subtitle,
+.continua-now-playing__next {
+  overflow: hidden;
+  color: var(--continua-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-now-playing__next {
+  color: var(--continua-green-text);
+  font-size: 0.8rem;
+}
+
+/* A line with nothing in it yet keeps its place, so that nothing below moves when it's filled. */
+.continua-now-playing__track > :empty::before,
+.continua-now-playing__readouts > :empty::before {
+  content: "\00a0";
+}
+
+.continua-now-playing__readouts {
+  flex: none;
+  min-width: 8rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.continua-now-playing__time {
+  font-size: 1rem;
+}
+
+.continua-now-playing__tempo {
+  color: var(--continua-muted);
+  font-size: 0.8rem;
+}
+
+.continua-now-playing__settings {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+
+/* The dark mode switch, Ren's toggle switch with a label. */
+.continua-dark-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0.25rem 0 0.5rem;
+  color: var(--continua-muted);
+  font-size: 0.8rem;
+}
+
+.continua-dark-mode .ren-toggle-switch:focus-visible {
+  outline: 2px solid var(--continua-focus);
+  outline-offset: 2px;
+  border-radius: 1rem;
+}
+
+.continua-volume-icon {
+  display: inline-flex;
+  margin-left: 0.5rem;
+  color: var(--continua-muted);
+}
+
+.continua-volume {
+  width: 6rem;
+}
+
+.continua-now-playing__overview,
+.continua-now-playing__detail {
+  display: block;
+  width: 100%;
+  border-radius: 0.25rem;
+}
+
+.continua-now-playing__overview {
+  height: 3rem;
+  margin-bottom: 0.35rem;
+  cursor: pointer;
+}
+
+.continua-now-playing__detail {
+  height: 5.5rem;
+}
+
+/* The handle along the bottom of the player, dragged to make the waveforms taller.  It's
+   invisible: only the pointer changes over it. */
+.continua-now-playing__resize {
+  height: 0.75rem;
+  margin: 0.15rem -0.75rem -0.5rem;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.continua-now-playing__resize:focus-visible {
+  outline: none;
+}
+
+/* ---- Library ---- */
+
+.continua-library {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+.continua-library__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 13rem;
+  flex: none;
+  padding: 0.75rem 0.6rem;
+  border-right: 1px solid var(--continua-line);
+  background: var(--continua-side);
+  overflow-y: auto;
+}
+
+.continua-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.continua-sources__heading {
+  margin: 0.5rem 0 0.2rem 0.4rem;
+  color: var(--continua-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.continua-sources__none {
+  margin: 0 0.4rem;
+  color: var(--continua-faint);
+  font-size: 0.8rem;
+}
+
+.continua-source {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.continua-source:hover {
+  background: var(--continua-hover);
+}
+
+.continua-source--selected {
+  background: var(--continua-selected);
+  color: var(--continua-accent-text);
+  font-weight: 600;
+}
+
+.continua-source--drop {
+  outline: 2px dashed var(--continua-focus);
+}
+
+.continua-source__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-source__count {
+  color: var(--continua-faint);
+  font-weight: normal;
+}
+
+.continua-library__side-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.continua-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.continua-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  font-size: 0.8rem;
+}
+
+.continua-folder__name {
+  flex: 1;
+  overflow: hidden;
+  color: var(--continua-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-background-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto;
+  color: var(--continua-muted);
+  font-size: 0.8rem;
+}
+
+.continua-status {
+  min-height: 2.2em;
+  color: var(--continua-muted);
+  font-size: 0.75rem;
+}
+
+.continua-library__main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.continua-library__top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem 0;
+}
+
+.continua-library__heading {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.continua-library__count {
+  color: var(--continua-faint);
+}
+
+.continua-library__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.continua-library__filters {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.continua-search {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--continua-border);
+  border-radius: 0.35rem;
+  background: var(--continua-panel);
+  color: var(--continua-text);
+  font: inherit;
+}
+
+.continua-genre {
+  max-width: 12rem;
+  padding: 0.4rem;
+  border: 1px solid var(--continua-border);
+  border-radius: 0.35rem;
+  background: var(--continua-panel);
+  color: var(--continua-text);
+  font: inherit;
+}
+
+.continua-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.continua-list:focus-visible {
+  outline: 2px solid var(--continua-focus);
+  outline-offset: -2px;
+}
+
+.continua-list__empty {
+  position: absolute;
+  top: 2rem;
+  left: 0;
+  right: 0;
+  max-width: 32rem;
+  margin: 0 auto;
+  color: var(--continua-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.continua-list__empty p {
+  margin-bottom: 0.75rem;
+}
+
+.continua-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 3fr) minmax(6rem, 2fr) minmax(6rem, 2fr) minmax(4rem, 1fr) 4.5rem 3.5rem 8.5rem;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.75rem;
+  box-sizing: border-box;
+}
+
+.continua-list .continua-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  cursor: default;
+}
+
+.continua-row--header {
+  border-bottom: 1px solid var(--continua-line);
+  color: var(--continua-muted);
+  font-size: 0.8rem;
+}
+
+.continua-row--odd {
+  background: var(--continua-odd);
+}
+
+.continua-list .continua-row:hover {
+  background: var(--continua-hover);
+}
+
+.continua-row--selected {
+  background: var(--continua-selected) !important;
+}
+
+.continua-row--playing {
+  color: var(--continua-accent-text);
+  font-weight: 600;
+}
+
+.continua-row--unavailable {
+  color: var(--continua-unavailable);
+}
+
+.continua-cell {
+  overflow: hidden;
+  padding-right: 0.5rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-cell--bpm,
+.continua-cell--duration {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.continua-cell--actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 0;
+  opacity: 0.55;
+}
+
+.continua-row:hover .continua-cell--actions,
+.continua-row--selected .continua-cell--actions,
+.continua-cell--actions:focus-within {
+  opacity: 1;
+}
+
+.continua-cell--actions .continua-icon-button {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.continua-cell--actions .continua-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.continua-header-cell {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.continua-header-cell.continua-cell--bpm,
+.continua-header-cell.continua-cell--duration {
+  text-align: right;
+}
+
+.continua-header-cell--sorted {
+  color: var(--continua-accent-text);
+  font-weight: 600;
+}
+
+.continua-unanalysed {
+  color: var(--continua-faint);
+  font-style: italic;
+}
+
+.continua-match {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.3rem;
+  border-radius: 50%;
+  background: #23874b;
+  vertical-align: middle;
+}
+
+/* ---- Queue ---- */
+
+.continua-queue {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.continua-queue__top {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.6rem 0.5rem 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--continua-line);
+}
+
+.continua-queue__heading {
+  flex: 1;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.continua-queue__list {
+  flex: 1;
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.continua-queue__item {
+  position: relative;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.35rem;
+}
+
+.continua-queue__item:hover {
+  background: var(--continua-hover);
+}
+
+.continua-queue__item--playing {
+  margin-bottom: 0.3rem;
+  background: var(--continua-selected);
+}
+
+.continua-queue__item--drop {
+  box-shadow: inset 0 2px 0 var(--continua-focus);
+}
+
+.continua-queue__label {
+  color: var(--continua-accent-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.continua-queue__title {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-queue__artist {
+  overflow: hidden;
+  color: var(--continua-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-queue__transition {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.15rem;
+  color: var(--continua-faint);
+  font-size: 0.72rem;
+}
+
+.continua-queue__transition .continua-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.continua-queue__transition--beatmix {
+  color: var(--continua-green-text);
+}
+
+.continua-queue__transition--echo,
+.continua-queue__transition--brake,
+.continua-queue__transition--fallback {
+  color: var(--continua-orange-text);
+}
+
+.continua-queue__buttons {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.1rem;
+  opacity: 0.6;
+}
+
+.continua-queue__item:hover .continua-queue__buttons,
+.continua-queue__buttons:focus-within {
+  opacity: 1;
+}
+
+.continua-queue__none {
+  padding: 0.75rem 0.5rem;
+  color: var(--continua-faint);
+  font-size: 0.8rem;
+}
+
+/* ---- Ren's menus and popup windows ---- */
+
+/* Ren's own are white, with text in the page's colour, which is light in dark mode. */
+.continua-dark :is(.ren-context-menu, .ren-report-popup-window) {
+  background: var(--continua-panel);
+  color: var(--continua-text);
+}
+
+.continua-dark .ren-context-menu {
+  border-color: var(--continua-border);
+}
+
+.continua-dark .ren-context-menu__title-bar {
+  border-bottom-color: var(--continua-border);
+  background: var(--continua-hover);
+  box-shadow: none;
+}
+
+.continua-dark .ren-context-menu__section-heading {
+  color: var(--continua-green-text);
+}
+
+.continua-dark .ren-context-menu__item--separator {
+  border-top-color: var(--continua-border);
+}
+
+.continua-dark .ren-report-popup-window {
+  box-shadow: 0 0 0 1px var(--continua-border), 2px 2px 13px 1px rgba(0, 0, 0, 0.6);
+}
+
+.continua-dark .ren-report-popup-window__content {
+  background-color: var(--continua-panel);
+}
+
+.continua-dark .ren-popup-message__button {
+  border-color: var(--continua-border);
+  background-color: var(--continua-hover);
+  color: var(--continua-text);
+}
+
+.continua-dark .ren-popup-message__button:hover {
+  border-color: var(--continua-focus);
+}
+
+/* The error in the window that asks for a playlist's name, whose colour Ren sets inline. */
+.continua-dark .ren-text-editor-popup__error {
+  color: var(--continua-red-text) !important;
+}
+
+/* A minimised window is only its title bar, which stands above the window's own top. */
+.ren-report-popup-window--minimised:is(.continua-analysis-window, .continua-tests-window) {
+  height: 0 !important;
+}
+
+.ren-report-popup-window--minimised:is(.continua-analysis-window, .continua-tests-window) > .ren-report-popup-window__content-container {
+  display: none;
+}
+
+/* ---- Analysis window ---- */
+
+/* The contents fill the window, so that the waveform takes what the controls leave. */
+.continua-analysis-window > .ren-report-popup-window__content-container {
+  height: 100%;
+}
+
+.continua-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.5rem;
+  box-sizing: border-box;
+  background: var(--continua-panel);
+  color: var(--continua-text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+}
+
+.continua-analysis__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  color: var(--continua-text-soft);
+}
+
+.continua-analysis__corrected {
+  color: var(--continua-green-text);
+}
+
+.continua-analysis__failure,
+.continua-analysis__warning {
+  color: var(--continua-red-text);
+}
+
+.continua-analysis__canvas {
+  flex: 1;
+  width: 100%;
+  min-height: 8rem;
+  border-radius: 0.25rem;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.continua-analysis__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.continua-analysis__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.continua-analysis__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.continua-analysis__shift {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.4rem;
+  padding: 0.1rem 0.1rem 0.1rem 0.5rem;
+  border: 1px solid var(--continua-line);
+  border-radius: 1rem;
+}
+
+.continua-analysis__shift-label {
+  margin-right: 0.15rem;
+}
+
+/* ---- Test cases window ---- */
+
+.continua-tests {
+  padding: 0.5rem;
+  min-height: 100%;
+  box-sizing: border-box;
+  background: var(--continua-panel);
+  color: var(--continua-text);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 0.85rem;
+}
+
+.continua-tests__top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.continua-tests__summary {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.continua-tests__listen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--continua-line);
+  border-radius: 4px;
+}
+
+/* On a line of its own, and only ever one line, so that the bar's height doesn't change. */
+.continua-tests__listen-title {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.continua-tests__controls {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.continua-tests__controls:disabled {
+  color: var(--continua-faint);
+}
+
+.continua-tests__listen-hint {
+  color: var(--continua-muted);
+}
+
+.continua-tests__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.continua-tests__help {
+  margin: 0.5rem 0;
+  color: var(--continua-muted);
+}
+
+.continua-tests__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.continua-tests__table :is(th, td) {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--continua-line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.continua-tests__table td:first-child {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.continua-tests__passed td:nth-last-child(2) {
+  color: var(--continua-green-text);
+  font-weight: 600;
+}
+
+.continua-tests__failed td:nth-last-child(2) {
+  color: var(--continua-red-text);
+  font-weight: 600;
+}
+
+.continua-tests__buttons {
+  display: flex;
+}
+
+.continua-tests__none {
+  color: var(--continua-faint);
+  white-space: normal !important;
+}

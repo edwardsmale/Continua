@@ -1,8 +1,8 @@
 /**
- * Temper's audio analysis: a port of the BeatMap code (BeatMap.Core and the Bo FFT) to
+ * Continua's audio analysis: a port of the BeatMap code (BeatMap.Core and the Bo FFT) to
  * JavaScript, from a track's samples (44.1 kHz, stereo) to its beats, downbeats, phrases and
  * mix points, with a small overview of its waveform to draw.  It runs on a worker
- * (temper-analysis-worker.js), and doesn't touch the page, so the tests can run it too.
+ * (continua-analysis-worker.js), and doesn't touch the page, so the tests can run it too.
  *
  * Positions inside are in slices of SLICE_LENGTH samples, as in BeatMap; the result gives them in
  * seconds.  The stages, named as BeatMap's classes are:
@@ -3375,7 +3375,7 @@
         return analysis;
     };
 
-    root.TemperAnalysis = {
+    root.ContinuaAnalysis = {
         VERSION,
         SAMPLE_RATE,
         analyse,

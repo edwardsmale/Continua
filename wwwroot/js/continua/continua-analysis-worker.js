@@ -1,9 +1,9 @@
 /**
- * Runs Temper's analysis (temper-analysis.js) off the page.  It's sent { id, left, right, tagBpm },
+ * Runs Continua's analysis (continua-analysis.js) off the page.  It's sent { id, left, right, tagBpm },
  * the channels as Float32Arrays at 44.1 kHz, and posts back { id, progress } as it goes, and then
  * { id, result } or { id, error }.
  */
-importScripts("temper-analysis.js");
+importScripts("continua-analysis.js");
 
 self.onmessage = (event) => {
 
@@ -13,7 +13,7 @@ self.onmessage = (event) => {
 
         let lastProgress = 0;
 
-        const result = self.TemperAnalysis.analyse(left, right, {
+        const result = self.ContinuaAnalysis.analyse(left, right, {
             tagBpm,
             progress: (fraction) => {
 

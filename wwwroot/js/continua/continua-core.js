@@ -1,14 +1,14 @@
 /**
- * Temper's core, under window.Temper:
+ * Continua's core, under window.Continua:
  *
- * - Temper.Events, its messages on Ren's message bus: the library, an analysis, the queue, the
+ * - Continua.Events, its messages on Ren's message bus: the library, an analysis, the queue, the
  *   playlists or the player's state has changed, or the background analysis has moved on.
- * - Temper.Store, the browser's IndexedDB database it keeps everything in, so that nothing is
+ * - Continua.Store, the browser's IndexedDB database it keeps everything in, so that nothing is
  *   worked out twice: the music folders (their handles), the tracks' tags, their analyses (beats,
  *   downbeats, phrases, mix points and waveform), the playlists, the test cases and the settings.
- * - Temper.Tags, which reads the title, artist, album, genre, BPM and so on from MP3 (ID3), M4A
+ * - Continua.Tags, which reads the title, artist, album, genre, BPM and so on from MP3 (ID3), M4A
  *   (MP4), FLAC and Ogg files.
- * - Temper.Library, the music folders on this computer, and the tracks found in them, which it
+ * - Continua.Library, the music folders on this computer, and the tracks found in them, which it
  *   reads with the File System Access API (or, where the browser hasn't got it, from folders
  *   chosen each visit), and the background analysis of the tracks.
  *
@@ -19,7 +19,7 @@
 
     "use strict";
 
-    const Temper = window.Temper = window.Temper || {};
+    const Continua = window.Continua = window.Continua || {};
 
     // -------------------------------------------------------------------------------------------
     // Events
@@ -30,27 +30,27 @@
     // playlists have changed; the player has started, stopped, paused or begun a mix; the test
     // cases have changed.
     const EVENTS = {
-        temperLibraryChanged: Ren.MessageBus.createMessageType([]),
-        temperTrackAnalysed: Ren.MessageBus.createMessageType(["trackId"]),
-        temperAnalysisProgress: Ren.MessageBus.createMessageType(["status"]),
-        temperQueueChanged: Ren.MessageBus.createMessageType([]),
-        temperPlaylistsChanged: Ren.MessageBus.createMessageType([]),
-        temperPlayerChanged: Ren.MessageBus.createMessageType([]),
-        temperTestCasesChanged: Ren.MessageBus.createMessageType([])
+        continuaLibraryChanged: Ren.MessageBus.createMessageType([]),
+        continuaTrackAnalysed: Ren.MessageBus.createMessageType(["trackId"]),
+        continuaAnalysisProgress: Ren.MessageBus.createMessageType(["status"]),
+        continuaQueueChanged: Ren.MessageBus.createMessageType([]),
+        continuaPlaylistsChanged: Ren.MessageBus.createMessageType([]),
+        continuaPlayerChanged: Ren.MessageBus.createMessageType([]),
+        continuaTestCasesChanged: Ren.MessageBus.createMessageType([])
     };
 
     Object.assign(Ren.Messages.Events, EVENTS);
     Ren.MessageBus.populateMessageNames(EVENTS);
 
-    Temper.Events = Ren.Messages.Events;
+    Continua.Events = Ren.Messages.Events;
 
     // -------------------------------------------------------------------------------------------
     // Store
     // -------------------------------------------------------------------------------------------
 
-    Temper.Store = (() => {
+    Continua.Store = (() => {
 
-        const DATABASE_NAME = "Temper";
+        const DATABASE_NAME = "Continua";
         const DATABASE_VERSION = 1;
 
         let opening = null;
@@ -132,7 +132,7 @@
     // Tags
     // -------------------------------------------------------------------------------------------
 
-    Temper.Tags = (() => {
+    Continua.Tags = (() => {
 
         // The ID3v1 genres, by number, for ID3v2 genres such as "(17)" and MP4's gnre.
         const GENRES = ("Blues,Classic Rock,Country,Dance,Disco,Funk,Grunge,Hip-Hop,Jazz,Metal,New Age," +
@@ -547,7 +547,7 @@
             }
             catch (error) {
 
-                console.warn("Temper couldn't read the tags of " + path, error);
+                console.warn("Continua couldn't read the tags of " + path, error);
             }
 
             const parts = path.split("/");
@@ -573,7 +573,7 @@
     // Library
     // -------------------------------------------------------------------------------------------
 
-    Temper.Library = (() => {
+    Continua.Library = (() => {
 
         const AUDIO_EXTENSIONS = ["mp3", "m4a", "mp4", "aac", "flac", "wav", "ogg", "oga", "opus", "webm", "m4b", "aif", "aiff"];
 
@@ -628,7 +628,7 @@
                 return () => {
 
                     clearTimeout(timer);
-                    timer = setTimeout(() => Temper.Events.temperLibraryChanged.notify(), 300);
+                    timer = setTimeout(() => Continua.Events.continuaLibraryChanged.notify(), 300);
                 };
             })();
 
@@ -647,7 +647,7 @@
 
             if (existing && existing.stamp === stamp) return;
 
-            const tags = await Temper.Tags.read(file, path);
+            const tags = await Continua.Tags.read(file, path);
 
             const track = {
                 ...existing,
@@ -669,7 +669,7 @@
 
             if (changed.length >= 50) {
 
-                await Temper.Store.putAll("tracks", changed.splice(0));
+                await Continua.Store.putAll("tracks", changed.splice(0));
                 notifyChanged();
             }
         };
@@ -692,7 +692,7 @@
                     }
                     catch (error) {
 
-                        console.warn("Temper couldn't read " + path, error);
+                        console.warn("Continua couldn't read " + path, error);
                     }
                 }
             }
@@ -709,8 +709,8 @@
 
             if (missing.length) {
 
-                await Temper.Store.removeAll("tracks", missing);
-                await Temper.Store.removeAll("analyses", missing);
+                await Continua.Store.removeAll("tracks", missing);
+                await Continua.Store.removeAll("analyses", missing);
             }
         };
 
@@ -719,10 +719,10 @@
             const found = new Set();
             const changed = [];
 
-            Temper.Events.temperAnalysisProgress.notify({ text: "Reading " + folder.name + "…" });
+            Continua.Events.continuaAnalysisProgress.notify({ text: "Reading " + folder.name + "…" });
 
             await scanDirectory(folder, folder.handle, "", found, changed);
-            await Temper.Store.putAll("tracks", changed);
+            await Continua.Store.putAll("tracks", changed);
             await removeMissing(folder, found);
         };
 
@@ -750,7 +750,7 @@
 
                 isScanning = false;
                 notifyChanged();
-                Temper.Analyser.start();
+                Continua.Analyser.start();
             }
         };
 
@@ -783,7 +783,7 @@
 
                 try {
 
-                    handle = await window.showDirectoryPicker({ id: "temper-music", mode: "read" });
+                    handle = await window.showDirectoryPicker({ id: "continua-music", mode: "read" });
                 }
                 catch (error) {
 
@@ -805,7 +805,7 @@
 
                 const folder = { name: handle.name, handle };
 
-                folder.id = await Temper.Store.put("folders", folder);
+                folder.id = await Continua.Store.put("folders", folder);
                 folders.push(folder);
 
                 isScanning = true;
@@ -818,7 +818,7 @@
 
                     isScanning = false;
                     notifyChanged();
-                    Temper.Analyser.start();
+                    Continua.Analyser.start();
                 }
 
                 return;
@@ -844,7 +844,7 @@
                 if (!folder) {
 
                     folder = { name, handle: null };
-                    folder.id = await Temper.Store.put("folders", folder);
+                    folder.id = await Continua.Store.put("folders", folder);
                     folders.push(folder);
                 }
 
@@ -858,11 +858,11 @@
                     await addFoundTrack(folder, path, file, file, found, changed);
                 }
 
-                await Temper.Store.putAll("tracks", changed);
+                await Continua.Store.putAll("tracks", changed);
                 await removeMissing(folder, found);
 
                 notifyChanged();
-                Temper.Analyser.start();
+                Continua.Analyser.start();
             });
 
             input.click();
@@ -880,9 +880,9 @@
 
             ids.forEach(id => { tracks.delete(id); fileSources.delete(id); });
 
-            await Temper.Store.remove("folders", folderId);
-            await Temper.Store.removeAll("tracks", ids);
-            await Temper.Store.removeAll("analyses", ids);
+            await Continua.Store.remove("folders", folderId);
+            await Continua.Store.removeAll("tracks", ids);
+            await Continua.Store.removeAll("analyses", ids);
 
             notifyChanged();
         };
@@ -897,7 +897,7 @@
             if (!track) return;
 
             Object.assign(track, changes);
-            await Temper.Store.put("tracks", track);
+            await Continua.Store.put("tracks", track);
             notifyChanged();
         };
 
@@ -906,9 +906,9 @@
          */
         const load = async () => {
 
-            folders = await Temper.Store.getAll("folders");
+            folders = await Continua.Store.getAll("folders");
 
-            for (const track of await Temper.Store.getAll("tracks")) tracks.set(track.id, track);
+            for (const track of await Continua.Store.getAll("tracks")) tracks.set(track.id, track);
 
             foldersNeedingPermission = [];
 
@@ -920,7 +920,7 @@
                 }
             }
 
-            Temper.Events.temperLibraryChanged.notify();
+            Continua.Events.continuaLibraryChanged.notify();
 
             await rescan();
         };
@@ -950,7 +950,7 @@
      * Decodes tracks into AudioBuffers, at 44.1 kHz (the rate both the analysis and the player
      * work at), keeping the few most recently used, as each is tens of megabytes.
      */
-    Temper.Decoder = (() => {
+    Continua.Decoder = (() => {
 
         const CACHE_SIZE = 4;
 
@@ -960,10 +960,10 @@
         let context = null;
 
         // Decoding works on a context that hasn't been allowed to play yet, so one is made for
-        // it at once, at the rate the player uses (see Temper.Player).
+        // it at once, at the rate the player uses (see Continua.Player).
         const getContext = () => {
 
-            context ??= Temper.Player.getContext();
+            context ??= Continua.Player.getContext();
 
             return context;
         };
@@ -999,7 +999,7 @@
 
                 try {
 
-                    const file = await Temper.Library.getFile(trackId);
+                    const file = await Continua.Library.getFile(trackId);
                     const data = await file.arrayBuffer();
                     const buffer = await getContext().decodeAudioData(data);
 
@@ -1033,11 +1033,11 @@
      * stored, and isn't redone unless the file changes, the analysis is improved (its VERSION goes
      * up) or it's asked to be.
      */
-    Temper.Analyser = (() => {
+    Continua.Analyser = (() => {
 
-        const WORKER_URL = "/js/temper/temper-analysis-worker.js";
+        const WORKER_URL = "/js/continua/continua-analysis-worker.js";
 
-        // The analysis's version, which must match temper-analysis.js's VERSION.  The page
+        // The analysis's version, which must match continua-analysis.js's VERSION.  The page
         // doesn't load that script, so it's repeated here.
         const VERSION = 12;
 
@@ -1104,8 +1104,8 @@
 
             if (analyses.has(trackId)) return analyses.get(trackId);
 
-            const track = Temper.Library.getTrack(trackId);
-            const analysis = await Temper.Store.get("analyses", trackId);
+            const track = Continua.Library.getTrack(trackId);
+            const analysis = await Continua.Store.get("analyses", trackId);
 
             if (!analysis || !track || analysis.stamp !== track.stamp || (analysis.version !== VERSION && !analysis.corrected)) return null;
 
@@ -1121,15 +1121,15 @@
 
         const store = async (trackId, analysis) => {
 
-            const track = Temper.Library.getTrack(trackId);
+            const track = Continua.Library.getTrack(trackId);
 
             analysis.trackId = trackId;
             analysis.stamp = track?.stamp;
 
             analyses.set(trackId, analysis);
-            await Temper.Store.put("analyses", analysis);
+            await Continua.Store.put("analyses", analysis);
 
-            await Temper.Library.updateTrack(trackId, {
+            await Continua.Library.updateTrack(trackId, {
                 analysedVersion: analysis.version,
                 bpm: analysis.bpm,
                 duration: analysis.duration,
@@ -1137,7 +1137,7 @@
                 analysisFailed: !analysis.beats.length
             });
 
-            Temper.Events.temperTrackAnalysed.notify(trackId);
+            Continua.Events.continuaTrackAnalysed.notify(trackId);
         };
 
         /**
@@ -1145,8 +1145,8 @@
          */
         const analyseNow = async (trackId, onProgress, keepAudio) => {
 
-            const track = Temper.Library.getTrack(trackId);
-            const buffer = await Temper.Decoder.decode(trackId, { keep: keepAudio !== false });
+            const track = Continua.Library.getTrack(trackId);
+            const buffer = await Continua.Decoder.decode(trackId, { keep: keepAudio !== false });
 
             onProgress?.(0);
 
@@ -1185,7 +1185,7 @@
             return requested.get(trackId).promise;
         };
 
-        const status = (text, fraction) => Temper.Events.temperAnalysisProgress.notify({ text, fraction, trackId: currentTrackId });
+        const status = (text, fraction) => Continua.Events.continuaAnalysisProgress.notify({ text, fraction, trackId: currentTrackId });
 
         const takeNextTrackId = () => {
 
@@ -1193,7 +1193,7 @@
 
                 const trackId = priority.shift();
 
-                if (Temper.Library.isAvailable(trackId)) return trackId;
+                if (Continua.Library.isAvailable(trackId)) return trackId;
 
                 requested.get(trackId)?.reject(new Error("This track's folder isn't connected."));
                 requested.delete(trackId);
@@ -1201,7 +1201,7 @@
 
             if (!isBackgroundEnabled) return null;
 
-            const next = Temper.Library.getTracks().find(track => needsAnalysis(track) && Temper.Library.isAvailable(track.id));
+            const next = Continua.Library.getTracks().find(track => needsAnalysis(track) && Continua.Library.isAvailable(track.id));
 
             return next ? next.id : null;
         };
@@ -1226,8 +1226,8 @@
 
                     currentTrackId = trackId;
 
-                    const track = Temper.Library.getTrack(trackId);
-                    const remaining = Temper.Library.getTracks().filter(needsAnalysis).length;
+                    const track = Continua.Library.getTrack(trackId);
+                    const remaining = Continua.Library.getTracks().filter(needsAnalysis).length;
                     const label = "Analysing " + (track?.title || "track") + (remaining > 1 ? " (" + remaining + " to go)" : "");
 
                     try {
@@ -1237,15 +1237,15 @@
 
                         // One corrected by hand is kept though it's from an older version, so it's done too: it would
                         // be the next to analyse for ever otherwise, and those after it would never be reached.
-                        if (existing && needsAnalysis(track)) await Temper.Library.updateTrack(trackId, { analysedVersion: VERSION });
+                        if (existing && needsAnalysis(track)) await Continua.Library.updateTrack(trackId, { analysedVersion: VERSION });
 
                         requested.get(trackId)?.resolve(analysis);
                     }
                     catch (error) {
 
-                        console.warn("Temper couldn't analyse " + (track?.path || trackId), error);
+                        console.warn("Continua couldn't analyse " + (track?.path || trackId), error);
 
-                        await Temper.Library.updateTrack(trackId, { analysisFailed: true });
+                        await Continua.Library.updateTrack(trackId, { analysisFailed: true });
 
                         requested.get(trackId)?.reject(error);
                     }
@@ -1286,7 +1286,7 @@
         const setBackgroundEnabled = (enabled) => {
 
             isBackgroundEnabled = enabled;
-            Temper.Store.setSetting("backgroundAnalysis", enabled);
+            Continua.Store.setSetting("backgroundAnalysis", enabled);
 
             if (enabled) start();
         };
@@ -1295,7 +1295,7 @@
 
         const load = async () => {
 
-            isBackgroundEnabled = await Temper.Store.getSetting("backgroundAnalysis", true);
+            isBackgroundEnabled = await Continua.Store.getSetting("backgroundAnalysis", true);
         };
 
         return {
@@ -1317,15 +1317,15 @@
     // Playlists
     // -------------------------------------------------------------------------------------------
 
-    Temper.Playlists = (() => {
+    Continua.Playlists = (() => {
 
         let playlists = [];
 
-        const changed = () => Temper.Events.temperPlaylistsChanged.notify();
+        const changed = () => Continua.Events.continuaPlaylistsChanged.notify();
 
         const load = async () => {
 
-            playlists = await Temper.Store.getAll("playlists");
+            playlists = await Continua.Store.getAll("playlists");
             changed();
         };
 
@@ -1337,7 +1337,7 @@
 
             const playlist = { name, trackIds: trackIds || [], createdOn: Date.now() };
 
-            playlist.id = await Temper.Store.put("playlists", playlist);
+            playlist.id = await Continua.Store.put("playlists", playlist);
             playlists.push(playlist);
             changed();
 
@@ -1346,7 +1346,7 @@
 
         const save = async (playlist) => {
 
-            await Temper.Store.put("playlists", playlist);
+            await Continua.Store.put("playlists", playlist);
             changed();
         };
 
@@ -1387,7 +1387,7 @@
         const remove = async (id) => {
 
             playlists = playlists.filter(playlist => playlist.id !== id);
-            await Temper.Store.remove("playlists", id);
+            await Continua.Store.remove("playlists", id);
             changed();
         };
 
@@ -1407,7 +1407,7 @@
      * A test case can be marked as verified (its verifiedOn is when, or null): the whole track has
      * been listened to with the corrected beats, and they're right.
      */
-    Temper.TestCases = (() => {
+    Continua.TestCases = (() => {
 
         // A beat found within this of where it should be is right: the 3 slices of BeatMap's
         // tests.
@@ -1422,9 +1422,9 @@
         const SHORTEST_MIX = 16;
         const LATEST_MIX_IN_END = 192;
 
-        const changed = () => Temper.Events.temperTestCasesChanged.notify();
+        const changed = () => Continua.Events.continuaTestCasesChanged.notify();
 
-        const getAll = () => Temper.Store.getAll("testCases");
+        const getAll = () => Continua.Store.getAll("testCases");
 
         const expectedFrom = (analysis) => ({
             bpm: analysis.bpm,
@@ -1437,14 +1437,14 @@
 
         const add = async (trackId, analysis) => {
 
-            const track = Temper.Library.getTrack(trackId);
+            const track = Continua.Library.getTrack(trackId);
             const expected = expectedFrom(analysis);
-            const existing = await Temper.Store.get("testCases", trackId);
+            const existing = await Continua.Store.get("testCases", trackId);
 
             // Still verified only if nothing has changed since it was listened to.
             const isUnchanged = !!existing && JSON.stringify(existing.expected) === JSON.stringify(expected);
 
-            await Temper.Store.put("testCases", {
+            await Continua.Store.put("testCases", {
                 trackId,
                 title: track?.title || "",
                 artist: track?.artist || "",
@@ -1462,17 +1462,17 @@
          */
         const setVerified = async (trackId, isVerified) => {
 
-            const testCase = await Temper.Store.get("testCases", trackId);
+            const testCase = await Continua.Store.get("testCases", trackId);
 
             if (!testCase) return;
 
-            await Temper.Store.put("testCases", { ...testCase, verifiedOn: isVerified ? Date.now() : null });
+            await Continua.Store.put("testCases", { ...testCase, verifiedOn: isVerified ? Date.now() : null });
             changed();
         };
 
         const remove = async (trackId) => {
 
-            await Temper.Store.remove("testCases", trackId);
+            await Continua.Store.remove("testCases", trackId);
             changed();
         };
 
@@ -1578,7 +1578,7 @@
 
                 if (trackIds && !trackIds.includes(testCase.trackId)) continue;
 
-                if (!Temper.Library.isAvailable(testCase.trackId)) {
+                if (!Continua.Library.isAvailable(testCase.trackId)) {
 
                     onResult(testCase, null, "The track's folder isn't connected");
                     continue;
@@ -1586,12 +1586,12 @@
 
                 try {
 
-                    const buffer = await Temper.Decoder.decode(testCase.trackId);
-                    const track = Temper.Library.getTrack(testCase.trackId);
+                    const buffer = await Continua.Decoder.decode(testCase.trackId);
+                    const track = Continua.Library.getTrack(testCase.trackId);
                     const actual = await new Promise((resolve, reject) => {
 
-                        // As Temper.Analyser does, but without storing the analysis.
-                        const worker = new Worker("/js/temper/temper-analysis-worker.js");
+                        // As Continua.Analyser does, but without storing the analysis.
+                        const worker = new Worker("/js/continua/continua-analysis-worker.js");
                         const left = buffer.getChannelData(0).slice();
                         const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).slice() : null;
 
@@ -1617,7 +1617,7 @@
             }
         };
 
-        const exportJson = async () => JSON.stringify({ format: "TemperTestCases", version: 1, testCases: await getAll() }, null, 1);
+        const exportJson = async () => JSON.stringify({ format: "ContinuaTestCases", version: 1, testCases: await getAll() }, null, 1);
 
         /**
          * Imports test cases exported from here or another computer, matching each to a track in
@@ -1629,16 +1629,16 @@
 
             const data = JSON.parse(json);
 
-            if (data.format !== "TemperTestCases") throw new Error("That isn't a file of Temper test cases.");
+            if (data.format !== "ContinuaTestCases") throw new Error("That isn't a file of Continua test cases.");
 
             let imported = 0;
             let unmatched = 0;
 
             for (const testCase of data.testCases) {
 
-                let track = Temper.Library.getTrack(testCase.trackId);
+                let track = Continua.Library.getTrack(testCase.trackId);
 
-                track ??= Temper.Library.getTracks().find(item =>
+                track ??= Continua.Library.getTracks().find(item =>
                     item.title === testCase.title && item.artist === testCase.artist &&
                     (!item.duration || !testCase.duration || Math.abs(item.duration - testCase.duration) < 2));
 
@@ -1648,7 +1648,7 @@
                     continue;
                 }
 
-                await Temper.Store.put("testCases", { ...testCase, trackId: track.id });
+                await Continua.Store.put("testCases", { ...testCase, trackId: track.id });
                 imported++;
             }
 
@@ -1668,23 +1668,23 @@
      * Loads everything stored, then reads the music folders for changes, and starts the
      * background analysis.  Called once the page's visualisations exist.
      */
-    Temper.start = async () => {
+    Continua.start = async () => {
 
-        if (Temper.started) return;
+        if (Continua.started) return;
 
-        Temper.started = true;
+        Continua.started = true;
 
         try {
 
-            await Temper.Analyser.load();
-            await Temper.Playlists.load();
-            await Temper.Player.load();
-            await Temper.Library.load();
+            await Continua.Analyser.load();
+            await Continua.Playlists.load();
+            await Continua.Player.load();
+            await Continua.Library.load();
         }
         catch (error) {
 
             console.error(error);
-            Ren.PopupErrorMessage("Temper couldn't load its library.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Temper" });
+            Ren.PopupErrorMessage("Continua couldn't load its library.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Continua" });
         }
     };
 })();

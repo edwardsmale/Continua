@@ -1,14 +1,14 @@
 /**
- * Temper's page, as Ren visualisations, laid out by the report (Reports/Temper.json):
+ * Continua's page, as Ren visualisations, laid out by the report (Reports/Continua.json):
  *
- * - TemperNowPlaying, the player across the top: the playing track, its buttons (previous,
+ * - ContinuaNowPlaying, the player across the top: the playing track, its buttons (previous,
  *   play/pause, next, mix in the next track now), its waveform, coloured by phrase, with a close-up
  *   of the beats around the playhead (and of the incoming track's, during a mix), the volume, and
  *   the switches for auto-mixing.
- * - TemperLibrary, the music library: the folders and playlists down the side, and the tracks,
+ * - ContinuaLibrary, the music library: the folders and playlists down the side, and the tracks,
  *   searchable (by title, artist, album or genre, or by BPM, as 120-128) and sortable, each with
  *   buttons to play it now, mix it in now, play it next, or add it to the end of the queue.
- * - TemperQueue, what's playing next, each with the transition into it: a beat-matched mix where
+ * - ContinuaQueue, what's playing next, each with the transition into it: a beat-matched mix where
  *   the tracks allow, otherwise an echo, a brake or a fade.
  *
  * And two windows, opened from the player's buttons:
@@ -22,7 +22,7 @@
 
     "use strict";
 
-    const Temper = window.Temper;
+    const Continua = window.Continua;
 
     // -------------------------------------------------------------------------------------------
     // Helpers
@@ -90,7 +90,7 @@
 
         const filled = FILLED_ICONS.includes(name);
 
-        return `<svg class="temper-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}/></svg>`;
+        return `<svg class="continua-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}/></svg>`;
     };
 
     /**
@@ -98,7 +98,7 @@
      */
     const iconButton = (name, title, onClick, extraClass) => h("button", {
         type: "button",
-        class: "temper-icon-button" + (extraClass ? " " + extraClass : ""),
+        class: "continua-icon-button" + (extraClass ? " " + extraClass : ""),
         title,
         "aria-label": title,
         html: icon(name),
@@ -127,7 +127,7 @@
 
     const textButton = (text, onClick, extraClass, title) => h("button", {
         type: "button",
-        class: "temper-button" + (extraClass ? " " + extraClass : ""),
+        class: "continua-button" + (extraClass ? " " + extraClass : ""),
         title,
         onClick
     }, text);
@@ -157,13 +157,13 @@
         preparing: "Preparing the mix…"
     };
 
-    const showError = (error) => Ren.PopupErrorMessage(Ren.HtmlUtils.escapeHtml(error?.message || String(error)), { title: "Temper" });
+    const showError = (error) => Ren.PopupErrorMessage(Ren.HtmlUtils.escapeHtml(error?.message || String(error)), { title: "Continua" });
 
     // -------------------------------------------------------------------------------------------
     // Waveforms
     // -------------------------------------------------------------------------------------------
 
-    // The waveforms' colours, light and dark (as temper.css's, with temper-dark on the body).
+    // The waveforms' colours, light and dark (as continua.css's, with continua-dark on the body).
     const PALETTES = {
         light: {
             background: "#f4f5f8", noAnalysis: "#9aa1b1", phrases: ["#eef1f9", "#e4e9f7"],
@@ -183,7 +183,7 @@
         }
     };
 
-    const isDarkMode = () => document.body.classList.contains("temper-dark");
+    const isDarkMode = () => document.body.classList.contains("continua-dark");
 
     const getPalette = () => isDarkMode() ? PALETTES.dark : PALETTES.light;
 
@@ -399,28 +399,28 @@
 
     const createNowPlaying = () => {
 
-        const element = h("section", { class: "temper-now-playing", "aria-label": "Now playing" });
+        const element = h("section", { class: "continua-now-playing", "aria-label": "Now playing" });
 
-        const playButton = iconButton("play", "Play", () => Temper.Player.togglePause(), "temper-icon-button--filled temper-icon-button--large");
+        const playButton = iconButton("play", "Play", () => Continua.Player.togglePause(), "continua-icon-button--filled continua-icon-button--large");
         const mixButton = iconButton("mixNow", "Mix in the next track now", () => {
 
-            const queue = Temper.Player.getState().queue;
+            const queue = Continua.Player.getState().queue;
 
-            if (queue.length) Temper.Player.mixNow(queue[0]).catch(showError);
+            if (queue.length) Continua.Player.mixNow(queue[0]).catch(showError);
         });
 
-        const title = h("div", { class: "temper-now-playing__title" });
-        const subtitle = h("div", { class: "temper-now-playing__subtitle" });
-        const nextLine = h("div", { class: "temper-now-playing__next" });
-        const time = h("div", { class: "temper-now-playing__time" });
-        const tempo = h("div", { class: "temper-now-playing__tempo", title: "The tempo it's playing at" });
+        const title = h("div", { class: "continua-now-playing__title" });
+        const subtitle = h("div", { class: "continua-now-playing__subtitle" });
+        const nextLine = h("div", { class: "continua-now-playing__next" });
+        const time = h("div", { class: "continua-now-playing__time" });
+        const tempo = h("div", { class: "continua-now-playing__tempo", title: "The tempo it's playing at" });
 
-        const autoMixButton = textButton("Auto-mix", () => Temper.Player.setAutoMix(!Temper.Player.getState().autoMix), "temper-toggle",
+        const autoMixButton = textButton("Auto-mix", () => Continua.Player.setAutoMix(!Continua.Player.getState().autoMix), "continua-toggle",
             "Beat-match each track into the next where they can be mixed");
 
         const volume = h("input", {
-            type: "range", min: "0", max: "1", step: "0.01", class: "temper-volume", title: "Volume", "aria-label": "Volume",
-            onInput: () => Temper.Player.setVolume(+volume.value)
+            type: "range", min: "0", max: "1", step: "0.01", class: "continua-volume", title: "Volume", "aria-label": "Volume",
+            onInput: () => Continua.Player.setVolume(+volume.value)
         });
 
         // Dark mode, a Ren toggle switch, kept in the browser, and following the computer's own
@@ -430,21 +430,21 @@
 
         const setDarkMode = (dark, save) => {
 
-            document.body.classList.toggle("temper-dark", dark);
+            document.body.classList.toggle("continua-dark", dark);
             darkModeSwitch.setValue(dark);
             darkModeSwitch.element.setAttribute("aria-checked", dark ? "true" : "false");
 
-            if (save) Temper.Store.setSetting("darkMode", dark);
+            if (save) Continua.Store.setSetting("darkMode", dark);
 
             // The waveforms are redrawn in the new colours.
-            Temper.Events.temperPlayerChanged.notify();
+            Continua.Events.continuaPlayerChanged.notify();
         };
 
         darkModeSwitch.onClick(() => setDarkMode(!isDarkMode(), true));
 
         darkModeSwitch.element.setAttribute("role", "switch");
         darkModeSwitch.element.setAttribute("tabindex", "0");
-        darkModeSwitch.element.setAttribute("aria-labelledby", "temper-dark-mode-label");
+        darkModeSwitch.element.setAttribute("aria-labelledby", "continua-dark-mode-label");
         darkModeSwitch.element.addEventListener("keydown", (event) => {
 
             if (event.key !== " " && event.key !== "Enter") return;
@@ -453,19 +453,19 @@
             setDarkMode(!isDarkMode(), true);
         });
 
-        const darkModeControl = h("span", { class: "temper-dark-mode", title: "Dark mode" },
-            h("span", { id: "temper-dark-mode-label", class: "temper-dark-mode__label" }, "Dark"),
+        const darkModeControl = h("span", { class: "continua-dark-mode", title: "Dark mode" },
+            h("span", { id: "continua-dark-mode-label", class: "continua-dark-mode__label" }, "Dark"),
             darkModeSwitch.element);
 
-        Temper.Store.getSetting("darkMode", null).then(dark =>
+        Continua.Store.getSetting("darkMode", null).then(dark =>
             setDarkMode(dark === null ? window.matchMedia("(prefers-color-scheme: dark)").matches : dark, false));
 
-        const overview = h("canvas", { class: "temper-now-playing__overview", title: "Click to go to that point" });
-        const detail = h("canvas", { class: "temper-now-playing__detail" });
+        const overview = h("canvas", { class: "continua-now-playing__overview", title: "Click to go to that point" });
+        const detail = h("canvas", { class: "continua-now-playing__detail" });
 
         // Dragged (or moved with the arrow keys) to make the waveforms taller or shorter.
         const resizeHandle = h("div", {
-            class: "temper-now-playing__resize",
+            class: "continua-now-playing__resize",
             role: "separator",
             "aria-orientation": "horizontal",
             "aria-label": "Waveform height",
@@ -474,26 +474,26 @@
         });
 
         element.append(
-            h("div", { class: "temper-now-playing__bar" },
-                h("div", { class: "temper-transport" },
-                    iconButton("previous", "Previous", () => Temper.Player.previous()),
+            h("div", { class: "continua-now-playing__bar" },
+                h("div", { class: "continua-transport" },
+                    iconButton("previous", "Previous", () => Continua.Player.previous()),
                     playButton,
-                    iconButton("next", "Next", () => Temper.Player.next()),
+                    iconButton("next", "Next", () => Continua.Player.next()),
                     mixButton),
-                h("div", { class: "temper-now-playing__track" }, title, subtitle, nextLine),
-                h("div", { class: "temper-now-playing__readouts" }, time, tempo),
-                h("div", { class: "temper-now-playing__settings" },
+                h("div", { class: "continua-now-playing__track" }, title, subtitle, nextLine),
+                h("div", { class: "continua-now-playing__readouts" }, time, tempo),
+                h("div", { class: "continua-now-playing__settings" },
                     autoMixButton,
                     iconButton("analysis", "Analysis: see and hear the beats, downbeats and phrases", () => {
 
-                        const state = Temper.Player.getState();
+                        const state = Continua.Player.getState();
 
                         if (state.current) openAnalysis(state.current.trackId);
                         else Ren.PopupErrorMessage("Play a track, or use a track's menu in the library, to see its analysis.", { title: "Analysis" });
                     }),
                     iconButton("tests", "Test cases", () => openTestCases()),
                     darkModeControl,
-                    h("span", { class: "temper-volume-icon", html: icon("volume") }),
+                    h("span", { class: "continua-volume-icon", html: icon("volume") }),
                     volume)),
             overview,
             detail,
@@ -501,7 +501,7 @@
 
         overview.addEventListener("click", (event) => {
 
-            const state = Temper.Player.getState();
+            const state = Continua.Player.getState();
 
             if (!state.current) return;
 
@@ -509,7 +509,7 @@
             const time = (event.clientX - rect.left) / rect.width * state.current.duration;
 
             // To the same point in the nearest bar, so the beat goes on unbroken.
-            Temper.Player.seek(time, { keepBeat: true });
+            Continua.Player.seek(time, { keepBeat: true });
         });
 
         const DETAIL_SECONDS = 12;
@@ -518,9 +518,9 @@
         const MIN_DETAIL_HEIGHT = 60;
         const DEFAULT_DETAIL_HEIGHT = 88;
 
-        // Where the height is kept: in localStorage, not Temper's store, as that can only be read after the
+        // Where the height is kept: in localStorage, not Continua's store, as that can only be read after the
         // page is first drawn, and the page would then move as the height changed.
-        const DETAIL_HEIGHT_KEY = "temper-waveform-height";
+        const DETAIL_HEIGHT_KEY = "continua-waveform-height";
 
         let detailHeight = DEFAULT_DETAIL_HEIGHT;
 
@@ -542,7 +542,7 @@
 
             event.preventDefault();
             resizeHandle.setPointerCapture(event.pointerId);
-            resizeHandle.classList.add("temper-now-playing__resize--dragging");
+            resizeHandle.classList.add("continua-now-playing__resize--dragging");
 
             const startY = event.clientY;
             const startHeight = detailHeight;
@@ -554,7 +554,7 @@
                 resizeHandle.removeEventListener("pointermove", move);
                 resizeHandle.removeEventListener("pointerup", up);
                 resizeHandle.removeEventListener("pointercancel", up);
-                resizeHandle.classList.remove("temper-now-playing__resize--dragging");
+                resizeHandle.classList.remove("continua-now-playing__resize--dragging");
                 setDetailHeight(detailHeight, true);
             };
 
@@ -579,7 +579,7 @@
 
         const draw = () => {
 
-            const state = Temper.Player.getState();
+            const state = Continua.Player.getState();
             const current = state.current;
 
             {
@@ -624,17 +624,17 @@
 
         setDetailHeight(savedDetailHeight || DEFAULT_DETAIL_HEIGHT, false);
 
-        // One saved in Temper's store, where it used to be kept, is moved.
+        // One saved in Continua's store, where it used to be kept, is moved.
         if (!savedDetailHeight) {
 
-            Temper.Store.getSetting("waveformHeight", null).then(height => { if (height) setDetailHeight(height, true); });
+            Continua.Store.getSetting("waveformHeight", null).then(height => { if (height) setDetailHeight(height, true); });
         }
 
         const update = () => {
 
-            const state = Temper.Player.getState();
-            const track = state.current && Temper.Library.getTrack(state.current.trackId);
-            const nextTrack = state.queue.length ? Temper.Library.getTrack(state.queue[0]) : null;
+            const state = Continua.Player.getState();
+            const track = state.current && Continua.Library.getTrack(state.current.trackId);
+            const nextTrack = state.queue.length ? Continua.Library.getTrack(state.queue[0]) : null;
 
             showPlayOrPause(playButton, state.isPlaying);
 
@@ -647,7 +647,7 @@
 
             if (plan && plan.trackId) {
 
-                const planTrack = Temper.Library.getTrack(plan.trackId);
+                const planTrack = Continua.Library.getTrack(plan.trackId);
                 const when = plan.committed ? "now" : plan.inSeconds < 3600 ? "in " + formatTime(plan.inSeconds) : "";
 
                 nextLine.textContent = (TRANSITION_NAMES[plan.type] || plan.type) + " into " + trackLabel(planTrack) + (when ? " " + when : "");
@@ -676,7 +676,7 @@
             // Shown off while the queue is held (as while test cases are listened to), the setting kept.
             const isAutoMixOn = state.autoMix && !state.isQueueHeld;
 
-            autoMixButton.classList.toggle("temper-toggle--on", isAutoMixOn);
+            autoMixButton.classList.toggle("continua-toggle--on", isAutoMixOn);
             autoMixButton.setAttribute("aria-pressed", isAutoMixOn ? "true" : "false");
             autoMixButton.disabled = state.isQueueHeld;
             autoMixButton.title = state.isQueueHeld
@@ -691,7 +691,7 @@
 
         const frame = (timestamp) => {
 
-            const state = Temper.Player.getState();
+            const state = Continua.Player.getState();
 
             if (state.isPlaying || timestamp - lastText > 500) {
 
@@ -709,16 +709,16 @@
 
         requestAnimationFrame(frame);
 
-        Temper.Events.temperPlayerChanged.handle(() => { update(); draw(); });
-        Temper.Events.temperTrackAnalysed.handle(() => draw());
+        Continua.Events.continuaPlayerChanged.handle(() => { update(); draw(); });
+        Continua.Events.continuaTrackAnalysed.handle(() => draw());
 
         Ren.AddContextMenuItems(element, () => {
 
-            const state = Temper.Player.getState();
+            const state = Continua.Player.getState();
 
             return [
-                { text: "Click on the beats", id: "temper-clicks", ticked: () => state.isClicking, action: () => Temper.Player.setIsClicking(!state.isClicking) },
-                { text: "Return to each track's own tempo after mixing", id: "temper-return-tempo", ticked: () => state.returnToOwnTempo, action: () => Temper.Player.setReturnToOwnTempo(!state.returnToOwnTempo) }
+                { text: "Click on the beats", id: "continua-clicks", ticked: () => state.isClicking, action: () => Continua.Player.setIsClicking(!state.isClicking) },
+                { text: "Return to each track's own tempo after mixing", id: "continua-return-tempo", ticked: () => state.returnToOwnTempo, action: () => Continua.Player.setReturnToOwnTempo(!state.returnToOwnTempo) }
             ];
         });
 
@@ -744,7 +744,7 @@
 
     const createLibrary = () => {
 
-        const element = h("section", { class: "temper-library", "aria-label": "Library" });
+        const element = h("section", { class: "continua-library", "aria-label": "Library" });
 
         // What's shown: "all", or a playlist's id.
         let source = "all";
@@ -757,56 +757,56 @@
 
         // ---- The side: folders and playlists ----
 
-        const sources = h("nav", { class: "temper-sources", "aria-label": "Library and playlists" });
-        const folderList = h("div", { class: "temper-folders" });
-        const status = h("div", { class: "temper-status", "aria-live": "polite" });
+        const sources = h("nav", { class: "continua-sources", "aria-label": "Library and playlists" });
+        const folderList = h("div", { class: "continua-folders" });
+        const status = h("div", { class: "continua-status", "aria-live": "polite" });
         const backgroundToggle = h("input", {
             type: "checkbox",
-            onChange: () => Temper.Analyser.setBackgroundEnabled(backgroundToggle.checked)
+            onChange: () => Continua.Analyser.setBackgroundEnabled(backgroundToggle.checked)
         });
 
-        const side = h("div", { class: "temper-library__side" },
+        const side = h("div", { class: "continua-library__side" },
             sources,
-            h("div", { class: "temper-library__side-buttons" },
+            h("div", { class: "continua-library__side-buttons" },
                 h("button", {
-                    type: "button", class: "temper-button temper-button--wide", html: icon("playlistAdd") + "<span>New playlist</span>",
+                    type: "button", class: "continua-button continua-button--wide", html: icon("playlistAdd") + "<span>New playlist</span>",
                     onClick: () => newPlaylist([])
                 }),
                 h("button", {
-                    type: "button", class: "temper-button temper-button--wide", html: icon("folder") + "<span>Add music folder</span>",
-                    onClick: () => Temper.Library.addFolder().catch(showError)
+                    type: "button", class: "continua-button continua-button--wide", html: icon("folder") + "<span>Add music folder</span>",
+                    onClick: () => Continua.Library.addFolder().catch(showError)
                 })),
             folderList,
-            h("label", { class: "temper-background-toggle" }, backgroundToggle, "Analyse in the background"),
+            h("label", { class: "continua-background-toggle" }, backgroundToggle, "Analyse in the background"),
             status);
 
         // ---- The tracks ----
 
         const search = h("input", {
-            type: "search", class: "temper-search", placeholder: "Search: title, artist, album, genre, or a BPM such as 120-128",
+            type: "search", class: "continua-search", placeholder: "Search: title, artist, album, genre, or a BPM such as 120-128",
             "aria-label": "Search the library",
             onInput: () => { searchText = search.value; refresh(); }
         });
 
         const genreSelect = h("select", {
-            class: "temper-genre", "aria-label": "Genre",
+            class: "continua-genre", "aria-label": "Genre",
             onChange: () => { genre = genreSelect.value; refresh(); }
         });
 
-        const heading = h("h2", { class: "temper-library__heading" });
-        const count = h("span", { class: "temper-library__count" });
-        const listActions = h("div", { class: "temper-library__actions" });
+        const heading = h("h2", { class: "continua-library__heading" });
+        const count = h("span", { class: "continua-library__count" });
+        const listActions = h("div", { class: "continua-library__actions" });
 
-        const header = h("div", { class: "temper-row temper-row--header", role: "row" });
-        const scroller = h("div", { class: "temper-list", role: "grid", tabindex: "0" });
-        const spacer = h("div", { class: "temper-list__spacer" });
-        const empty = h("div", { class: "temper-list__empty" });
+        const header = h("div", { class: "continua-row continua-row--header", role: "row" });
+        const scroller = h("div", { class: "continua-list", role: "grid", tabindex: "0" });
+        const spacer = h("div", { class: "continua-list__spacer" });
+        const empty = h("div", { class: "continua-list__empty" });
 
         scroller.append(spacer, empty);
 
-        const main = h("div", { class: "temper-library__main" },
-            h("div", { class: "temper-library__top" }, heading, count, listActions),
-            h("div", { class: "temper-library__filters" }, search, genreSelect),
+        const main = h("div", { class: "continua-library__main" },
+            h("div", { class: "continua-library__top" }, heading, count, listActions),
+            h("div", { class: "continua-library__filters" }, search, genreSelect),
             header,
             scroller);
 
@@ -816,13 +816,13 @@
 
         const newPlaylist = (trackIds) => {
 
-            Ren.CreateTextEditorPopupWindow("New playlist", "Playlist " + (Temper.Playlists.getAll().length + 1), (name) => {
+            Ren.CreateTextEditorPopupWindow("New playlist", "Playlist " + (Continua.Playlists.getAll().length + 1), (name) => {
 
                 name = name.replace(/\s+/g, " ").trim();
 
                 if (!name) return;
 
-                Temper.Playlists.create(name, trackIds).then(playlist => { source = playlist.id; refresh(); });
+                Continua.Playlists.create(name, trackIds).then(playlist => { source = playlist.id; refresh(); });
             });
         };
 
@@ -834,28 +834,28 @@
 
                 const button = h("button", {
                     type: "button",
-                    class: "temper-source" + (source === key ? " temper-source--selected" : ""),
+                    class: "continua-source" + (source === key ? " continua-source--selected" : ""),
                     onClick: () => { source = key; refresh(); }
-                }, h("span", { class: "temper-source__name" }, text), h("span", { class: "temper-source__count" }, countText));
+                }, h("span", { class: "continua-source__name" }, text), h("span", { class: "continua-source__count" }, countText));
 
                 // Tracks dropped on a playlist are added to it.
                 if (extra?.playlistId) {
 
-                    button.addEventListener("dragover", (event) => { event.preventDefault(); button.classList.add("temper-source--drop"); });
-                    button.addEventListener("dragleave", () => button.classList.remove("temper-source--drop"));
+                    button.addEventListener("dragover", (event) => { event.preventDefault(); button.classList.add("continua-source--drop"); });
+                    button.addEventListener("dragleave", () => button.classList.remove("continua-source--drop"));
                     button.addEventListener("drop", (event) => {
 
                         event.preventDefault();
-                        button.classList.remove("temper-source--drop");
+                        button.classList.remove("continua-source--drop");
 
-                        const trackId = event.dataTransfer.getData("text/x-temper-track");
+                        const trackId = event.dataTransfer.getData("text/x-continua-track");
 
-                        if (trackId) Temper.Playlists.addTracks(extra.playlistId, [trackId]);
+                        if (trackId) Continua.Playlists.addTracks(extra.playlistId, [trackId]);
                     });
 
                     Ren.AddContextMenuItems(button, () => [
-                        { text: "Rename playlist...", id: "temper-rename-playlist", action: () => renamePlaylist(extra.playlistId) },
-                        { text: "Delete playlist", id: "temper-delete-playlist", action: () => deletePlaylist(extra.playlistId) }
+                        { text: "Rename playlist...", id: "continua-rename-playlist", action: () => renamePlaylist(extra.playlistId) },
+                        { text: "Delete playlist", id: "continua-delete-playlist", action: () => deletePlaylist(extra.playlistId) }
                     ]);
                 }
 
@@ -863,13 +863,13 @@
             };
 
             sources.append(
-                h("div", { class: "temper-sources__heading" }, "Library"),
-                item("all", "All songs", String(Temper.Library.getTracks().length)),
-                h("div", { class: "temper-sources__heading" }, "Playlists"));
+                h("div", { class: "continua-sources__heading" }, "Library"),
+                item("all", "All songs", String(Continua.Library.getTracks().length)),
+                h("div", { class: "continua-sources__heading" }, "Playlists"));
 
-            const playlists = Temper.Playlists.getAll();
+            const playlists = Continua.Playlists.getAll();
 
-            if (!playlists.length) sources.append(h("div", { class: "temper-sources__none" }, "None yet: make one, or save the queue as one."));
+            if (!playlists.length) sources.append(h("div", { class: "continua-sources__none" }, "None yet: make one, or save the queue as one."));
 
             for (const playlist of playlists) {
 
@@ -881,35 +881,35 @@
 
             folderList.innerHTML = "";
 
-            const needing = Temper.Library.getFoldersNeedingPermission();
+            const needing = Continua.Library.getFoldersNeedingPermission();
 
             if (needing.length) {
 
                 folderList.append(h("button", {
-                    type: "button", class: "temper-button temper-button--wide temper-button--attention",
+                    type: "button", class: "continua-button continua-button--wide continua-button--attention",
                     html: icon("reconnect") + "<span>Reconnect music folders</span>",
                     title: "The browser needs your permission again to read: " + needing.map(folder => folder.name).join(", "),
-                    onClick: () => Temper.Library.reconnect().catch(showError)
+                    onClick: () => Continua.Library.reconnect().catch(showError)
                 }));
             }
 
-            for (const folder of Temper.Library.getFolders()) {
+            for (const folder of Continua.Library.getFolders()) {
 
-                folderList.append(h("div", { class: "temper-folder" },
-                    h("span", { class: "temper-folder__name", title: folder.handle ? "Music folder" : "Chosen this visit only: this browser can't keep folders" }, folder.name),
-                    iconButton("reconnect", "Read " + folder.name + " again for new tracks", () => Temper.Library.rescan().catch(showError), "temper-icon-button--small"),
+                folderList.append(h("div", { class: "continua-folder" },
+                    h("span", { class: "continua-folder__name", title: folder.handle ? "Music folder" : "Chosen this visit only: this browser can't keep folders" }, folder.name),
+                    iconButton("reconnect", "Read " + folder.name + " again for new tracks", () => Continua.Library.rescan().catch(showError), "continua-icon-button--small"),
                     iconButton("remove", "Take " + folder.name + " out of the library", () => {
 
-                        Ren.PopupConfirm("Take " + folder.name + " out of the library?  Its files aren't touched.", "Remove folder", () => Temper.Library.removeFolder(folder.id));
-                    }, "temper-icon-button--small")));
+                        Ren.PopupConfirm("Take " + folder.name + " out of the library?  Its files aren't touched.", "Remove folder", () => Continua.Library.removeFolder(folder.id));
+                    }, "continua-icon-button--small")));
             }
 
-            backgroundToggle.checked = Temper.Analyser.isBackgroundAnalysisEnabled();
+            backgroundToggle.checked = Continua.Analyser.isBackgroundAnalysisEnabled();
         };
 
         const renamePlaylist = (id) => {
 
-            const playlist = Temper.Playlists.get(id);
+            const playlist = Continua.Playlists.get(id);
 
             if (!playlist) return;
 
@@ -917,19 +917,19 @@
 
                 name = name.replace(/\s+/g, " ").trim();
 
-                if (name) Temper.Playlists.rename(id, name);
+                if (name) Continua.Playlists.rename(id, name);
             });
         };
 
         const deletePlaylist = (id) => {
 
-            const playlist = Temper.Playlists.get(id);
+            const playlist = Continua.Playlists.get(id);
 
             if (!playlist) return;
 
             Ren.PopupConfirm("Delete the playlist " + playlist.name + "?", "Delete playlist", () => {
 
-                Temper.Playlists.remove(id);
+                Continua.Playlists.remove(id);
 
                 if (source === id) source = "all";
 
@@ -960,11 +960,11 @@
 
             if (source === "all") {
 
-                list = Temper.Library.getTracks().map(track => ({ track }));
+                list = Continua.Library.getTracks().map(track => ({ track }));
             }
             else {
 
-                const playlist = Temper.Playlists.get(source);
+                const playlist = Continua.Playlists.get(source);
 
                 if (!playlist) {
 
@@ -975,7 +975,7 @@
 
                 // A playlist keeps its order, and may have a track more than once.
                 list = playlist.trackIds
-                    .map((id, index) => ({ track: Temper.Library.getTrack(id), playlistIndex: index }))
+                    .map((id, index) => ({ track: Continua.Library.getTrack(id), playlistIndex: index }))
                     .filter(row => row.track);
             }
 
@@ -1046,7 +1046,7 @@
 
                 header.append(h("button", {
                     type: "button",
-                    class: "temper-cell temper-cell--" + column.key + " temper-header-cell" + (isSorted ? " temper-header-cell--sorted" : ""),
+                    class: "continua-cell continua-cell--" + column.key + " continua-header-cell" + (isSorted ? " continua-header-cell--sorted" : ""),
                     "aria-sort": isSorted ? (sortDescending ? "descending" : "ascending") : null,
                     onClick: () => {
 
@@ -1060,12 +1060,12 @@
                 }, column.heading, isSorted ? (sortDescending ? " ▾" : " ▴") : ""));
             }
 
-            header.append(h("div", { class: "temper-cell temper-cell--actions" }));
+            header.append(h("div", { class: "continua-cell continua-cell--actions" }));
         };
 
         const renderGenres = () => {
 
-            const genres = Array.from(new Set(Temper.Library.getTracks().map(track => track.genre).filter(Boolean))).sort();
+            const genres = Array.from(new Set(Continua.Library.getTracks().map(track => track.genre).filter(Boolean))).sort();
             const chosen = genre;
 
             genreSelect.innerHTML = "";
@@ -1079,33 +1079,33 @@
         // Gets whether the track's tempo can be matched to the playing track's.
         const matchesPlaying = (track) => {
 
-            const state = Temper.Player.getState();
+            const state = Continua.Player.getState();
             const tempo = state.current?.tempo;
 
             if (!tempo || !track.bpm || !track.canMix || track.id === state.current.trackId) return false;
 
-            return [1, 2, 0.5].some(multiple => Math.abs(tempo / (track.bpm * multiple) - 1) <= Temper.Player.MAX_RATE_CHANGE);
+            return [1, 2, 0.5].some(multiple => Math.abs(tempo / (track.bpm * multiple) - 1) <= Continua.Player.MAX_RATE_CHANGE);
         };
 
         const rowMenu = (row) => () => {
 
             const track = row.track;
             const items = [
-                { text: "Play next", id: "temper-play-next", action: () => Temper.Player.playNext(track.id) },
-                { text: "Add to the end of the queue", id: "temper-queue-end", action: () => Temper.Player.addToQueue(track.id) },
-                { text: "Analysis...", id: "temper-analysis", action: () => openAnalysis(track.id) },
-                { text: "Analyse again", id: "temper-reanalyse", action: () => Temper.Analyser.reanalyse(track.id).catch(showError) },
-                { text: "Add to a new playlist...", id: "temper-new-playlist", action: () => newPlaylist([track.id]) }
+                { text: "Play next", id: "continua-play-next", action: () => Continua.Player.playNext(track.id) },
+                { text: "Add to the end of the queue", id: "continua-queue-end", action: () => Continua.Player.addToQueue(track.id) },
+                { text: "Analysis...", id: "continua-analysis", action: () => openAnalysis(track.id) },
+                { text: "Analyse again", id: "continua-reanalyse", action: () => Continua.Analyser.reanalyse(track.id).catch(showError) },
+                { text: "Add to a new playlist...", id: "continua-new-playlist", action: () => newPlaylist([track.id]) }
             ];
 
-            for (const playlist of Temper.Playlists.getAll()) {
+            for (const playlist of Continua.Playlists.getAll()) {
 
-                items.push({ text: "Add to " + playlist.name, id: "temper-add-to-" + playlist.id, action: () => Temper.Playlists.addTracks(playlist.id, [track.id]) });
+                items.push({ text: "Add to " + playlist.name, id: "continua-add-to-" + playlist.id, action: () => Continua.Playlists.addTracks(playlist.id, [track.id]) });
             }
 
             if (row.playlistIndex !== undefined) {
 
-                items.push({ text: "Remove from this playlist", id: "temper-remove-from-playlist", action: () => Temper.Playlists.removeTrackAt(source, row.playlistIndex) });
+                items.push({ text: "Remove from this playlist", id: "continua-remove-from-playlist", action: () => Continua.Playlists.removeTrackAt(source, row.playlistIndex) });
             }
 
             return items;
@@ -1114,11 +1114,11 @@
         const renderRow = (row, index) => {
 
             const track = row.track;
-            const isAvailable = Temper.Library.isAvailable(track.id);
-            const state = Temper.Player.getState();
+            const isAvailable = Continua.Library.isAvailable(track.id);
+            const state = Continua.Player.getState();
             const isPlaying = state.current?.trackId === track.id || state.incoming?.trackId === track.id;
 
-            const bpmCell = h("div", { class: "temper-cell temper-cell--bpm" });
+            const bpmCell = h("div", { class: "continua-cell continua-cell--bpm" });
 
             if (track.bpm) {
 
@@ -1127,43 +1127,43 @@
             }
             else if (track.tagBpm) {
 
-                bpmCell.append(h("span", { class: "temper-unanalysed", title: "From the file's tag, not yet analysed" }, "~" + Math.round(track.tagBpm)));
+                bpmCell.append(h("span", { class: "continua-unanalysed", title: "From the file's tag, not yet analysed" }, "~" + Math.round(track.tagBpm)));
             }
 
-            if (matchesPlaying(track)) bpmCell.append(h("span", { class: "temper-match", title: "Can be beat-matched with the playing track" }));
+            if (matchesPlaying(track)) bpmCell.append(h("span", { class: "continua-match", title: "Can be beat-matched with the playing track" }));
 
-            const actions = h("div", { class: "temper-cell temper-cell--actions" },
-                iconButton("play", "Play now", () => Temper.Player.playNow(track.id)),
-                iconButton("mixNow", "Mix into the playing track as soon as possible", () => Temper.Player.mixNow(track.id).catch(showError)),
-                iconButton("queueNext", "Play next", () => Temper.Player.playNext(track.id)),
-                iconButton("queueEnd", "Add to the end of the queue", () => Temper.Player.addToQueue(track.id)));
+            const actions = h("div", { class: "continua-cell continua-cell--actions" },
+                iconButton("play", "Play now", () => Continua.Player.playNow(track.id)),
+                iconButton("mixNow", "Mix into the playing track as soon as possible", () => Continua.Player.mixNow(track.id).catch(showError)),
+                iconButton("queueNext", "Play next", () => Continua.Player.playNext(track.id)),
+                iconButton("queueEnd", "Add to the end of the queue", () => Continua.Player.addToQueue(track.id)));
 
             if (row.playlistIndex !== undefined) {
 
-                actions.append(iconButton("remove", "Remove from this playlist", () => Temper.Playlists.removeTrackAt(source, row.playlistIndex)));
+                actions.append(iconButton("remove", "Remove from this playlist", () => Continua.Playlists.removeTrackAt(source, row.playlistIndex)));
             }
 
             const element = h("div", {
-                class: "temper-row" + (index % 2 ? " temper-row--odd" : "") + (isAvailable ? "" : " temper-row--unavailable") +
-                    (isPlaying ? " temper-row--playing" : "") + (selectedId === track.id ? " temper-row--selected" : ""),
+                class: "continua-row" + (index % 2 ? " continua-row--odd" : "") + (isAvailable ? "" : " continua-row--unavailable") +
+                    (isPlaying ? " continua-row--playing" : "") + (selectedId === track.id ? " continua-row--selected" : ""),
                 role: "row",
                 draggable: "true",
                 style: `top: ${index * ROW_HEIGHT}px`,
                 title: isAvailable ? null : "This track's folder isn't connected",
                 onClick: () => { selectedId = track.id; renderVisibleRows(true); },
-                onDblclick: () => Temper.Player.playNow(track.id),
+                onDblclick: () => Continua.Player.playNow(track.id),
                 onDragstart: (event) => {
 
-                    event.dataTransfer.setData("text/x-temper-track", track.id);
+                    event.dataTransfer.setData("text/x-continua-track", track.id);
                     event.dataTransfer.effectAllowed = "copy";
                 }
             },
-                h("div", { class: "temper-cell temper-cell--title" }, track.title || ""),
-                h("div", { class: "temper-cell temper-cell--artist" }, track.artist || ""),
-                h("div", { class: "temper-cell temper-cell--album" }, track.album || ""),
-                h("div", { class: "temper-cell temper-cell--genre" }, track.genre || ""),
+                h("div", { class: "continua-cell continua-cell--title" }, track.title || ""),
+                h("div", { class: "continua-cell continua-cell--artist" }, track.artist || ""),
+                h("div", { class: "continua-cell continua-cell--album" }, track.album || ""),
+                h("div", { class: "continua-cell continua-cell--genre" }, track.genre || ""),
                 bpmCell,
-                h("div", { class: "temper-cell temper-cell--duration" }, formatTime(track.duration)),
+                h("div", { class: "continua-cell continua-cell--duration" }, formatTime(track.duration)),
                 actions);
 
             Ren.AddContextMenuItems(element, rowMenu(row));
@@ -1183,7 +1183,7 @@
 
             renderedRange = [first, last];
 
-            scroller.querySelectorAll(".temper-row").forEach(row => row.remove());
+            scroller.querySelectorAll(".continua-row").forEach(row => row.remove());
 
             const fragment = document.createDocumentFragment();
 
@@ -1202,7 +1202,7 @@
 
             if (event.key === "Enter" && selectedId) {
 
-                Temper.Player.playNow(selectedId);
+                Continua.Player.playNow(selectedId);
             }
             else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 
@@ -1236,7 +1236,7 @@
             }
             else {
 
-                const playlist = Temper.Playlists.get(source);
+                const playlist = Continua.Playlists.get(source);
 
                 heading.textContent = playlist ? playlist.name : "";
 
@@ -1246,15 +1246,15 @@
             }
 
             listActions.prepend(
-                h("button", { type: "button", class: "temper-button", html: icon("play") + "<span>Play all</span>", onClick: () => Temper.Player.playAll(ids()) }),
+                h("button", { type: "button", class: "continua-button", html: icon("play") + "<span>Play all</span>", onClick: () => Continua.Player.playAll(ids()) }),
                 h("button", {
-                    type: "button", class: "temper-button", html: icon("shuffle") + "<span>Shuffle</span>",
+                    type: "button", class: "continua-button", html: icon("shuffle") + "<span>Shuffle</span>",
                     title: "Play these in a random order that mixes well: each track's tempo near the last's",
-                    onClick: () => Temper.Player.playAll(Temper.Player.shuffleForMixing(ids()))
+                    onClick: () => Continua.Player.playAll(Continua.Player.shuffleForMixing(ids()))
                 }),
                 h("button", {
-                    type: "button", class: "temper-button", html: icon("queueEnd") + "<span>Queue all</span>",
-                    onClick: () => Temper.Player.addToQueue(ids())
+                    type: "button", class: "continua-button", html: icon("queueEnd") + "<span>Queue all</span>",
+                    onClick: () => Continua.Player.addToQueue(ids())
                 }));
 
             count.textContent = rows.length + (rows.length === 1 ? " track" : " tracks");
@@ -1266,15 +1266,15 @@
 
             spacer.style.height = rows.length * ROW_HEIGHT + "px";
 
-            if (!Temper.Library.getFolders().length) {
+            if (!Continua.Library.getFolders().length) {
 
                 empty.innerHTML = "";
                 empty.append(
-                    h("p", {}, "Temper plays the music on this computer.  Add a folder of music to begin."),
+                    h("p", {}, "Continua plays the music on this computer.  Add a folder of music to begin."),
                     h("p", {}, "Its files stay here: they're read by your browser, analysed for their beats and phrases, and played, all on this computer."),
                     h("button", {
-                        type: "button", class: "temper-button temper-button--primary", html: icon("folder") + "<span>Add music folder</span>",
-                        onClick: () => Temper.Library.addFolder().catch(showError)
+                        type: "button", class: "continua-button continua-button--primary", html: icon("folder") + "<span>Add music folder</span>",
+                        onClick: () => Continua.Library.addFolder().catch(showError)
                     }));
 
                 empty.hidden = false;
@@ -1295,11 +1295,11 @@
             renderVisibleRows(true);
         };
 
-        Temper.Events.temperLibraryChanged.handle(() => { renderGenres(); renderFolders(); refresh(); });
-        Temper.Events.temperPlaylistsChanged.handle(() => refresh());
-        Temper.Events.temperPlayerChanged.handle(() => renderVisibleRows(true));
+        Continua.Events.continuaLibraryChanged.handle(() => { renderGenres(); renderFolders(); refresh(); });
+        Continua.Events.continuaPlaylistsChanged.handle(() => refresh());
+        Continua.Events.continuaPlayerChanged.handle(() => renderVisibleRows(true));
 
-        Temper.Events.temperAnalysisProgress.handle((progress) => {
+        Continua.Events.continuaAnalysisProgress.handle((progress) => {
 
             status.textContent = progress?.text ? progress.text + (progress.fraction !== null && progress.fraction !== undefined ? " " + Math.round(progress.fraction * 100) + "%" : "") : "";
         });
@@ -1309,7 +1309,7 @@
         refresh();
 
         // Everything starts once the page's visualisations are in place.
-        setTimeout(() => Temper.start(), 0);
+        setTimeout(() => Continua.start(), 0);
 
         return { element };
     };
@@ -1320,28 +1320,28 @@
 
     const createQueue = () => {
 
-        const element = h("section", { class: "temper-queue", "aria-label": "Queue" });
-        const list = h("ol", { class: "temper-queue__list" });
+        const element = h("section", { class: "continua-queue", "aria-label": "Queue" });
+        const list = h("ol", { class: "continua-queue__list" });
 
         element.append(
-            h("div", { class: "temper-queue__top" },
-                h("h2", { class: "temper-queue__heading" }, "Up next"),
-                iconButton("shuffle", "Shuffle the queue", () => Temper.Player.shuffleQueue()),
+            h("div", { class: "continua-queue__top" },
+                h("h2", { class: "continua-queue__heading" }, "Up next"),
+                iconButton("shuffle", "Shuffle the queue", () => Continua.Player.shuffleQueue()),
                 iconButton("save", "Save the queue as a playlist", () => {
 
-                    const state = Temper.Player.getState();
+                    const state = Continua.Player.getState();
                     const ids = [state.current?.trackId, ...state.queue].filter(Boolean);
 
                     if (!ids.length) return;
 
-                    Ren.CreateTextEditorPopupWindow("Save as playlist", "Playlist " + (Temper.Playlists.getAll().length + 1), (name) => {
+                    Ren.CreateTextEditorPopupWindow("Save as playlist", "Playlist " + (Continua.Playlists.getAll().length + 1), (name) => {
 
                         name = name.replace(/\s+/g, " ").trim();
 
-                        if (name) Temper.Playlists.create(name, ids).then(() => Ren.PopupSuccessMessage("Saved as " + Ren.HtmlUtils.escapeHtml(name)));
+                        if (name) Continua.Playlists.create(name, ids).then(() => Ren.PopupSuccessMessage("Saved as " + Ren.HtmlUtils.escapeHtml(name)));
                     });
                 }),
-                iconButton("clear", "Clear the queue", () => Temper.Player.clearQueue())),
+                iconButton("clear", "Clear the queue", () => Continua.Player.clearQueue())),
             list);
 
         // The analyses of the queued tracks, loaded for the transitions between them.
@@ -1351,7 +1351,7 @@
 
             for (const trackId of trackIds) {
 
-                if (!Temper.Analyser.getCachedAnalysis(trackId) && await Temper.Analyser.getAnalysis(trackId)) loaded = true;
+                if (!Continua.Analyser.getCachedAnalysis(trackId) && await Continua.Analyser.getAnalysis(trackId)) loaded = true;
             }
 
             if (loaded) render();
@@ -1364,12 +1364,12 @@
                 return { type: state.plan.type, text: TRANSITION_NAMES[state.plan.type] };
             }
 
-            const from = fromId && Temper.Analyser.getCachedAnalysis(fromId);
-            const to = Temper.Analyser.getCachedAnalysis(toId);
+            const from = fromId && Continua.Analyser.getCachedAnalysis(fromId);
+            const to = Continua.Analyser.getCachedAnalysis(toId);
 
             if (!from || !to) return { type: "unknown", text: "Not analysed yet" };
 
-            if (state.autoMix && !state.isQueueHeld && Temper.Player.canBeatmix(from, to)) return { type: "beatmix", text: TRANSITION_NAMES.beatmix };
+            if (state.autoMix && !state.isQueueHeld && Continua.Player.canBeatmix(from, to)) return { type: "beatmix", text: TRANSITION_NAMES.beatmix };
 
             return { type: "fallback", text: from.beats?.length ? "Echo or brake (can't be beat-matched)" : "Fade" };
         };
@@ -1378,7 +1378,7 @@
 
         const render = () => {
 
-            const state = Temper.Player.getState();
+            const state = Continua.Player.getState();
 
             list.innerHTML = "";
 
@@ -1386,58 +1386,58 @@
 
             for (const deck of playing) {
 
-                const track = Temper.Library.getTrack(deck.trackId);
+                const track = Continua.Library.getTrack(deck.trackId);
 
-                list.append(h("li", { class: "temper-queue__item temper-queue__item--playing" },
-                    h("div", { class: "temper-queue__label" }, deck === state.incoming ? "Mixing in" : "Playing"),
-                    h("div", { class: "temper-queue__title" }, track?.title || ""),
-                    h("div", { class: "temper-queue__artist" }, track?.artist || "")));
+                list.append(h("li", { class: "continua-queue__item continua-queue__item--playing" },
+                    h("div", { class: "continua-queue__label" }, deck === state.incoming ? "Mixing in" : "Playing"),
+                    h("div", { class: "continua-queue__title" }, track?.title || ""),
+                    h("div", { class: "continua-queue__artist" }, track?.artist || "")));
             }
 
             if (!state.queue.length) {
 
-                list.append(h("li", { class: "temper-queue__none" }, "Nothing queued.  Use a track's buttons to play it next or add it to the end."));
+                list.append(h("li", { class: "continua-queue__none" }, "Nothing queued.  Use a track's buttons to play it next or add it to the end."));
             }
 
             let previousId = state.incoming?.trackId || state.current?.trackId || null;
 
             state.queue.forEach((trackId, index) => {
 
-                const track = Temper.Library.getTrack(trackId);
+                const track = Continua.Library.getTrack(trackId);
                 const transition = transitionInto(previousId, trackId, index, state);
 
                 previousId = trackId;
 
                 const item = h("li", {
-                    class: "temper-queue__item",
+                    class: "continua-queue__item",
                     draggable: "true",
                     onDragstart: (event) => { dragIndex = index; event.dataTransfer.effectAllowed = "move"; },
-                    onDragover: (event) => { if (dragIndex !== null) { event.preventDefault(); item.classList.add("temper-queue__item--drop"); } },
-                    onDragleave: () => item.classList.remove("temper-queue__item--drop"),
+                    onDragover: (event) => { if (dragIndex !== null) { event.preventDefault(); item.classList.add("continua-queue__item--drop"); } },
+                    onDragleave: () => item.classList.remove("continua-queue__item--drop"),
                     onDrop: (event) => {
 
                         event.preventDefault();
 
-                        if (dragIndex !== null && dragIndex !== index) Temper.Player.moveInQueue(dragIndex, index);
+                        if (dragIndex !== null && dragIndex !== index) Continua.Player.moveInQueue(dragIndex, index);
 
                         dragIndex = null;
                     },
                     onDragend: () => { dragIndex = null; }
                 },
-                    h("div", { class: "temper-queue__transition temper-queue__transition--" + transition.type, html: icon("mix") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
-                    h("div", { class: "temper-queue__title" }, track?.title || "(not in the library)"),
-                    h("div", { class: "temper-queue__artist" }, [track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""].filter(Boolean).join(" · ")),
-                    h("div", { class: "temper-queue__buttons" },
-                        iconButton("play", "Play now", () => { Temper.Player.removeFromQueue(index); Temper.Player.playNow(trackId); }, "temper-icon-button--small"),
-                        iconButton("mixNow", "Mix in now", () => Temper.Player.mixNow(trackId).catch(showError), "temper-icon-button--small"),
-                        iconButton("up", "Move up", () => Temper.Player.moveInQueue(index, Math.max(0, index - 1)), "temper-icon-button--small"),
-                        iconButton("down", "Move down", () => Temper.Player.moveInQueue(index, Math.min(state.queue.length - 1, index + 1)), "temper-icon-button--small"),
-                        iconButton("remove", "Take out of the queue", () => Temper.Player.removeFromQueue(index), "temper-icon-button--small")));
+                    h("div", { class: "continua-queue__transition continua-queue__transition--" + transition.type, html: icon("mix") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
+                    h("div", { class: "continua-queue__title" }, track?.title || "(not in the library)"),
+                    h("div", { class: "continua-queue__artist" }, [track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""].filter(Boolean).join(" · ")),
+                    h("div", { class: "continua-queue__buttons" },
+                        iconButton("play", "Play now", () => { Continua.Player.removeFromQueue(index); Continua.Player.playNow(trackId); }, "continua-icon-button--small"),
+                        iconButton("mixNow", "Mix in now", () => Continua.Player.mixNow(trackId).catch(showError), "continua-icon-button--small"),
+                        iconButton("up", "Move up", () => Continua.Player.moveInQueue(index, Math.max(0, index - 1)), "continua-icon-button--small"),
+                        iconButton("down", "Move down", () => Continua.Player.moveInQueue(index, Math.min(state.queue.length - 1, index + 1)), "continua-icon-button--small"),
+                        iconButton("remove", "Take out of the queue", () => Continua.Player.removeFromQueue(index), "continua-icon-button--small")));
 
                 Ren.AddContextMenuItems(item, () => [
-                    { text: "Move to the top", id: "temper-queue-top", action: () => Temper.Player.moveInQueue(index, 0) },
-                    { text: "Move to the bottom", id: "temper-queue-bottom", action: () => Temper.Player.moveInQueue(index, state.queue.length - 1) },
-                    { text: "Analysis...", id: "temper-queue-analysis", action: () => openAnalysis(trackId) }
+                    { text: "Move to the top", id: "continua-queue-top", action: () => Continua.Player.moveInQueue(index, 0) },
+                    { text: "Move to the bottom", id: "continua-queue-bottom", action: () => Continua.Player.moveInQueue(index, state.queue.length - 1) },
+                    { text: "Analysis...", id: "continua-queue-analysis", action: () => openAnalysis(trackId) }
                 ]);
 
                 list.append(item);
@@ -1446,10 +1446,10 @@
             loadAnalyses([state.current?.trackId, state.incoming?.trackId, ...state.queue].filter(Boolean));
         };
 
-        Temper.Events.temperQueueChanged.handle(render);
-        Temper.Events.temperPlayerChanged.handle(render);
-        Temper.Events.temperTrackAnalysed.handle(render);
-        Temper.Events.temperLibraryChanged.handle(render);
+        Continua.Events.continuaQueueChanged.handle(render);
+        Continua.Events.continuaPlayerChanged.handle(render);
+        Continua.Events.continuaTrackAnalysed.handle(render);
+        Continua.Events.continuaLibraryChanged.handle(render);
 
         render();
 
@@ -1466,7 +1466,7 @@
 
     const openAnalysis = async (trackId) => {
 
-        const track = Temper.Library.getTrack(trackId);
+        const track = Continua.Library.getTrack(trackId);
 
         if (!track) return;
 
@@ -1474,12 +1474,12 @@
 
         try {
 
-            analysis = await Temper.Analyser.getAnalysis(trackId);
+            analysis = await Continua.Analyser.getAnalysis(trackId);
 
             if (!analysis) {
 
                 Ren.PopupSuccessMessage("Analysing " + Ren.HtmlUtils.escapeHtml(track.title) + "…", { closeWhenFocusLost: true });
-                analysis = await Temper.Analyser.ensure(trackId);
+                analysis = await Continua.Analyser.ensure(trackId);
             }
         }
         catch (error) {
@@ -1499,70 +1499,70 @@
         // to keep what was chosen in it).
         if (wasClickingBeforeAnalysis === null) {
 
-            wasClickingBeforeAnalysis = Temper.Player.getState().isClicking;
-            Temper.Player.setIsClicking(true);
+            wasClickingBeforeAnalysis = Continua.Player.getState().isClicking;
+            Continua.Player.setIsClicking(true);
         }
 
-        Ren.PopupWindow("temper-analysis-window", (container) => {
+        Ren.PopupWindow("continua-analysis-window", (container) => {
 
-            const summary = h("div", { class: "temper-analysis__summary" });
-            const canvas = h("canvas", { class: "temper-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor" });
-            const saveButton = textButton("Save corrections", () => save(), "temper-button--primary");
+            const summary = h("div", { class: "continua-analysis__summary" });
+            const canvas = h("canvas", { class: "continua-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor" });
+            const saveButton = textButton("Save corrections", () => save(), "continua-button--primary");
 
             let from = 0;
             let to = Math.min(working.duration, 30);
             let cursor = working.mixIn?.time ?? 0;
 
-            const isThisTrackPlaying = () => Temper.Player.getState().current?.trackId === trackId;
+            const isThisTrackPlaying = () => Continua.Player.getState().current?.trackId === trackId;
 
             const playFrom = (time) => {
 
                 // Nothing follows it automatically meanwhile: the player stops at its end.
-                Temper.Player.holdQueue("analysis", true);
+                Continua.Player.holdQueue("analysis", true);
 
                 if (isThisTrackPlaying()) {
 
-                    Temper.Player.seek(time);
+                    Continua.Player.seek(time);
 
                     // Asked to play, it does, even if it was paused.
-                    if (!Temper.Player.getState().isPlaying) Temper.Player.togglePause();
+                    if (!Continua.Player.getState().isPlaying) Continua.Player.togglePause();
                 }
-                else Temper.Player.playNow(trackId, time);
+                else Continua.Player.playNow(trackId, time);
             };
 
             // Pauses this track, or plays it on from where it was paused, or, if it's not in the player, from
             // the cursor.
             const playPauseButton = iconButton("play", "Play", () => {
 
-                if (isThisTrackPlaying()) Temper.Player.togglePause();
+                if (isThisTrackPlaying()) Continua.Player.togglePause();
                 else playFrom(cursor);
-            }, "temper-icon-button--filled");
+            }, "continua-icon-button--filled");
 
-            const updatePlayPauseButton = () => showPlayOrPause(playPauseButton, isThisTrackPlaying() && Temper.Player.getState().isPlaying);
+            const updatePlayPauseButton = () => showPlayOrPause(playPauseButton, isThisTrackPlaying() && Continua.Player.getState().isPlaying);
 
             updatePlayPauseButton();
-            Temper.Events.temperPlayerChanged.handle(updatePlayPauseButton);
+            Continua.Events.continuaPlayerChanged.handle(updatePlayPauseButton);
 
             const clicksBox = h("input", {
                 type: "checkbox",
-                checked: Temper.Player.getState().isClicking,
-                onChange: () => Temper.Player.setIsClicking(clicksBox.checked)
+                checked: Continua.Player.getState().isClicking,
+                onChange: () => Continua.Player.setIsClicking(clicksBox.checked)
             });
 
             // It can be changed from the player's menu too.
-            Temper.Events.temperPlayerChanged.handle(() => { clicksBox.checked = Temper.Player.getState().isClicking; });
+            Continua.Events.continuaPlayerChanged.handle(() => { clicksBox.checked = Continua.Player.getState().isClicking; });
 
-            const shiftGroup = (label, onLeft, onRight, unit) => h("span", { class: "temper-analysis__shift" },
-                h("span", { class: "temper-analysis__shift-label" }, label),
-                iconButton("left", label + ": a " + unit + " earlier", onLeft, "temper-icon-button--small"),
-                iconButton("right", label + ": a " + unit + " later", onRight, "temper-icon-button--small"));
+            const shiftGroup = (label, onLeft, onRight, unit) => h("span", { class: "continua-analysis__shift" },
+                h("span", { class: "continua-analysis__shift-label" }, label),
+                iconButton("left", label + ": a " + unit + " earlier", onLeft, "continua-icon-button--small"),
+                iconButton("right", label + ": a " + unit + " later", onRight, "continua-icon-button--small"));
 
             // The player's clicks follow the corrections at once, before they're saved.
             const changedNow = () => {
 
                 isChanged = true;
                 saveButton.disabled = false;
-                Temper.Player.previewAnalysis(trackId, working);
+                Continua.Player.previewAnalysis(trackId, working);
                 draw();
             };
 
@@ -1654,9 +1654,9 @@
 
                 try {
 
-                    await Temper.Analyser.saveCorrected(trackId, { ...working });
+                    await Continua.Analyser.saveCorrected(trackId, { ...working });
                     analysis = working;
-                    Temper.Player.useSavedAnalysis(trackId, working);
+                    Continua.Player.useSavedAnalysis(trackId, working);
                     isChanged = false;
                     saveButton.disabled = true;
                     Ren.PopupSuccessMessage("Corrections saved");
@@ -1670,38 +1670,38 @@
             saveButton.disabled = true;
 
             container.append(
-                h("div", { class: "temper-analysis" },
+                h("div", { class: "continua-analysis" },
                     summary,
                     canvas,
-                    h("div", { class: "temper-analysis__controls" },
-                        h("span", { class: "temper-analysis__group" },
+                    h("div", { class: "continua-analysis__controls" },
+                        h("span", { class: "continua-analysis__group" },
                             textButton("Play from the cursor", () => playFrom(cursor)),
                             textButton("Play from the mix-in", () => working.mixIn && playFrom(Math.max(0, working.mixIn.time - 2))),
                             textButton("Play from the mix-out", () => working.mixOut && playFrom(Math.max(0, working.mixOut.time - 2))),
                             playPauseButton),
-                        h("span", { class: "temper-analysis__group" },
-                            h("label", { class: "temper-analysis__toggle", title: "Click on the beats, with different clicks for downbeats and phrase starts" }, clicksBox, "Clicks"))),
-                    h("div", { class: "temper-analysis__controls" },
-                        h("span", { class: "temper-analysis__group" },
-                            h("span", { class: "temper-analysis__shift" },
-                                h("span", { class: "temper-analysis__shift-label" }, "Beats"),
-                                iconButton("left", "Beats: all a millisecond earlier (with Shift, 10)", (event) => nudgeBeats(event.shiftKey ? -0.01 : -0.001), "temper-icon-button--small"),
-                                iconButton("right", "Beats: all a millisecond later (with Shift, 10)", (event) => nudgeBeats(event.shiftKey ? 0.01 : 0.001), "temper-icon-button--small")),
-                            shiftGroup("Downbeat", () => { Temper.Analysis_shift(working, -1); changedNow(); }, () => { Temper.Analysis_shift(working, 1); changedNow(); }, "beat"),
+                        h("span", { class: "continua-analysis__group" },
+                            h("label", { class: "continua-analysis__toggle", title: "Click on the beats, with different clicks for downbeats and phrase starts" }, clicksBox, "Clicks"))),
+                    h("div", { class: "continua-analysis__controls" },
+                        h("span", { class: "continua-analysis__group" },
+                            h("span", { class: "continua-analysis__shift" },
+                                h("span", { class: "continua-analysis__shift-label" }, "Beats"),
+                                iconButton("left", "Beats: all a millisecond earlier (with Shift, 10)", (event) => nudgeBeats(event.shiftKey ? -0.01 : -0.001), "continua-icon-button--small"),
+                                iconButton("right", "Beats: all a millisecond later (with Shift, 10)", (event) => nudgeBeats(event.shiftKey ? 0.01 : 0.001), "continua-icon-button--small")),
+                            shiftGroup("Downbeat", () => { Continua.Analysis_shift(working, -1); changedNow(); }, () => { Continua.Analysis_shift(working, 1); changedNow(); }, "beat"),
                             shiftGroup("Phrases", () => shiftPhrases(-4), () => shiftPhrases(4), "bar"),
                             shiftGroup("Phrases from the cursor", () => shiftPhrasesFromCursor(-4), () => shiftPhrasesFromCursor(4), "bar"),
                             shiftGroup("Mix-in", () => shiftPoint("mixIn", -4), () => shiftPoint("mixIn", 4), "bar"),
                             shiftGroup("Mix-out", () => shiftPoint("mixOut", -4), () => shiftPoint("mixOut", 4), "bar")),
-                        h("span", { class: "temper-analysis__group" },
+                        h("span", { class: "continua-analysis__group" },
                             saveButton,
                             textButton("Analyse again", async () => {
 
                                 try {
 
-                                    const fresh = await Temper.Analyser.reanalyse(trackId);
+                                    const fresh = await Continua.Analyser.reanalyse(trackId);
 
                                     // Without the corrections it was showing.
-                                    Temper.Player.previewAnalysis(trackId, null);
+                                    Continua.Player.previewAnalysis(trackId, null);
 
                                     working = JSON.parse(JSON.stringify({ ...fresh, overview: null }));
                                     working.overview = fresh.overview;
@@ -1719,14 +1719,14 @@
 
                                 if (isChanged) await save();
 
-                                await Temper.TestCases.add(trackId, working);
+                                await Continua.TestCases.add(trackId, working);
                                 Ren.PopupSuccessMessage("Added to the test cases");
                             }, null, "Keep this analysis, as checked by ear, to test the analysis against")))));
 
             const draw = () => {
 
                 const { context, width, height } = prepareCanvas(canvas);
-                const state = Temper.Player.getState();
+                const state = Continua.Player.getState();
                 const playhead = state.current?.trackId === trackId ? state.current.position : null;
 
                 drawWaveform(context, width, working, { from, to, playhead, cursor, lane: { top: 0, height }, labels: true });
@@ -1740,9 +1740,9 @@
                     h("span", {}, beats.length + " beats"),
                     h("span", {}, "mix-in " + (working.mixIn ? formatTime(working.mixIn.time) + " (" + working.mixIn.beats + " beats)" : "none")),
                     h("span", {}, "mix-out " + (working.mixOut ? formatTime(working.mixOut.time) + " (" + working.mixOut.beats + " beats)" : "none")),
-                    working.corrected ? h("span", { class: "temper-analysis__corrected" }, "corrected by hand") : null,
-                    working.failure ? h("span", { class: "temper-analysis__failure" }, working.failure) : null,
-                    ...(working.warnings || []).map(warning => h("span", { class: "temper-analysis__warning" }, warning)));
+                    working.corrected ? h("span", { class: "continua-analysis__corrected" }, "corrected by hand") : null,
+                    working.failure ? h("span", { class: "continua-analysis__failure" }, working.failure) : null,
+                    ...(working.warnings || []).map(warning => h("span", { class: "continua-analysis__warning" }, warning)));
             };
 
             // Zooming about the pointer, and dragging to move the view.
@@ -1797,7 +1797,7 @@
 
                     cursor = from + (event.clientX - rect.left) / rect.width * (to - from);
 
-                    if (isThisTrackPlaying()) Temper.Player.seek(cursor);
+                    if (isThisTrackPlaying()) Continua.Player.seek(cursor);
 
                     draw();
                 }
@@ -1812,7 +1812,7 @@
 
                 if (!isOpen || !canvas.isConnected) return;
 
-                const state = Temper.Player.getState();
+                const state = Continua.Player.getState();
 
                 if (state.isPlaying && state.current?.trackId === trackId) {
 
@@ -1839,14 +1839,14 @@
             width: 1100,
             height: 430,
             centred: true,
-            popupReuseId: "temper-analysis",
+            popupReuseId: "continua-analysis",
             // The player goes back to the saved analysis, its clicks as they were, and moving on.
             onClose: () => {
 
-                Temper.Player.previewAnalysis(trackId, null);
-                Temper.Player.holdQueue("analysis", false);
+                Continua.Player.previewAnalysis(trackId, null);
+                Continua.Player.holdQueue("analysis", false);
 
-                if (wasClickingBeforeAnalysis !== null) Temper.Player.setIsClicking(wasClickingBeforeAnalysis);
+                if (wasClickingBeforeAnalysis !== null) Continua.Player.setIsClicking(wasClickingBeforeAnalysis);
 
                 wasClickingBeforeAnalysis = null;
             }
@@ -1854,7 +1854,7 @@
     };
 
     // The downbeat shift, from the analysis module's own (which the page doesn't load).
-    Temper.Analysis_shift = (analysis, beats) => {
+    Continua.Analysis_shift = (analysis, beats) => {
 
         const count = analysis.beats.length;
         const shift = (index) => index + beats;
@@ -1886,15 +1886,15 @@
 
     const openTestCases = () => {
 
-        Ren.PopupWindow("temper-tests-window", (container) => {
+        Ren.PopupWindow("continua-tests-window", (container) => {
 
-            const summary = h("div", { class: "temper-tests__summary" });
-            const table = h("table", { class: "temper-tests__table" });
+            const summary = h("div", { class: "continua-tests__summary" });
+            const table = h("table", { class: "continua-tests__table" });
             const results = new Map();
 
             const percent = (fraction) => fraction === undefined || fraction === null ? "" : Math.round(fraction * 100) + "%";
 
-            const listenBar = h("div", { class: "temper-tests__listen" });
+            const listenBar = h("div", { class: "continua-tests__listen" });
 
             // The test case's analysis as corrected by hand: the fresh one with the expected
             // results in place of its own.
@@ -1909,25 +1909,25 @@
 
             const shownToPlayer = () => listening.found && (listening.which === "found" ? listening.found : correctedAnalysis());
 
-            const isListeningTrackPlaying = () => !!listening.testCase && Temper.Player.getState().current?.trackId === listening.testCase.trackId;
+            const isListeningTrackPlaying = () => !!listening.testCase && Continua.Player.getState().current?.trackId === listening.testCase.trackId;
 
             const playListeningFrom = (time) => {
 
                 const trackId = listening.testCase.trackId;
 
                 // Clicks are needed to hear the beats.
-                if (!Temper.Player.getState().isClicking) Temper.Player.setIsClicking(true);
+                if (!Continua.Player.getState().isClicking) Continua.Player.setIsClicking(true);
 
-                Temper.Player.previewAnalysis(trackId, shownToPlayer());
+                Continua.Player.previewAnalysis(trackId, shownToPlayer());
 
                 if (isListeningTrackPlaying()) {
 
-                    Temper.Player.seek(time);
+                    Continua.Player.seek(time);
 
                     // Asked to play, it does, even if it was paused.
-                    if (!Temper.Player.getState().isPlaying) Temper.Player.togglePause();
+                    if (!Continua.Player.getState().isPlaying) Continua.Player.togglePause();
                 }
-                else Temper.Player.playNow(trackId, time).then(() => Temper.Player.previewAnalysis(trackId, shownToPlayer())).catch(showError);
+                else Continua.Player.playNow(trackId, time).then(() => Continua.Player.previewAnalysis(trackId, shownToPlayer())).catch(showError);
             };
 
             // From a little before the mix-in, or from the start if there's none.
@@ -1940,7 +1940,7 @@
 
             // The tick box marking a test case as verified.
             const verifiedBox = (testCase, text) => h("label", {
-                class: "temper-tests__choice",
+                class: "continua-tests__choice",
                 title: testCase.verifiedOn ?
                     "Verified on " + new Date(testCase.verifiedOn).toLocaleString() :
                     "Tick once you've listened to the whole track with its corrected beats, and they're right"
@@ -1949,7 +1949,7 @@
                     type: "checkbox",
                     "aria-label": "Verified",
                     checked: !!testCase.verifiedOn,
-                    onChange: (event) => Temper.TestCases.setVerified(testCase.trackId, event.target.checked).catch(showError)
+                    onChange: (event) => Continua.TestCases.setVerified(testCase.trackId, event.target.checked).catch(showError)
                 }),
                 text);
 
@@ -1957,7 +1957,7 @@
 
                 listening.which = which;
 
-                if (listening.found) Temper.Player.previewAnalysis(listening.testCase.trackId, shownToPlayer());
+                if (listening.found) Continua.Player.previewAnalysis(listening.testCase.trackId, shownToPlayer());
 
                 renderListenBar();
             };
@@ -1966,11 +1966,11 @@
             // paused, or, if it's not in the player (as when it's ended), from its mix-in.
             const playListeningButton = iconButton("play", "Play", () => {
 
-                if (isListeningTrackPlaying()) Temper.Player.togglePause();
+                if (isListeningTrackPlaying()) Continua.Player.togglePause();
                 else playListeningFromMixIn();
-            }, "temper-icon-button--filled");
+            }, "continua-icon-button--filled");
 
-            const updatePlayListeningButton = () => showPlayOrPause(playListeningButton, isListeningTrackPlaying() && Temper.Player.getState().isPlaying);
+            const updatePlayListeningButton = () => showPlayOrPause(playListeningButton, isListeningTrackPlaying() && Continua.Player.getState().isPlaying);
 
             // The bar has the same controls whatever it's doing, disabled when they can't be used, and one
             // line of text above them, so that it's always as tall and nothing below it moves.
@@ -1980,10 +1980,10 @@
                 const expected = testCase?.expected;
                 const hint = "Listen to a test case (the play button on its row) to compare your corrected beats with those the analysis finds.";
 
-                const radio = (which, text, title) => h("label", { class: "temper-tests__choice", title },
+                const radio = (which, text, title) => h("label", { class: "continua-tests__choice", title },
                     h("input", {
                         type: "radio",
-                        name: "temper-tests-beats",
+                        name: "continua-tests-beats",
                         checked: listening.which === which,
                         onChange: () => choose(which)
                     }),
@@ -1998,13 +1998,13 @@
                     return button;
                 };
 
-                const playing = h("fieldset", { class: "temper-analysis__group temper-tests__controls" },
+                const playing = h("fieldset", { class: "continua-analysis__group continua-tests__controls" },
                     textButton("Play from the start", () => playListeningFrom(0)),
                     pointButton("From the mix-in", expected?.mixIn),
                     pointButton("From the mix-out", expected?.mixOut),
                     playListeningButton);
 
-                const comparing = h("fieldset", { class: "temper-analysis__group temper-tests__controls" },
+                const comparing = h("fieldset", { class: "continua-analysis__group continua-tests__controls" },
                     "Beats:",
                     radio("corrected", "Corrected", "The beats as you corrected them, saved in the test case"),
                     radio("found", "Found by the analysis", "The beats the analysis finds in the track now, before any correction"),
@@ -2019,20 +2019,20 @@
                 listenBar.innerHTML = "";
                 listenBar.append(
                     testCase
-                        ? h("strong", { class: "temper-tests__listen-title" }, trackLabel(testCase) + (isAnalysing ? " (analysing…)" : ""))
-                        : h("span", { class: "temper-tests__listen-title temper-tests__listen-hint", title: hint }, hint),
+                        ? h("strong", { class: "continua-tests__listen-title" }, trackLabel(testCase) + (isAnalysing ? " (analysing…)" : ""))
+                        : h("span", { class: "continua-tests__listen-title continua-tests__listen-hint", title: hint }, hint),
                     playing,
                     comparing);
             };
 
             const listen = async (testCase) => {
 
-                if (listening.testCase && listening.testCase.trackId !== testCase.trackId) Temper.Player.previewAnalysis(listening.testCase.trackId, null);
+                if (listening.testCase && listening.testCase.trackId !== testCase.trackId) Continua.Player.previewAnalysis(listening.testCase.trackId, null);
 
                 listening.testCase = testCase;
 
                 // Nothing follows it automatically meanwhile: the player stops at its end.
-                Temper.Player.holdQueue("tests", true);
+                Continua.Player.holdQueue("tests", true);
                 listening.found = results.get(testCase.trackId)?.found || null;
 
                 // The fresh analysis comes from running the test, if it hasn't been run.
@@ -2041,7 +2041,7 @@
                     listening.isAnalysing = true;
                     renderListenBar();
 
-                    await Temper.TestCases.run((runTestCase, result, error, found) => {
+                    await Continua.TestCases.run((runTestCase, result, error, found) => {
 
                         results.set(runTestCase.trackId, { result, error, found });
                         render();
@@ -2069,7 +2069,7 @@
 
             const render = async () => {
 
-                const testCases = await Temper.TestCases.getAll();
+                const testCases = await Continua.TestCases.getAll();
 
                 table.innerHTML = "";
                 table.append(h("thead", {}, h("tr", {},
@@ -2099,7 +2099,7 @@
                         return h("td", { title: verdict + ".  Expected: " + describe(expected) + ", found: " + describe(found) }, text);
                     };
 
-                    body.append(h("tr", { class: result ? (result.passed ? "temper-tests__passed" : "temper-tests__failed") : null },
+                    body.append(h("tr", { class: result ? (result.passed ? "continua-tests__passed" : "continua-tests__failed") : null },
                         h("td", {}, trackLabel(testCase)),
                         h("td", {}, verifiedBox(testCase)),
                         h("td", {}, testCase.expected.bpm ? testCase.expected.bpm.toFixed(3) : ""),
@@ -2111,18 +2111,18 @@
                         mixPointCell("mixIn"),
                         mixPointCell("mixOut"),
                         h("td", {}, entry ? (entry.error ? entry.error : entry.running ? "Running…" : result.passed ? "Passed" : "Failed") : ""),
-                        h("td", { class: "temper-tests__buttons" },
-                            iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "temper-icon-button--small"),
-                            iconButton("analysis", "Analysis", () => openAnalysis(testCase.trackId), "temper-icon-button--small"),
+                        h("td", { class: "continua-tests__buttons" },
+                            iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "continua-icon-button--small"),
+                            iconButton("analysis", "Analysis", () => openAnalysis(testCase.trackId), "continua-icon-button--small"),
                             iconButton("remove", "Remove this test case", () => {
 
-                                Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Temper.TestCases.remove(testCase.trackId));
-                            }, "temper-icon-button--small"))));
+                                Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Continua.TestCases.remove(testCase.trackId));
+                            }, "continua-icon-button--small"))));
                 }
 
                 if (!testCases.length) {
 
-                    body.append(h("tr", {}, h("td", { colspan: "12", class: "temper-tests__none" },
+                    body.append(h("tr", {}, h("td", { colspan: "12", class: "continua-tests__none" },
                         "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need be), and add it to the test cases.")));
                 }
 
@@ -2141,11 +2141,11 @@
 
                 results.clear();
 
-                for (const testCase of await Temper.TestCases.getAll()) results.set(testCase.trackId, { running: true });
+                for (const testCase of await Continua.TestCases.getAll()) results.set(testCase.trackId, { running: true });
 
                 render();
 
-                await Temper.TestCases.run((testCase, result, error, found) => {
+                await Continua.TestCases.run((testCase, result, error, found) => {
 
                     results.set(testCase.trackId, { result, error, found });
 
@@ -2154,7 +2154,7 @@
 
                         listening.found = found;
 
-                        if (isListeningTrackPlaying()) Temper.Player.previewAnalysis(testCase.trackId, shownToPlayer());
+                        if (isListeningTrackPlaying()) Continua.Player.previewAnalysis(testCase.trackId, shownToPlayer());
                     }
 
                     render();
@@ -2163,8 +2163,8 @@
 
             const exportFile = async () => {
 
-                const blob = new Blob([await Temper.TestCases.exportJson()], { type: "application/json" });
-                const link = h("a", { href: URL.createObjectURL(blob), download: "temper-test-cases.json" });
+                const blob = new Blob([await Continua.TestCases.exportJson()], { type: "application/json" });
+                const link = h("a", { href: URL.createObjectURL(blob), download: "continua-test-cases.json" });
 
                 document.body.append(link);
                 link.click();
@@ -2180,7 +2180,7 @@
 
                     try {
 
-                        const outcome = await Temper.TestCases.importJson(await input.files[0].text());
+                        const outcome = await Continua.TestCases.importJson(await input.files[0].text());
 
                         Ren.PopupSuccessMessage(outcome.imported + " imported" + (outcome.unmatched ? ", " + outcome.unmatched + " not in this library" : ""));
                     }
@@ -2193,16 +2193,16 @@
                 input.click();
             };
 
-            container.append(h("div", { class: "temper-tests" },
-                h("div", { class: "temper-tests__top" },
-                    textButton("Run all the tests", runAll, "temper-button--primary"),
+            container.append(h("div", { class: "continua-tests" },
+                h("div", { class: "continua-tests__top" },
+                    textButton("Run all the tests", runAll, "continua-button--primary"),
                     textButton("Export…", exportFile),
                     textButton("Import…", importFile),
                     summary),
                 listenBar,
-                h("p", { class: "temper-tests__help" },
+                h("p", { class: "continua-tests__help" },
                     "Each test analyses the track afresh and compares it with the analysis checked by ear.  A beat counts as found within " +
-                    Math.round(Temper.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within " + Temper.TestCases.BPM_TOLERANCE + ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
+                    Math.round(Continua.TestCases.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within " + Continua.TestCases.BPM_TOLERANCE + ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
                 table));
 
             // The test case being listened to may have been verified, or corrected again meanwhile, in
@@ -2211,7 +2211,7 @@
 
                 if (!listening.testCase) return;
 
-                const fresh = (await Temper.TestCases.getAll()).find(testCase => testCase.trackId === listening.testCase.trackId);
+                const fresh = (await Continua.TestCases.getAll()).find(testCase => testCase.trackId === listening.testCase.trackId);
 
                 if (!fresh) return;
 
@@ -2219,12 +2219,12 @@
 
                 listening.testCase = fresh;
 
-                if (isCorrected && listening.found && isListeningTrackPlaying()) Temper.Player.previewAnalysis(fresh.trackId, shownToPlayer());
+                if (isCorrected && listening.found && isListeningTrackPlaying()) Continua.Player.previewAnalysis(fresh.trackId, shownToPlayer());
 
                 renderListenBar();
             };
 
-            Temper.Events.temperTestCasesChanged.handle(() => {
+            Continua.Events.continuaTestCasesChanged.handle(() => {
 
                 if (!table.isConnected) return;
 
@@ -2232,7 +2232,7 @@
                 refreshListening().catch(showError);
             });
 
-            Temper.Events.temperPlayerChanged.handle(() => {
+            Continua.Events.continuaPlayerChanged.handle(() => {
 
                 if (table.isConnected) updatePlayListeningButton();
             });
@@ -2245,14 +2245,14 @@
             width: 1300,
             height: Math.max(460, window.innerHeight - 80),
             centred: true,
-            popupReuseId: "temper-tests",
+            popupReuseId: "continua-tests",
             // The player goes back to the saved analysis of the track listened to, and moving on.
             onClose: () => {
 
                 if (listening.testCase) {
 
-                    Temper.Player.previewAnalysis(listening.testCase.trackId, null);
-                    Temper.Player.holdQueue("tests", false);
+                    Continua.Player.previewAnalysis(listening.testCase.trackId, null);
+                    Continua.Player.holdQueue("tests", false);
                 }
 
                 listening.testCase = null;
@@ -2280,7 +2280,7 @@
         },
         { selfClosing: true });
 
-    register("TemperNowPlaying", "ren-temper-now-playing", createNowPlaying);
-    register("TemperLibrary", "ren-temper-library", createLibrary);
-    register("TemperQueue", "ren-temper-queue", createQueue);
+    register("ContinuaNowPlaying", "ren-continua-now-playing", createNowPlaying);
+    register("ContinuaLibrary", "ren-continua-library", createLibrary);
+    register("ContinuaQueue", "ren-continua-queue", createQueue);
 })();

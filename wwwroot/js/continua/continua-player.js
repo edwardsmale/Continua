@@ -1,5 +1,5 @@
 /**
- * Temper.Player: plays the tracks, through the Web Audio API, and goes from one to the next in
+ * Continua.Player: plays the tracks, through the Web Audio API, and goes from one to the next in
  * the queue, beat matched where it can.
  *
  * Each playing track is a deck: its decoded audio, played from an offset at a rate (which changes
@@ -28,7 +28,7 @@
 
     "use strict";
 
-    const Temper = window.Temper = window.Temper || {};
+    const Continua = window.Continua = window.Continua || {};
 
     const SAMPLE_RATE = 44100;
 
@@ -339,7 +339,7 @@
     // Player
     // -------------------------------------------------------------------------------------------
 
-    Temper.Player = (() => {
+    Continua.Player = (() => {
 
         const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "playback" });
 
@@ -387,12 +387,12 @@
 
         let lastError = null;
 
-        const changed = () => Temper.Events.temperPlayerChanged.notify();
+        const changed = () => Continua.Events.continuaPlayerChanged.notify();
 
         const queueChanged = () => {
 
-            Temper.Store.setSetting("queue", queue);
-            Temper.Events.temperQueueChanged.notify();
+            Continua.Store.setSetting("queue", queue);
+            Continua.Events.continuaQueueChanged.notify();
 
             // A transition not yet scheduled is planned again, for the new next track.
             if (plan && !plan.committed && !plan.isAsap) plan = null;
@@ -442,14 +442,14 @@
 
         const loadDeck = async (trackId) => {
 
-            const buffer = await Temper.Decoder.decode(trackId);
-            let analysis = await Temper.Analyser.getAnalysis(trackId);
+            const buffer = await Continua.Decoder.decode(trackId);
+            let analysis = await Continua.Analyser.getAnalysis(trackId);
 
             // Analysed now if it hasn't been, but not waited for: it's needed only for mixing, by
             // when it'll be done.
             if (!analysis) {
 
-                Temper.Analyser.ensure(trackId).then(result => {
+                Continua.Analyser.ensure(trackId).then(result => {
 
                     if (current?.trackId === trackId && !current.analysis) current.analysis = result;
                     if (incoming?.trackId === trackId && !incoming.analysis) incoming.analysis = result;
@@ -525,7 +525,7 @@
             catch (error) {
 
                 lastError = error.message;
-                Ren.PopupErrorMessage("Temper couldn't play the track.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Not played" });
+                Ren.PopupErrorMessage("Continua couldn't play the track.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Not played" });
             }
 
             changed();
@@ -547,7 +547,7 @@
 
             queue.push(...trackIds);
             queueChanged();
-            trackIds.forEach(id => Temper.Analyser.ensure(id).catch(() => { }));
+            trackIds.forEach(id => Continua.Analyser.ensure(id).catch(() => { }));
         };
 
         const playNext = (trackIds) => {
@@ -562,7 +562,7 @@
 
             queue.unshift(...trackIds);
             queueChanged();
-            trackIds.forEach(id => Temper.Analyser.ensure(id).catch(() => { }));
+            trackIds.forEach(id => Continua.Analyser.ensure(id).catch(() => { }));
         };
 
         const removeFromQueue = (index) => {
@@ -636,7 +636,7 @@
          */
         const shuffleForMixing = (trackIds) => {
 
-            const tracks = trackIds.map(id => Temper.Library.getTrack(id)).filter(Boolean);
+            const tracks = trackIds.map(id => Continua.Library.getTrack(id)).filter(Boolean);
             const mixable = tracks.filter(track => track.bpm && track.canMix);
             const others = tracks.filter(track => !(track.bpm && track.canMix));
             const reach = Math.log(1 + MAX_RATE_CHANGE);
@@ -902,12 +902,12 @@
 
                 try {
 
-                    deck.analysis ??= await Temper.Analyser.ensure(deck.trackId).catch(() => null);
+                    deck.analysis ??= await Continua.Analyser.ensure(deck.trackId).catch(() => null);
 
-                    const incomingAnalysis = await Temper.Analyser.ensure(trackId).catch(() => null);
+                    const incomingAnalysis = await Continua.Analyser.ensure(trackId).catch(() => null);
 
                     // Started decoding now, as it takes a moment.
-                    Temper.Decoder.decode(trackId).catch(() => { });
+                    Continua.Decoder.decode(trackId).catch(() => { });
 
                     if (current === deck && queue[0] === trackId && !plan && !queueHolders.size) {
 
@@ -946,8 +946,8 @@
                 if (index > 0) queue.splice(index, 1);
 
                 queue.unshift(trackId);
-                Temper.Store.setSetting("queue", queue);
-                Temper.Events.temperQueueChanged.notify();
+                Continua.Store.setSetting("queue", queue);
+                Continua.Events.continuaQueueChanged.notify();
             }
 
             const deck = current;
@@ -957,11 +957,11 @@
 
             try {
 
-                deck.analysis ??= await Temper.Analyser.ensure(deck.trackId).catch(() => null);
+                deck.analysis ??= await Continua.Analyser.ensure(deck.trackId).catch(() => null);
 
-                const incomingAnalysis = await Temper.Analyser.ensure(trackId).catch(() => null);
+                const incomingAnalysis = await Continua.Analyser.ensure(trackId).catch(() => null);
 
-                await Temper.Decoder.decode(trackId);
+                await Continua.Decoder.decode(trackId);
 
                 if (current !== deck) return;
 
@@ -1003,7 +1003,7 @@
 
             try {
 
-                await Temper.Decoder.decode(trackId);
+                await Continua.Decoder.decode(trackId);
             }
             catch (error) {
 
@@ -1504,9 +1504,9 @@
         };
 
         // A track playing that's analysed again uses its new analysis at once, not the one it was loaded with.
-        Temper.Events.temperTrackAnalysed.handle((trackId) => {
+        Continua.Events.continuaTrackAnalysed.handle((trackId) => {
 
-            const analysis = Temper.Analyser.getCachedAnalysis(trackId);
+            const analysis = Continua.Analyser.getCachedAnalysis(trackId);
 
             if (analysis && [current, incoming].some(deck => deck?.trackId === trackId && deck.analysis !== analysis)) useSavedAnalysis(trackId, analysis);
         });
@@ -1686,14 +1686,14 @@
 
             volume = Math.max(0, Math.min(1, value));
             master.gain.setTargetAtTime(volume * volume, now(), 0.02);
-            Temper.Store.setSetting("volume", volume);
+            Continua.Store.setSetting("volume", volume);
             changed();
         };
 
         const setAutoMix = (value) => {
 
             autoMix = !!value;
-            Temper.Store.setSetting("autoMix", autoMix);
+            Continua.Store.setSetting("autoMix", autoMix);
 
             if (plan && !plan.committed && !plan.isAsap) plan = null;
 
@@ -1718,7 +1718,7 @@
         const setReturnToOwnTempo = (value) => {
 
             returnToOwnTempo = !!value;
-            Temper.Store.setSetting("returnToOwnTempo", returnToOwnTempo);
+            Continua.Store.setSetting("returnToOwnTempo", returnToOwnTempo);
             changed();
         };
 
@@ -1735,13 +1735,13 @@
 
         const load = async () => {
 
-            volume = await Temper.Store.getSetting("volume", 0.8);
-            autoMix = await Temper.Store.getSetting("autoMix", true);
-            returnToOwnTempo = await Temper.Store.getSetting("returnToOwnTempo", true);
-            queue = await Temper.Store.getSetting("queue", []);
+            volume = await Continua.Store.getSetting("volume", 0.8);
+            autoMix = await Continua.Store.getSetting("autoMix", true);
+            returnToOwnTempo = await Continua.Store.getSetting("returnToOwnTempo", true);
+            queue = await Continua.Store.getSetting("queue", []);
             master.gain.value = volume * volume;
 
-            Temper.Events.temperQueueChanged.notify();
+            Continua.Events.continuaQueueChanged.notify();
             changed();
         };
 
