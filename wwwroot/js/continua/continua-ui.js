@@ -2095,8 +2095,6 @@
 
             const summary = h("div", { class: "continua-tests__summary" });
             const table = h("table", { class: "continua-tests__table" });
-            const results = new Map();
-
             const percent = (fraction) => fraction === undefined || fraction === null ? "" : Math.round(fraction * 100) + "%";
 
             const listenBar = h("div", { class: "continua-tests__listen" });
@@ -2238,27 +2236,29 @@
 
                 // Nothing follows it automatically meanwhile: the player stops at its end.
                 Continua.Player.holdQueue("tests", true);
-                listening.found = results.get(testCase.trackId)?.found || null;
 
-                // The fresh analysis comes from running the test, if it hasn't been run.
+                // Only the mix points of a fresh analysis are kept once the page has been reloaded.
+                const { found } = Continua.TestCases.getResult(testCase) || {};
+
+                listening.found = found?.beats ? found : null;
+                listening.isAnalysing = false;
+
+                // The fresh analysis comes from running the test, if it isn't here.
                 if (!listening.found) {
 
                     listening.isAnalysing = true;
                     renderListenBar();
 
-                    await Continua.TestCases.run((runTestCase, result, error, found) => {
-
-                        results.set(runTestCase.trackId, { result, error, found });
-                        render();
-                    }, [testCase.trackId]);
-
-                    listening.isAnalysing = false;
-
-                    const entry = results.get(testCase.trackId);
+                    await Continua.TestCases.run([testCase.trackId]);
 
                     if (listening.testCase?.trackId !== testCase.trackId) return;
 
-                    if (!entry?.found) {
+                    listening.isAnalysing = false;
+
+                    // The test case may have been corrected meanwhile (see refreshListening).
+                    const entry = Continua.TestCases.getResult(listening.testCase);
+
+                    if (!entry?.found?.beats) {
 
                         renderListenBar();
                         showError(new Error(entry?.error || "The track couldn't be analysed"));
@@ -2284,8 +2284,13 @@
 
                 for (const testCase of testCases) {
 
-                    const entry = results.get(testCase.trackId);
+                    const entry = Continua.TestCases.getResult(testCase);
                     const result = entry?.result;
+                    const isPending = !!(entry?.isRunning || entry?.isWaiting);
+
+                    const testButton = iconButton("tests", "Test this track", () => Continua.TestCases.run([testCase.trackId]).catch(showError), "continua-icon-button--small");
+
+                    testButton.disabled = isPending;
 
                     // A mix point's result: with its time if it's not the expected one, valid or not.
                     const mixPointCell = (key) => {
@@ -2315,8 +2320,9 @@
                         h("td", {}, percent(result?.phrases)),
                         mixPointCell("mixIn"),
                         mixPointCell("mixOut"),
-                        h("td", {}, entry ? (entry.error ? entry.error : entry.running ? "Running…" : result.passed ? "Passed" : "Failed") : ""),
+                        h("td", {}, entry ? (entry.isRunning ? "Running…" : entry.isWaiting ? "Waiting…" : entry.error ? entry.error : result.passed ? "Passed" : "Failed") : ""),
                         h("td", { class: "continua-tests__buttons" },
+                            testButton,
                             iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => listen(testCase).catch(showError), "continua-icon-button--small"),
                             iconButton("analysis", "Analysis", () => openAnalysis(testCase.trackId), "continua-icon-button--small"),
                             iconButton("remove", "Remove this test case", () => {
@@ -2333,8 +2339,8 @@
 
                 table.append(body);
 
-                const done = Array.from(results.values()).filter(item => item.result);
-                const passed = done.filter(item => item.result.passed).length;
+                const done = testCases.map(testCase => Continua.TestCases.getResult(testCase)?.result).filter(result => result);
+                const passed = done.filter(result => result.passed).length;
 
                 const verified = testCases.filter(testCase => testCase.verifiedOn).length;
 
@@ -2342,29 +2348,7 @@
                     (testCases.length ? ", " + verified + " of " + testCases.length + " verified" : "");
             };
 
-            const runAll = async () => {
-
-                results.clear();
-
-                for (const testCase of await Continua.TestCases.getAll()) results.set(testCase.trackId, { running: true });
-
-                render();
-
-                await Continua.TestCases.run((testCase, result, error, found) => {
-
-                    results.set(testCase.trackId, { result, error, found });
-
-                    // The one being listened to: its fresh beats are these now.
-                    if (found && listening.testCase?.trackId === testCase.trackId) {
-
-                        listening.found = found;
-
-                        if (isListeningTrackPlaying()) Continua.Player.previewAnalysis(testCase.trackId, shownToPlayer());
-                    }
-
-                    render();
-                });
-            };
+            const runAll = () => Continua.TestCases.run().catch(showError);
 
             const exportFile = async () => {
 
@@ -2435,6 +2419,23 @@
 
                 render();
                 refreshListening().catch(showError);
+            });
+
+            Continua.Events.continuaTestResultsChanged.handle(() => {
+
+                if (!table.isConnected) return;
+
+                render();
+
+                // The one being listened to, if it's been run again: its fresh beats are these now.
+                const { testCase } = listening;
+                const found = testCase && !listening.isAnalysing ? Continua.TestCases.getResult(testCase)?.found : null;
+
+                if (!found?.beats || found === listening.found) return;
+
+                listening.found = found;
+
+                if (isListeningTrackPlaying()) Continua.Player.previewAnalysis(testCase.trackId, shownToPlayer());
             });
 
             Continua.Events.continuaPlayerChanged.handle(() => {
