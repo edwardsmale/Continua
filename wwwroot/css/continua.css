@@ -2,7 +2,7 @@
    the player across the top, the library on the left and the queue on the right. */
 
 /* The colours, light and, with continua-dark on the body (the player's dark mode button), dark.
-   The waveforms' are js/continua/continua-ui.js's PALETTES. */
+   The waveforms' are js/continua/continua-ui.js's PALETTES, and their lines' continua-waveform-style.js's. */
 .continua-body {
   --continua-page: #eceef3;
   --continua-panel: #fff;
@@ -412,6 +412,29 @@ html:has(> .continua-body) {
   width: 6rem;
 }
 
+/* A waveform's canvas, with the SVG of its lines over it. */
+.continua-waveform {
+  position: relative;
+}
+
+.continua-waveform + .continua-waveform {
+  margin-top: 0.35rem;
+}
+
+.continua-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.25rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.continua-lines text {
+  font: bold 10px sans-serif;
+}
+
 .continua-now-playing__overview,
 .continua-now-playing__detail {
   display: block;
@@ -421,7 +444,6 @@ html:has(> .continua-body) {
 
 .continua-now-playing__overview {
   height: 3rem;
-  margin-bottom: 0.35rem;
   cursor: pointer;
 }
 
@@ -983,10 +1005,16 @@ html:has(> .continua-body) {
   color: var(--continua-red-text);
 }
 
-.continua-analysis__canvas {
+.continua-analysis .continua-waveform {
   flex: 1;
-  width: 100%;
   min-height: 8rem;
+}
+
+.continua-analysis__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   border-radius: 0.25rem;
   cursor: crosshair;
   touch-action: none;

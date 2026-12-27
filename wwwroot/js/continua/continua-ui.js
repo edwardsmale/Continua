@@ -164,23 +164,20 @@
     // Waveforms
     // -------------------------------------------------------------------------------------------
 
-    // The waveforms' colours, light and dark (as continua.css's, with continua-dark on the body).
+    // The waveforms' colours, light and dark (as continua.css's, with continua-dark on the body).  Their
+    // lines' are Continua.WaveformStyle's.
     const PALETTES = {
         light: {
             background: "#f4f5f8", noAnalysis: "#9aa1b1", phrases: ["#eef1f9", "#e4e9f7"],
             mixIn: "rgba(46, 160, 90, 0.16)", mixOut: "rgba(230, 120, 30, 0.18)",
             wave: (low, mid, high) => [40 + 150 * high, 70 + 110 * mid + 40 * high, 150 + 90 * low],
-            eightBarLine: "#1d3fa8", phraseLine: "#4d68c4", label: "#1d3fa8",
-            downbeatLine: "rgba(30, 40, 70, 0.55)", beatLine: "rgba(30, 40, 70, 0.22)",
-            flagText: "#fff", mixInFlag: "#23874b", mixOutFlag: "#c0601a", cursor: "#8a2be2", playhead: "#d62828"
+            label: "#1d3fa8"
         },
         dark: {
             background: "#12151d", noAnalysis: "#737a8c", phrases: ["#171b26", "#1e2333"],
             mixIn: "rgba(70, 200, 120, 0.14)", mixOut: "rgba(240, 140, 50, 0.16)",
             wave: (low, mid, high) => [70 + 160 * high, 110 + 110 * mid + 30 * high, 190 + 65 * low],
-            eightBarLine: "#8fa9ff", phraseLine: "#5d78d6", label: "#8fa9ff",
-            downbeatLine: "rgba(220, 228, 255, 0.45)", beatLine: "rgba(220, 228, 255, 0.18)",
-            flagText: "#0f1117", mixInFlag: "#5cc98a", mixOutFlag: "#e59a52", cursor: "#c38bff", playhead: "#ff5c5c"
+            label: "#8fa9ff"
         }
     };
 
@@ -188,10 +185,104 @@
 
     const getPalette = () => isDarkMode() ? PALETTES.dark : PALETTES.light;
 
+    const createSvgElement = (tag, className) => {
+
+        const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+
+        if (className) element.setAttribute("class", className);
+
+        return element;
+    };
+
+    // Only when it changes, as they're set many times a second.
+    const setAttribute = (element, name, value) => {
+
+        if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value);
+    };
+
+    // Adds or removes elements at the end of a parent, for it to have as many as there are items, and updates
+    // each from its item.
+    const syncChildren = (parent, items, create, update) => {
+
+        while (parent.childElementCount > items.length) parent.lastElementChild.remove();
+        while (parent.childElementCount < items.length) parent.append(create());
+
+        let child = parent.firstElementChild;
+
+        for (const item of items) {
+
+            update(child, item);
+            child = child.nextElementSibling;
+        }
+    };
+
     /**
-     * Draws a track's waveform, from its analysis, between two times (seconds into it): the
-     * phrases as bands of colour behind it (the mix-in and mix-out tinted), and, where there's
-     * room, its beats, downbeats and phrase starts as lines.
+     * Creates the SVG that goes over a waveform's canvas, with its lines and the mix points' flags, which
+     * Continua.WaveformStyle's stylesheet styles.  The waveform itself is too much to redraw as SVG on every
+     * frame.  Its show function takes the lanes' lines, as drawWaveform returns them.
+     */
+    const createLineLayer = () => {
+
+        const element = createSvgElement("svg", "continua-lines");
+
+        element.setAttribute("aria-hidden", "true");
+
+        // A lane is an SVG of its own, for its lines' heights to be fractions of.
+        const createLane = () => {
+
+            const lane = createSvgElement("svg");
+
+            lane.append(createSvgElement("g"), createSvgElement("g"));
+
+            return lane;
+        };
+
+        const createFlag = () => {
+
+            const flag = createSvgElement("g");
+
+            flag.append(createSvgElement("rect"), createSvgElement("text"));
+
+            return flag;
+        };
+
+        const updateLane = (lane, { top, height, beatSpacing, lines, flags }) => {
+
+            setAttribute(lane, "y", top);
+            setAttribute(lane, "height", height);
+            setAttribute(lane, "style", `--continua-beat-room: ${(beatSpacing / 2).toFixed(1)}px; --continua-downbeat-room: ${(beatSpacing * 2).toFixed(1)}px`);
+
+            syncChildren(lane.firstElementChild, lines, () => createSvgElement("rect"), (line, { type, x }) => {
+
+                setAttribute(line, "class", "continua-line--" + type);
+                setAttribute(line, "x", Math.round(x));
+            });
+
+            syncChildren(lane.lastElementChild, flags, createFlag, (flag, { type, text, x, width }) => {
+
+                const [box, label] = flag.children;
+
+                setAttribute(flag, "class", "continua-flag--" + type);
+                setAttribute(box, "x", x);
+                setAttribute(box, "y", height - 14);
+                setAttribute(box, "width", width);
+                setAttribute(box, "height", 14);
+                setAttribute(label, "x", x + 3);
+                setAttribute(label, "y", height - 4);
+
+                if (label.textContent !== text) label.textContent = text;
+            });
+        };
+
+        return { element, show: (lanes) => syncChildren(element, lanes, createLane, updateLane) };
+    };
+
+    /**
+     * Draws a track's waveform, from its analysis, between two times (seconds into it), with the
+     * phrases as bands of colour behind it (the mix-in and mix-out tinted).
+     *
+     * Returns the lines to show over it (see createLineLayer): its beats, downbeats and phrase starts, where
+     * there's room, its mix points, and the times marked.
      *
      * @param {object} options - from and to, the times shown; playhead, a time to mark; cursor,
      *   another; lane, { top, height } in the canvas's pixels (the whole of it by default); dim, to
@@ -206,6 +297,8 @@
         const palette = getPalette();
         const scale = width / (to - from);
         const x = (time) => (time - from) * scale;
+        const lines = [];
+        const flags = [];
 
         context.save();
         context.beginPath();
@@ -222,7 +315,7 @@
             context.fillText("Not analysed yet", 8, top + height / 2 + 4);
             context.restore();
 
-            return;
+            return { top, height, beatSpacing: 0, lines, flags };
         }
 
         const beats = analysis.beats || [];
@@ -262,6 +355,7 @@
 
         if (overview) {
 
+            const waveHeight = Continua.WaveformStyle.getWaveHeight();
             const rate = analysis.overviewRate;
             const columns = overview.length / 4;
             const middle = top + height / 2;
@@ -292,7 +386,7 @@
                 mid /= count * 255;
                 high /= count * 255;
 
-                const amplitude = peak / 255 * (height / 2 - 2);
+                const amplitude = peak / 255 * height / 2 * waveHeight;
                 const [red, green, blue] = palette.wave(low, mid, high).map(value => Math.round(Math.min(255, value)));
 
                 context.fillStyle = options.dim ? `rgba(${red}, ${green}, ${blue}, 0.45)` : `rgb(${red}, ${green}, ${blue})`;
@@ -321,8 +415,7 @@
 
             if (isPhrase) {
 
-                context.fillStyle = eightBar.has(index) ? palette.eightBarLine : palette.phraseLine;
-                context.fillRect(Math.round(x(time)) - 1, top, eightBar.has(index) ? 2 : 1.5, height);
+                lines.push({ type: eightBar.has(index) ? "eight-bar" : "phrase", x: x(time) });
 
                 if (options.labels) {
 
@@ -333,47 +426,42 @@
             }
             else if (isDownbeat && beatSpacing * 4 >= 6) {
 
-                context.fillStyle = palette.downbeatLine;
-                context.fillRect(Math.round(x(time)), top, 1, height);
+                lines.push({ type: "downbeat", x: x(time) });
             }
             else if (beatSpacing >= 6) {
 
-                context.fillStyle = palette.beatLine;
-                context.fillRect(Math.round(x(time)), top + height * 0.3, 1, height * 0.4);
+                lines.push({ type: "beat", x: x(time) });
             }
         }
 
         // The mix points' flags.
-        const flag = (point, text, colour) => {
+        const flag = (point, text, type) => {
 
             if (!point || point.time < from || point.time > to) return;
 
-            context.fillStyle = colour;
-            context.fillRect(Math.round(x(point.time)) - 1, top, 2, height);
+            // As continua.css's for the flags.
             context.font = "bold 10px sans-serif";
 
-            const textWidth = context.measureText(text).width;
-
-            context.fillRect(x(point.time), top + height - 14, textWidth + 6, 14);
-            context.fillStyle = palette.flagText;
-            context.fillText(text, x(point.time) + 3, top + height - 4);
+            lines.push({ type, x: x(point.time) });
+            flags.push({ type, text, x: x(point.time), width: context.measureText(text).width + 6 });
         };
 
-        flag(analysis.mixIn, "MIX IN", palette.mixInFlag);
-        flag(analysis.mixOut, "MIX OUT", palette.mixOutFlag);
+        flag(analysis.mixIn, "MIX IN", "mix-in");
+        flag(analysis.mixOut, "MIX OUT", "mix-out");
 
-        const marker = (time, colour, lineWidth) => {
+        const marker = (time, type) => {
 
             if (time === null || time === undefined || time < from || time > to) return;
 
-            context.fillStyle = colour;
-            context.fillRect(Math.round(x(time)) - lineWidth / 2, top, lineWidth, height);
+            lines.push({ type, x: x(time) });
         };
 
-        marker(options.cursor, palette.cursor, 1);
-        marker(options.playhead, palette.playhead, 2);
+        marker(options.cursor, "cursor");
+        marker(options.playhead, "playhead");
 
         context.restore();
+
+        return { top, height, beatSpacing, lines, flags };
     };
 
     /**
@@ -466,8 +554,12 @@
         Continua.Store.getSetting("darkMode", null).then(dark =>
             setDarkMode(dark === null ? window.matchMedia("(prefers-color-scheme: dark)").matches : dark, false));
 
+        Continua.WaveformStyle.load().catch(showError);
+
         const overview = h("canvas", { class: "continua-now-playing__overview", title: "Click to go to that point" });
         const detail = h("canvas", { class: "continua-now-playing__detail" });
+        const overviewLines = createLineLayer();
+        const detailLines = createLineLayer();
 
         // Dragged (or moved with the arrow keys) to make the waveforms taller or shorter.
         const resizeHandle = h("div", {
@@ -509,8 +601,8 @@
                     darkModeControl,
                     h("span", { class: "continua-volume-icon", html: icon("volume") }),
                     volume)),
-            overview,
-            detail,
+            h("div", { class: "continua-waveform" }, overview, overviewLines.element),
+            h("div", { class: "continua-waveform" }, detail, detailLines.element),
             resizeHandle);
 
         overview.addEventListener("click", (event) => {
@@ -601,11 +693,12 @@
 
                 if (current) {
 
-                    drawWaveform(context, width, current.analysis, { from: 0, to: current.duration, playhead: current.position, lane: { top: 0, height } });
+                    overviewLines.show([drawWaveform(context, width, current.analysis, { from: 0, to: current.duration, playhead: current.position, lane: { top: 0, height } })]);
                 }
                 else {
 
                     context.clearRect(0, 0, width, height);
+                    overviewLines.show([]);
                 }
             }
 
@@ -618,19 +711,19 @@
 
                 // During a mix, both tracks, one above the other, each centred on where it's at,
                 // and scaled by its rate, so their beats line up.
-                decks.forEach((deck, k) => {
+                detailLines.show(decks.map((deck, k) => {
 
                     const span = DETAIL_SECONDS * (deck.rate || 1);
                     const laneHeight = height / decks.length;
 
-                    drawWaveform(context, width, deck.analysis, {
+                    return drawWaveform(context, width, deck.analysis, {
                         from: deck.position - span / 2,
                         to: deck.position + span / 2,
                         playhead: deck.position,
                         lane: { top: k * laneHeight, height: laneHeight - (k < decks.length - 1 ? 2 : 0) },
                         labels: true
                     });
-                });
+                }));
             }
         };
 
@@ -725,6 +818,9 @@
 
         Continua.Events.continuaPlayerChanged.handle(() => { update(); draw(); });
         Continua.Events.continuaTrackAnalysed.handle(() => draw());
+        Continua.Events.continuaWaveformHeightChanged.handle(() => draw());
+
+        for (const canvas of [overview, detail]) Ren.AddContextMenuItems(canvas, Continua.WaveformStyle.getMenuItems);
 
         Ren.AddContextMenuItems(element, () => {
 
@@ -1597,6 +1693,7 @@
 
             const summary = h("div", { class: "continua-analysis__summary" });
             const canvas = h("canvas", { class: "continua-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor" });
+            const canvasLines = createLineLayer();
             const saveButton = textButton("Save corrections", () => save(), "continua-button--primary");
 
             let from = 0;
@@ -1778,7 +1875,7 @@
             container.append(
                 h("div", { class: "continua-analysis" },
                     summary,
-                    canvas,
+                    h("div", { class: "continua-waveform" }, canvas, canvasLines.element),
                     h("div", { class: "continua-analysis__controls" },
                         h("span", { class: "continua-analysis__group" },
                             textButton("Play from the cursor", () => playFrom(cursor)),
@@ -1837,7 +1934,7 @@
                 const state = Continua.Player.getState();
                 const playhead = state.current?.trackId === trackId ? state.current.position : null;
 
-                drawWaveform(context, width, working, { from, to, playhead, cursor, lane: { top: 0, height }, labels: true });
+                canvasLines.show([drawWaveform(context, width, working, { from, to, playhead, cursor, lane: { top: 0, height }, labels: true })]);
 
                 const beats = working.beats;
 
@@ -1882,6 +1979,9 @@
             let drag = null;
 
             canvas.addEventListener("pointerdown", (event) => {
+
+                // The right button is for the menu.
+                if (event.button !== 0) return;
 
                 drag = { x: event.clientX, from, to, moved: false };
                 canvas.setPointerCapture(event.pointerId);
@@ -1955,6 +2055,10 @@
             requestAnimationFrame(() => { draw(); follow(); });
 
             new ResizeObserver(() => draw()).observe(canvas);
+
+            Ren.AddContextMenuItems(canvas, Continua.WaveformStyle.getMenuItems);
+
+            Continua.Events.continuaWaveformHeightChanged.handle(() => { if (canvas.isConnected) draw(); });
 
         }, "Analysis: " + (track.title || "Untitled"), {
             width: 1100,

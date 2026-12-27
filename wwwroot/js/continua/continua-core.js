@@ -32,7 +32,7 @@
     // The tracks or folders have changed; a track has been analysed (or its analysis corrected);
     // the background analysis has moved on, as its status says; the queue has changed; the
     // playlists have changed; the player has started, stopped, paused or begun a mix; the test
-    // cases have changed.
+    // cases have changed; the waveforms are to be drawn taller or shorter.
     const EVENTS = {
         continuaLibraryChanged: Ren.MessageBus.createMessageType([]),
         continuaTrackAnalysed: Ren.MessageBus.createMessageType(["trackId"]),
@@ -40,7 +40,8 @@
         continuaQueueChanged: Ren.MessageBus.createMessageType([]),
         continuaPlaylistsChanged: Ren.MessageBus.createMessageType([]),
         continuaPlayerChanged: Ren.MessageBus.createMessageType([]),
-        continuaTestCasesChanged: Ren.MessageBus.createMessageType([])
+        continuaTestCasesChanged: Ren.MessageBus.createMessageType([]),
+        continuaWaveformHeightChanged: Ren.MessageBus.createMessageType([])
     };
 
     Object.assign(Ren.Messages.Events, EVENTS);

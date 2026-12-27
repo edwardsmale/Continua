@@ -17,7 +17,7 @@
     const FORMAT_VERSION = 1;
 
     // The settings that are the listener's choices.
-    const SETTINGS = ["volume", "autoMix", "returnToOwnTempo", "darkMode", "backgroundAnalysis", "queue", "waveformHeight"];
+    const SETTINGS = ["volume", "autoMix", "returnToOwnTempo", "darkMode", "backgroundAnalysis", "queue", "waveformHeight", "waveformStyle"];
 
     // The waveform's height is in localStorage (see continua-ui.js).
     const WAVEFORM_HEIGHT_KEY = "continua-waveform-height";

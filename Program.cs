@@ -25,6 +25,7 @@ builder.Services.AddWebOptimizer(pipeline =>
             "js/continua/continua-library-export.js",
             "js/continua/continua-library-import.js",
             "js/continua/continua-player.js",
+            "js/continua/continua-waveform-style.js",
             "js/continua/continua-ui.js")
         .Concatenate();
 });
