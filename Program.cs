@@ -1,0 +1,64 @@
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllersWithViews();
+
+// The page loads its stylesheets and scripts as one bundle of each, joined in the order they must
+// load in.  They're joined but not minified, as Ren's are minified already and Continua's are small.
+builder.Services.AddWebOptimizer(pipeline =>
+{
+    pipeline.AddBundle("/bundles/continua.css", "text/css; charset=UTF-8",
+            "css/reset.css",
+            "ren/ren.min.css",
+            "css/continua.css")
+        .AdjustRelativePaths()
+        .Concatenate();
+
+    pipeline.AddBundle("/bundles/ren.js", "text/javascript; charset=UTF-8",
+            "ren/ren.min.js")
+        .Concatenate();
+
+    // The analysis runs on a worker, which loads js/continua/continua-analysis-worker.js and
+    // continua-analysis.js as they are, so they aren't in the bundle.
+    pipeline.AddBundle("/bundles/continua.js", "text/javascript; charset=UTF-8",
+            "js/continua/continua-earlier-data.js",
+            "js/continua/continua-core.js",
+            "js/continua/continua-player.js",
+            "js/continua/continua-ui.js")
+        .Concatenate();
+});
+
+var app = builder.Build();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+
+// Continua's scripts, its analysis's among them, aren't cached by browsers, so that the page is always
+// running the latest: they would be kept for a year otherwise, as the other bundles are.
+app.Use((context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/js/continua") || context.Request.Path == "/bundles/continua.js")
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    return next(context);
+});
+
+app.UseWebOptimizer();
+app.UseRouting();
+
+app.MapStaticAssets();
+
+app.MapControllers()
+    .WithStaticAssets();
+
+app.Run();

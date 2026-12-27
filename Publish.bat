@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File C:\Continua\Scripts\dopublish.ps1

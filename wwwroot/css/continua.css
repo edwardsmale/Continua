@@ -1,9 +1,9 @@
-/* Continua (Reports/Continua.cshtml, js/continua/continua-ui.js): a music player filling the window, with
+/* Continua (Views/Home/Index.cshtml, js/continua/continua-ui.js): a music player filling the window, with
    the player across the top, the library on the left and the queue on the right. */
 
 /* The colours, light and, with continua-dark on the body (the player's dark mode button), dark.
    The waveforms' are js/continua/continua-ui.js's PALETTES. */
-.site-body--continua {
+.continua-body {
   --continua-page: #eceef3;
   --continua-panel: #fff;
   --continua-side: #f7f8fb;
@@ -29,7 +29,7 @@
   color-scheme: light;
 }
 
-.site-body--continua.continua-dark {
+.continua-body.continua-dark {
   --continua-page: #0f1117;
   --continua-panel: #181b24;
   --continua-side: #141720;
@@ -57,46 +57,29 @@
 
 /* The page doesn't scroll.  It's said on the html element too, as Ren makes the body's overflow visible
    while a window's dragged. */
-html:has(> .site-body--continua) {
+html:has(> .continua-body) {
   overflow: hidden;
 }
 
-.site-body--continua {
+.continua-body {
   height: 100vh;
+  font-family: sans-serif;
   overflow: hidden;
   background: var(--continua-page);
   color: var(--continua-text);
 }
 
-.site-page--continua {
+.continua-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20rem;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
-    "breadcrumb breadcrumb"
     "player player"
     "library queue";
   gap: 0.5rem;
   height: 100vh;
   padding: 0.5rem 0.75rem 0.75rem;
   box-sizing: border-box;
-}
-
-.site-page--continua .site-breadcrumb {
-  grid-area: breadcrumb;
-  margin: 0;
-}
-
-.continua-dark .site-breadcrumb {
-  color: var(--continua-muted);
-}
-
-.continua-dark .site-breadcrumb__link {
-  color: var(--continua-accent-text);
-}
-
-.continua-dark .site-breadcrumb__current {
-  color: var(--continua-text);
 }
 
 .continua-layout__player {
@@ -134,19 +117,19 @@ html:has(> .site-body--continua) {
 }
 
 @media (max-width: 60rem) {
-  html:has(> .site-body--continua) {
+  html:has(> .continua-body) {
     overflow: visible;
   }
 
-  .site-body--continua {
+  .continua-body {
     height: auto;
     overflow: auto;
   }
 
-  .site-page--continua {
+  .continua-page {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 70vh auto;
-    grid-template-areas: "breadcrumb" "player" "library" "queue";
+    grid-template-rows: auto 70vh auto;
+    grid-template-areas: "player" "library" "queue";
     height: auto;
   }
 }

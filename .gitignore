@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+
+# Editor and IDE files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Ren's client files, copied in from the Ren package on each build
+wwwroot/ren/

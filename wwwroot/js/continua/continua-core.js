@@ -21,6 +21,10 @@
 
     const Continua = window.Continua = window.Continua || {};
 
+    // The analysis worker's script, found from this one's URL (in bundles/), as Continua may be served
+    // from a folder of a site.
+    const WORKER_URL = new URL("../js/continua/continua-analysis-worker.js", document.currentScript.src).href;
+
     // -------------------------------------------------------------------------------------------
     // Events
     // -------------------------------------------------------------------------------------------
@@ -75,6 +79,11 @@
 
                 request.onsuccess = () => resolve(request.result);
                 request.onerror = () => reject(request.error);
+            }).then(async (db) => {
+
+                await Continua.EarlierData.copyTo(db);
+
+                return db;
             });
 
             return opening;
@@ -1035,8 +1044,6 @@
      */
     Continua.Analyser = (() => {
 
-        const WORKER_URL = "/js/continua/continua-analysis-worker.js";
-
         // The analysis's version, which must match continua-analysis.js's VERSION.  The page
         // doesn't load that script, so it's repeated here.
         const VERSION = 12;
@@ -1591,7 +1598,7 @@
                     const actual = await new Promise((resolve, reject) => {
 
                         // As Continua.Analyser does, but without storing the analysis.
-                        const worker = new Worker("/js/continua/continua-analysis-worker.js");
+                        const worker = new Worker(WORKER_URL);
                         const left = buffer.getChannelData(0).slice();
                         const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1).slice() : null;
 
@@ -1617,7 +1624,9 @@
             }
         };
 
-        const exportJson = async () => JSON.stringify({ format: "ContinuaTestCases", version: 1, testCases: await getAll() }, null, 1);
+        const TEST_CASES_FORMAT = "ContinuaTestCases";
+
+        const exportJson = async () => JSON.stringify({ format: TEST_CASES_FORMAT, version: 1, testCases: await getAll() }, null, 1);
 
         /**
          * Imports test cases exported from here or another computer, matching each to a track in
@@ -1629,7 +1638,7 @@
 
             const data = JSON.parse(json);
 
-            if (data.format !== "ContinuaTestCases") throw new Error("That isn't a file of Continua test cases.");
+            if (![TEST_CASES_FORMAT, Continua.EarlierData.TEST_CASES_FORMAT].includes(data.format)) throw new Error("That isn't a file of Continua test cases.");
 
             let imported = 0;
             let unmatched = 0;

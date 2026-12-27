@@ -1,5 +1,5 @@
 /**
- * Continua's page, as Ren visualisations, laid out by the report (Reports/Continua.json):
+ * Continua's page, as Ren visualisations, laid out by Views/Home/Index.cshtml:
  *
  * - ContinuaNowPlaying, the player across the top: the playing track, its buttons (previous,
  *   play/pause, next, mix in the next track now), its waveform, coloured by phrase, with a close-up
