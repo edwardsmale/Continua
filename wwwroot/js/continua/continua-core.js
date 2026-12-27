@@ -1187,7 +1187,7 @@
 
         // The analysis's version, which must match continua-analysis.js's VERSION.  The page
         // doesn't load that script, so it's repeated here.
-        const VERSION = 12;
+        const VERSION = 15;
 
         let worker = null;
         let nextId = 1;
