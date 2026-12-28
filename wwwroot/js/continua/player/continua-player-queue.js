@@ -1,0 +1,92 @@
+/**
+ * The queue: the tracks to play next.
+ */
+Continua.PlayerQueue = (() => {
+
+    "use strict";
+
+    const State = Continua.PlayerState;
+
+    const addToQueue = (trackIds) => {
+
+        trackIds = [].concat(trackIds);
+
+        if (!State.current && State.queue.length === 0 && trackIds.length) {
+
+            Continua.PlayerDecks.playNow(trackIds[0]);
+            trackIds = trackIds.slice(1);
+        }
+
+        State.queue.push(...trackIds);
+        State.queueChanged();
+        trackIds.forEach(id => Continua.AnalysisQueue.ensure(id).catch(() => { }));
+    };
+
+    const playNext = (trackIds) => {
+
+        trackIds = [].concat(trackIds);
+
+        if (!State.current && State.queue.length === 0 && trackIds.length) {
+
+            Continua.PlayerDecks.playNow(trackIds[0]);
+            trackIds = trackIds.slice(1);
+        }
+
+        State.queue.unshift(...trackIds);
+        State.queueChanged();
+        trackIds.forEach(id => Continua.AnalysisQueue.ensure(id).catch(() => { }));
+    };
+
+    const removeFromQueue = (index) => {
+
+        State.queue.splice(index, 1);
+        State.queueChanged();
+    };
+
+    const moveInQueue = (from, to) => {
+
+        const [trackId] = State.queue.splice(from, 1);
+
+        State.queue.splice(to, 0, trackId);
+        State.queueChanged();
+    };
+
+    const clearQueue = () => {
+
+        State.queue = [];
+        State.queueChanged();
+    };
+
+    /**
+     * Replaces the queue with the tracks, and plays the first (as for playing a playlist).
+     */
+    const playAll = (trackIds) => {
+
+        State.queue = trackIds.slice(1);
+        State.queueChanged();
+
+        if (trackIds.length) Continua.PlayerDecks.playNow(trackIds[0]);
+    };
+
+    const shuffleQueue = () => {
+
+        for (let i = State.queue.length - 1; i > 0; i--) {
+
+            const j = Math.floor(Math.random() * (i + 1));
+
+            [State.queue[i], State.queue[j]] = [State.queue[j], State.queue[i]];
+        }
+
+        State.queueChanged();
+    };
+
+    return {
+        addToQueue,
+        playNext,
+        removeFromQueue,
+        moveInQueue,
+        clearQueue,
+        playAll,
+        shuffleQueue
+    };
+})();

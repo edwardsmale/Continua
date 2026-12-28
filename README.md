@@ -52,19 +52,30 @@ It's then at http://localhost:5094.  There's no database, and nothing to configu
 ## How it's made
 
 It's an ASP.NET Core site with a single page, built with [Ren](https://www.nuget.org/packages/Ren).  The server only
-serves the page: all the rest is JavaScript, in `wwwroot/js/continua/`.
+serves the page: all the rest is JavaScript, in `wwwroot/js/`.
 
-| File | What it does |
+Each script is one small part of Continua, as an immediately invoked function that returns what the rest may use, such
+as `Continua.Playlists`.  A part that's made more than once, or shares its state with others, is a function to call
+instead, such as `Continua.LibraryPanelList`.  There are no classes.
+
+`Program.cs` joins them into two bundles, in the order of their paths: a folder's own scripts first, and then its
+subfolders'.  So nothing has to be added to a list, but a script can only use, as it loads, those before it.  Those that
+others need straight away have extra hyphens in their names, to come first, such as `continua----init.js` and
+`continua---elements.js`.
+
+| Folder | What's in it |
 | --- | --- |
-| `continua-core.js` | Storage, tags, the library, the background analysis, playlists and test cases |
-| `continua-analysis.js` | Finds the beats, downbeats, phrases and mix points, on a worker (`continua-analysis-worker.js`) |
-| `continua-downbeats.js` | Which beats are downbeats, and moving them and the phrases by hand |
-| `continua-player.js` | Playing and mixing, with the Web Audio API |
-| `continua-ui.js` | The page's visualisations and windows |
-| `continua-waveform-style.js` | The waveforms' height, their lines' styles, and the menu to change them |
-| `continua-library-export.js`, `continua-library-import.js` | Writing a library to a file, and reading it back |
+| `continua` | The page: what the rest share, such as storage, messages and elements |
+| `continua/analysis` | Decoding and analysing the tracks, in the background, and which beats are downbeats |
+| `continua/library` | The music folders, their tracks and tags, playlists, and exporting and importing them all |
+| `continua/player` | Playing and mixing, with the Web Audio API |
+| `continua/test-cases` | The test cases, and running them |
+| `continua/waveforms` | Drawing the waveforms and the lines over them, and the menu to change their styles |
+| `continua/now-playing`, `continua/library-panel`, `continua/queue-panel` | The three parts of the page |
+| `continua/analysis-window`, `continua/test-cases-window` | The two windows |
+| `continua-analysis` | Finds the beats, downbeats, phrases and mix points, on a worker |
 
-The page is `Views/Home/Index.cshtml`, and `Program.cs` lists the scripts that are bundled for it.
+The page is `Views/Home/Index.cshtml`.
 
 ### The analysis
 
@@ -76,12 +87,13 @@ The page is `Views/Home/Index.cshtml`, and `Program.cs` lists the scripts that a
    looks for clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.
 5. The mix-in and mix-out are chosen from the phrases near the start and end.
 
-The comments at the top of `continua-analysis.js` describe it in more detail.
+The comments at the top of `continua-analysis/continua-analysis.js` describe it in more detail.
 
 ### Changing the analysis
 
-Raise `VERSION` in both `continua-analysis.js` and `Continua.Analyser` (in `continua-core.js`).  Libraries are then
-analysed again, except for tracks that have been corrected by hand.
+Raise `VERSION` in both `continua-analysis/continua-analysis---constants.js` and
+`continua/analysis/continua-analyser.js`.  Libraries are then analysed again, except for tracks that have been corrected
+by hand.
 
 To check a change, use test cases: tracks whose beats, phrases and mix points have been checked by ear and saved from
 the Analysis window.  The Test cases window runs them against the analysis as it is now, and shows what it gets right.
