@@ -154,16 +154,21 @@ Continua.LibraryPanelGrid = (library) => {
     let selectedIndex = null;
     let hoveredIndex = null;
 
+    // Gets a value indicating whether a range of cells is selected, to be copied, which is shown in place of the
+    // selected row.
+    const isRangeSelected = () => !!getDataGrid()?.cellSelection.areMultipleCellsSelected();
+
     const updateRowStyles = () => {
 
         const state = Continua.Player.getState();
         const playingIds = [state.current?.trackId, state.incoming?.trackId].filter(Boolean);
         const getSelector = (index) => ".continua-library__grid .ren-visualisation .ren-data-grid__cell.ren-r-" + (index + 1);
+        const shownIndex = isRangeSelected() ? null : selectedIndex;
         const styles = [];
 
-        if (selectedIndex !== null) styles.push(getSelector(selectedIndex) + " { background-color: var(--continua-selected) !important; }");
+        if (shownIndex !== null) styles.push(getSelector(shownIndex) + " { background-color: var(--continua-selected) !important; }");
 
-        for (const index of [selectedIndex, hoveredIndex]) {
+        for (const index of [shownIndex, hoveredIndex]) {
 
             if (index !== null) styles.push(getSelector(index) + " .continua-library__buttons { opacity: 1; }");
         }
@@ -180,6 +185,14 @@ Continua.LibraryPanelGrid = (library) => {
 
         if (rowStyles.textContent !== text) rowStyles.textContent = text;
     };
+
+    Ren.Messages.Events.selectedValuesChanged.handle((dataGridGuid) => {
+
+        if (dataGridGuid !== getDataGrid()?.dataGridGuid) return;
+
+        updateRowStyles();
+        getDataGrid().cellSelection.updateRowHover();
+    });
 
     // ---- Cells ----
 
@@ -218,6 +231,15 @@ Continua.LibraryPanelGrid = (library) => {
 
             return cell;
         });
+    }
+
+    // What's copied from the cells, as they show it rather than as the seconds, say, that they're sorted by.
+    for (const { name, format } of COLUMNS) {
+
+        if (!format) continue;
+
+        Ren.Extensions.registerFormatFunction("continua-library-" + name, "/** The text of a track's " + name + ". */\nreturn value;",
+            (value) => value ? format(value) : "");
     }
 
     // ---- Columns' widths ----
@@ -264,6 +286,9 @@ Continua.LibraryPanelGrid = (library) => {
     const onRendered = () => {
 
         useTextOrder(getSettings());
+
+        // The colour of the row pointed at would hide which of its cells are in the range.
+        getDataGrid().cellSelection.setIsRowHighlighted(isRangeSelected);
         setColumnWidths();
         applySort();
         applySearch();
@@ -290,7 +315,14 @@ Continua.LibraryPanelGrid = (library) => {
 
         Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(settingsGroup, visualisation.visualisationGuid, (settings) => {
 
-            for (const { name } of COLUMNS) (settings.dataRows.columns[name] ??= {}).cellRenderer = "continuaLibrary-" + name;
+            for (const { name, format } of COLUMNS) {
+
+                const column = settings.dataRows.columns[name] ??= {};
+
+                column.cellRenderer = "continuaLibrary-" + name;
+
+                if (format) column.valueFormatFunction = [{ name: "continua-library-" + name }];
+            }
         });
 
         Continua.Grid.whenRendered(() => visualisation, onRendered);
@@ -404,28 +436,57 @@ Continua.LibraryPanelGrid = (library) => {
         return rows[index] ? index : null;
     };
 
-    // Kept from Ren, which would select cells as the mouse is dragged, rather than drag the track.
+    // Tells Ren that a cell was clicked, which is where a range starts, and ends any range there was.
+    const clickRenCell = (element) => {
+
+        for (const type of ["mousedown", "mouseup"]) {
+
+            element?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+        }
+    };
+
+    // Shift+click selects the range of cells from the one last clicked, and Ctrl+click adds a cell, both by Ren,
+    // which also copies them on Ctrl+C.  Any other press is kept from Ren, which would select cells as the mouse
+    // is dragged, rather than drag the track, so it's only told of a click.
     gridElement.addEventListener("mousedown", (event) => {
 
-        if (event.button === 0 && getRowIndex(event.target) !== null) event.stopPropagation();
+        if (!event.isTrusted || event.button !== 0 || getRowIndex(event.target) === null) return;
+
+        if (event.shiftKey || event.ctrlKey) {
+
+            // Ren keeps the press from doing this itself.
+            if (!event.target.closest("button")) gridElement.focus({ preventScroll: true });
+
+            return;
+        }
+
+        event.stopPropagation();
+        clickRenCell(event.target);
     }, true);
 
     gridElement.addEventListener("click", (event) => {
 
         const index = getRowIndex(event.target);
 
-        if (index === null) return;
+        if (index === null || event.shiftKey || event.ctrlKey) return;
 
         selectedIndex = index;
         updateRowStyles();
     });
 
+    // Kept from Ren, which would show the row's values in a window.
     gridElement.addEventListener("dblclick", (event) => {
 
         const index = getRowIndex(event.target);
 
-        if (index !== null && !event.target.closest("button")) Continua.Player.playNow(rows[index].track.id);
-    });
+        if (index === null) return;
+
+        event.stopPropagation();
+
+        if (event.shiftKey || event.ctrlKey || event.target.closest("button")) return;
+
+        Continua.Player.playNow(rows[index].track.id);
+    }, true);
 
     gridElement.addEventListener("dragstart", (event) => {
 
@@ -466,7 +527,7 @@ Continua.LibraryPanelGrid = (library) => {
 
         if (event.target.closest("button") || !getSettings()) return;
 
-        if (event.key === "Enter" && selectedIndex !== null) {
+        if (event.key === "Enter" && selectedIndex !== null && !isRangeSelected()) {
 
             Continua.Player.playNow(rows[selectedIndex].track.id);
         }
@@ -482,6 +543,7 @@ Continua.LibraryPanelGrid = (library) => {
             const next = Math.max(0, Math.min(shownIndexes.length - 1, position));
 
             selectedIndex = shownIndexes[next];
+            clickRenCell(gridElement.querySelector(".continua-library__cell[data-row='" + selectedIndex + "']") ?? gridElement.querySelector(".continua-library__cell"));
             updateRowStyles();
             scrollToRow(next);
         }
