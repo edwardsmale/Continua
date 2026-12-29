@@ -114,11 +114,14 @@ Continua.PlayerControls = (() => {
 
         const gain = deck.gain.gain;
         const eq = deck.eq.gain;
+        const highPass = deck.highPass.frequency;
 
         gain.cancelScheduledValues(0);
         gain.setValueAtTime(1, 0);
         eq.cancelScheduledValues(0);
         eq.setValueAtTime(0, 0);
+        highPass.cancelScheduledValues(0);
+        highPass.setValueAtTime(Continua.Deck.HIGH_PASS_OFF, 0);
 
         const old = deck.source;
 

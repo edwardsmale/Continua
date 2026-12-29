@@ -90,5 +90,5 @@ Continua.PlayerBeatLock = (() => {
         return { steps, times, offset: inPosition(0) };
     };
 
-    return { lockToBeats };
+    return { beatPosition, lockToBeats };
 })();

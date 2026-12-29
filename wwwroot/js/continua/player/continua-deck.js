@@ -1,5 +1,6 @@
 /**
- * A deck: a track playing, its decoded audio played from an offset at a rate, through a low-shelf EQ and a gain.
+ * A deck: a track playing, its decoded audio played from an offset at a rate, through a low-shelf EQ, a high-pass filter
+ * and a gain.
  *
  * It keeps the rate's schedule, so it can say where in the track it will be at any moment, and when it will reach any
  * point in it: everything is scheduled on the audio clock, so the beats of two decks line up to the sample.
@@ -7,6 +8,9 @@
 Continua.Deck = (() => {
 
     "use strict";
+
+    // The high-pass filter's frequency (Hz) while it's not in use: too low to hear.
+    const HIGH_PASS_OFF = 10;
 
     // The rate's schedule is a list of segments: each from the time t0, at the position p0, to the time t1, its rate
     // changing steadily from r0 to r1.
@@ -36,12 +40,17 @@ Continua.Deck = (() => {
 
         const { context, master } = Continua.PlayerAudio;
         const eq = context.createBiquadFilter();
+        const highPass = context.createBiquadFilter();
         const gain = context.createGain();
 
         eq.type = "lowshelf";
         eq.frequency.value = 250;
         eq.gain.value = 0;
-        eq.connect(gain);
+        eq.connect(highPass);
+
+        highPass.type = "highpass";
+        highPass.frequency.value = HIGH_PASS_OFF;
+        highPass.connect(gain);
         gain.connect(master);
 
         let segments = [];
@@ -51,6 +60,7 @@ Continua.Deck = (() => {
             analysis,
             duration: buffer.duration,
             eq,
+            highPass,
             gain,
             source: null,
             stopTime: Infinity,
@@ -266,5 +276,5 @@ Continua.Deck = (() => {
         });
     };
 
-    return { create };
+    return { HIGH_PASS_OFF, create };
 })();

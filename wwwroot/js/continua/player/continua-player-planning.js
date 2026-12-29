@@ -40,8 +40,8 @@ Continua.PlayerPlanning = (() => {
     };
 
     /**
-     * Plans a beatmix from the deck's mix-out (or, for asap, its next phrase start) into the
-     * track, or returns null if the two can't be mixed.
+     * Plans a beatmix from around the deck's mix-out (or, for asap, from its next phrase start) into
+     * the track, or returns null if the two can't be mixed.
      */
     const planBeatmix = (deck, trackId, incomingAnalysis, asap) => {
 
@@ -50,8 +50,18 @@ Continua.PlayerPlanning = (() => {
         if (!outgoing?.beats?.length || !outgoing.mixOut || !incomingAnalysis?.mixIn) return null;
 
         const lastBeat = outgoing.beats[outgoing.beats.length - 1];
-        let position;
-        let maxBeats;
+        const matchAt = (at) => {
+
+            const tempo = deck.tempoAt(at) || outgoing.mixOut.bpm * deck.rateAt(at);
+            const match = matchRate(tempo, incomingAnalysis.mixIn.bpm || incomingAnalysis.bpm);
+
+            return match && { tempo, ...match };
+        };
+
+        let at;
+        let match;
+        let span;
+        let style = { style: "blend" };
 
         if (asap) {
 
@@ -59,7 +69,7 @@ Continua.PlayerPlanning = (() => {
             // seconds, or else the next downbeat.
             const beatLength = 60 / (outgoing.mixOut.bpm || outgoing.bpm);
 
-            position = phraseTimes(outgoing).find(time =>
+            let position = phraseTimes(outgoing).find(time =>
                 deck.timeAtPosition(time) >= now() + 2.5 &&
                 deck.timeAtPosition(time) <= now() + 40 &&
                 time + 16 * beatLength <= lastBeat);
@@ -68,40 +78,44 @@ Continua.PlayerPlanning = (() => {
 
             if (position === null || position === undefined) return null;
 
-            maxBeats = Math.min(32, Math.floor((lastBeat - position) / beatLength));
+            at = deck.timeAtPosition(position);
+            match = matchAt(at);
+
+            if (!match) return null;
+
+            span = Continua.PlayerMixLengths.getSpanFrom(outgoing, incomingAnalysis, match.multiple,
+                outgoing.beats.indexOf(position), Math.min(32, Math.floor((lastBeat - position) / beatLength)));
         }
         else {
 
-            position = outgoing.mixOut.time;
-            maxBeats = outgoing.mixOut.beats;
+            match = matchAt(deck.timeAtPosition(outgoing.mixOut.time));
+
+            if (!match) return null;
+
+            // The best that there's still time for.
+            span = Continua.PlayerMixLengths.getSpans(outgoing, incomingAnalysis, match.multiple)
+                .find(item => deck.timeAtPosition(item.outTime) >= now() + 1);
+
+            if (!span) return null;
+
+            at = deck.timeAtPosition(span.outTime);
+            match = matchAt(at);
+
+            if (span.beats > 64) style = Continua.PlayerMixStyles.choose(outgoing, incomingAnalysis, span);
         }
 
-        const at = deck.timeAtPosition(position);
-
-        if (!(at >= now() + 1)) return null;
-
-        const tempo = deck.tempoAt(at) || outgoing.mixOut.bpm * deck.rateAt(at);
-        const match = matchRate(tempo, incomingAnalysis.mixIn.bpm || incomingAnalysis.bpm);
-
-        if (!match) return null;
-
-        // The mix's length, in the outgoing track's beats: whole bars, as many as both
-        // tracks have beats for, up to 64.
-        let beats = Math.min(maxBeats, Math.floor(incomingAnalysis.mixIn.beats * match.multiple), 64);
-
-        beats = beats >= 16 ? Math.floor(beats / 8) * 8 : Math.floor(beats / 4) * 4;
-
-        if (beats < 8) return null;
+        if (!span || !match || !(at >= now() + 1)) return null;
 
         return {
             type: "beatmix",
             trackId,
             at,
-            beats,
-            tempo,
+            beats: span.beats,
+            ...style,
+            tempo: match.tempo,
             rate: match.rate,
             multiple: match.multiple,
-            offset: incomingAnalysis.mixIn.time,
+            offset: span.inTime,
             isAsap: !!asap
         };
     };

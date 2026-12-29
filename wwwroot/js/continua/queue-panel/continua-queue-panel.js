@@ -7,7 +7,7 @@ Continua.QueuePanel = () => {
     "use strict";
 
     const { h, icon, iconButton, showError } = Continua.Elements;
-    const { formatBpm, TRANSITION_NAMES } = Continua.Formatting;
+    const { formatBpm, transitionDescription, transitionName, TRANSITION_NAMES } = Continua.Formatting;
 
     const element = h("section", { class: "continua-queue", "aria-label": "Queue" });
     const list = h("ol", { class: "continua-queue__list" });
@@ -50,7 +50,7 @@ Continua.QueuePanel = () => {
 
         if (index === 0 && state.plan && state.plan.trackId === toId && state.plan.type !== "preparing") {
 
-            return { type: state.plan.type, text: TRANSITION_NAMES[state.plan.type] };
+            return { type: state.plan.type, text: transitionName(state.plan), title: transitionDescription(state.plan) };
         }
 
         const from = fromId && Continua.Analyser.getCachedAnalysis(fromId);
@@ -118,9 +118,10 @@ Continua.QueuePanel = () => {
         for (const deck of playing) {
 
             const track = Continua.Library.getTrack(deck.trackId);
+            const mix = deck === state.incoming ? state.plan : null;
 
             list.append(h("li", { class: "continua-queue__item continua-queue__item--playing" },
-                h("div", { class: "continua-queue__label" }, deck === state.incoming ? "Mixing in" : "Playing"),
+                h("div", { class: "continua-queue__label", title: transitionDescription(mix) }, deck !== state.incoming ? "Playing" : "Mixing in" + (mix ? " · " + transitionName(mix) : "")),
                 h("div", { class: "continua-queue__title" }, track?.title || ""),
                 h("div", { class: "continua-queue__artist" }, track?.artist || "")));
         }
@@ -156,7 +157,7 @@ Continua.QueuePanel = () => {
                 },
                 onDragend: () => { dragIndex = null; }
             },
-                h("div", { class: "continua-queue__transition continua-queue__transition--" + transition.type, html: icon("rings") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
+                h("div", { class: "continua-queue__transition continua-queue__transition--" + transition.type, title: transition.title || "", html: icon("rings") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) + "</span>" }),
                 h("div", { class: "continua-queue__title" }, track?.title || "(not in the library)"),
                 h("div", { class: "continua-queue__artist" }, [track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""].filter(Boolean).join(" · ")),
                 h("div", { class: "continua-queue__buttons" },

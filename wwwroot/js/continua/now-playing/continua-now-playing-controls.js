@@ -6,7 +6,7 @@ Continua.NowPlayingControls = () => {
     "use strict";
 
     const { h, iconButton, showError, showPlayOrPause, textButton } = Continua.Elements;
-    const { formatBpm, formatTime, trackLabel, TRANSITION_NAMES } = Continua.Formatting;
+    const { formatBpm, formatTime, trackLabel, transitionDescription, transitionName } = Continua.Formatting;
 
     const playButton = iconButton("play", "Play", () => Continua.Player.togglePause(), "continua-icon-button--filled continua-icon-button--large");
     const mixButton = iconButton("mixNow", "Mix in the next track now", () => {
@@ -45,12 +45,14 @@ Continua.NowPlayingControls = () => {
 
         const plan = state.plan;
 
+        nextLine.title = transitionDescription(plan);
+
         if (plan && plan.trackId) {
 
             const planTrack = Continua.Library.getTrack(plan.trackId);
             const when = plan.committed ? "now" : plan.inSeconds < 3600 ? "in " + formatTime(plan.inSeconds) : "";
 
-            nextLine.textContent = (TRANSITION_NAMES[plan.type] || plan.type) + " into " + trackLabel(planTrack) + (when ? " " + when : "");
+            nextLine.textContent = transitionName(plan) + " into " + trackLabel(planTrack) + (when ? " " + when : "");
         }
         else {
 

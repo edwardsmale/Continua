@@ -20,7 +20,9 @@ Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  N
 - **Analysis**: each track's tempo, beats, downbeats, phrases, and best places to mix in and out are found in the
   background, and kept, so that it's only done once.
 - **Mixing**: tracks whose tempos are within 8% of each other (or of half or double) are beat-matched, phrase to
-  phrase, with the bass swapped from one to the other half way.  Others change with an echo, a brake or a fade.
+  phrase, with the bass swapped from one to the other half way.  A mix is shorter where the phrases are irregular, and twice as
+  long (up to 32 bars) where they're very regular: it may then bring the next track in through a high-pass filter, by its
+  stabs alone, or by cutting between the two.  Others change with an echo, a brake or a fade.
 - **Queue and playlists**: choose what's next, or have a list played in a random order that mixes well.
 - **Waveforms**: coloured by phrase, with a close-up of the beats around the playhead.  Right-click one to change its
   height, and the lines' colours, opacity and thickness.
