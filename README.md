@@ -5,15 +5,13 @@
   </picture>
 </h1>
 
-Press play, your music collection as one continual mix.  No fiddly controls and no DJ experience necessary.
+Press play, enjoy your music collection as one continual mix.  No fiddly controls or DJ experience necessary!
+Continua works out how to blend your music together like a pro.
 
-Continua works out how to blend your music together like a pro.  Just pick your mood and go.
-
-Put it on for a party, a run, or an evening in the kitchen.  Queue up what you fancy next, or give it a whole playlist
-and let it find an order that flows.  Or just choose a style of music or vibe.
+Perfect for a party, a run, or an evening in the kitchen.  Choose the tracks yourself, or give it a song to start
+off with and let it find songs with a similar vibe.
 
 Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  No install needed.
-It plays the music files already on your computer.  They're read only by your web browser - no files are uploaded.
 
 ## Features
 
