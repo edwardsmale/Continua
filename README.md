@@ -56,7 +56,7 @@ serves the page: all the rest is JavaScript, in `wwwroot/js/`.
 
 Each script is one small part of Continua, as an immediately invoked function that returns what the rest may use, such
 as `Continua.Playlists`.  A part that's made more than once, or shares its state with others, is a function to call
-instead, such as `Continua.LibraryPanelList`.  There are no classes.
+instead, such as `Continua.LibraryPanelGrid`.  There are no classes.
 
 `Program.cs` joins them into two bundles, in the order of their paths: a folder's own scripts first, and then its
 subfolders'.  So nothing has to be added to a list, but a script can only use, as it loads, those before it.  Those that

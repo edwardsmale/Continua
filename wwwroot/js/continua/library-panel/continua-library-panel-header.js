@@ -1,5 +1,5 @@
 /**
- * The top of the library's list: its name, its buttons and its columns' headings.
+ * The top of the library's list: its name, how many tracks it has, and its buttons.
  */
 Continua.LibraryPanelHeader = (library) => {
 
@@ -7,47 +7,9 @@ Continua.LibraryPanelHeader = (library) => {
 
     const { h, icon, iconButton } = Continua.Elements;
 
-    const COLUMNS = [
-        { key: "title", heading: "Title" },
-        { key: "artist", heading: "Artist" },
-        { key: "album", heading: "Album" },
-        { key: "genre", heading: "Genre" },
-        { key: "bpm", heading: "BPM", numeric: true },
-        { key: "duration", heading: "Time", numeric: true }
-    ];
-
     const heading = h("h2", { class: "continua-library__heading" });
     const count = h("span", { class: "continua-library__count" });
     const listActions = h("div", { class: "continua-library__actions" });
-
-    const header = h("div", { class: "continua-row continua-row--header", role: "row" });
-
-    const renderHeader = () => {
-
-        header.innerHTML = "";
-
-        for (const column of COLUMNS) {
-
-            const isSorted = library.sortKey === column.key && (library.source === "all" || library.sortChosenForPlaylist);
-
-            header.append(h("button", {
-                type: "button",
-                class: "continua-cell continua-cell--" + column.key + " continua-header-cell" + (isSorted ? " continua-header-cell--sorted" : ""),
-                "aria-sort": isSorted ? (library.sortDescending ? "descending" : "ascending") : null,
-                onClick: () => {
-
-                    if (library.sortKey === column.key && (library.source === "all" || library.sortChosenForPlaylist)) library.sortDescending = !library.sortDescending;
-                    else { library.sortKey = column.key; library.sortDescending = false; }
-
-                    if (library.source !== "all") library.sortChosenForPlaylist = true;
-
-                    library.refresh();
-                }
-            }, column.heading, isSorted ? (library.sortDescending ? " ▾" : " ▴") : ""));
-        }
-
-        header.append(h("div", { class: "continua-cell continua-cell--actions" }));
-    };
 
     const renderTop = () => {
 
@@ -86,12 +48,9 @@ Continua.LibraryPanelHeader = (library) => {
     };
 
     return {
-        COLUMNS,
         heading,
         count,
         listActions,
-        header,
-        renderHeader,
         renderTop
     };
 };

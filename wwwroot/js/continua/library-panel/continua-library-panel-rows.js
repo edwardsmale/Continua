@@ -1,9 +1,12 @@
 /**
- * The library's rows: the tracks of what's shown (all of them, or a playlist's), searched and sorted.
+ * The library's rows: the tracks of what's shown (all of them, or a playlist's), and which of them the search box and
+ * the choice of genre keep.
  */
 Continua.LibraryPanelRows = (library) => {
 
     "use strict";
+
+    const { compare } = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
     // A search term that's a BPM, or a range of them.
     const parseBpmRange = (text) => {
@@ -18,45 +21,54 @@ Continua.LibraryPanelRows = (library) => {
         return high === null ? { low: low - 1, high: low + 1 } : { low: Math.min(low, high), high: Math.max(low, high) };
     };
 
-    const bpmOf = (track) => track.bpm || track.tagBpm || null;
-
+    /**
+     * Gets the rows before the grid sorts them, which is the order it leaves rows in that sort the same: a
+     * playlist's own order, or by artist, then album and then track number.
+     */
     const getRows = () => {
-
-        let list;
 
         if (library.source === "all") {
 
-            list = Continua.Library.getTracks().map(track => ({ track }));
+            return Continua.Library.getTracks()
+                .sort((a, b) => compare(a.artist || "", b.artist || "") || compare(a.album || "", b.album || "") ||
+                    (a.trackNumber || 0) - (b.trackNumber || 0))
+                .map(track => ({ track }));
         }
-        else {
 
-            const playlist = Continua.Playlists.get(library.source);
+        const playlist = Continua.Playlists.get(library.source);
 
-            if (!playlist) {
+        if (!playlist) {
 
-                library.source = "all";
+            library.source = "all";
 
-                return getRows();
-            }
-
-            // A playlist keeps its order, and may have a track more than once.
-            list = playlist.trackIds
-                .map((id, index) => ({ track: Continua.Library.getTrack(id), playlistIndex: index }))
-                .filter(row => row.track);
+            return getRows();
         }
+
+        // A playlist may have a track more than once.
+        return playlist.trackIds
+            .map((id, index) => ({ track: Continua.Library.getTrack(id), playlistIndex: index }))
+            .filter(row => row.track);
+    };
+
+    /**
+     * Gets a function that says whether a row is kept by the search and the genre, or null if they keep them all.
+     */
+    const getFilter = () => {
 
         const terms = library.searchText.toLowerCase().split(/\s+/).filter(Boolean);
         const bpmRange = parseBpmRange(library.searchText);
 
-        list = list.filter(({ track }) => {
+        if (!terms.length && !library.genre) return null;
+
+        return ({ track }) => {
 
             if (library.genre && (track.genre || "") !== library.genre) return false;
 
             if (bpmRange) {
 
-                const bpm = bpmOf(track);
+                const bpm = library.columns.getBpm(track);
 
-                return bpm && bpm >= bpmRange.low && bpm <= bpmRange.high;
+                return !!bpm && bpm >= bpmRange.low && bpm <= bpmRange.high;
             }
 
             if (!terms.length) return true;
@@ -64,40 +76,8 @@ Continua.LibraryPanelRows = (library) => {
             const text = [track.title, track.artist, track.albumArtist, track.album, track.genre, track.year].join(" ").toLowerCase();
 
             return terms.every(term => text.includes(term));
-        });
-
-        const column = library.header.COLUMNS.find(item => item.key === library.sortKey);
-
-        {
-
-            if (column && (library.source === "all" || library.sortChosenForPlaylist)) {
-
-                const direction = library.sortDescending ? -1 : 1;
-                const value = (track) => column.key === "bpm" ? bpmOf(track) : track[column.key];
-
-                list.sort((a, b) => {
-
-                    const x = value(a.track);
-                    const y = value(b.track);
-
-                    if (column.numeric) return direction * ((x || 0) - (y || 0));
-
-                    const compared = String(x || "").localeCompare(String(y || ""), undefined, { sensitivity: "base", numeric: true });
-
-                    // Within an artist, by album and then track number.
-                    if (compared === 0 && column.key === "artist") {
-
-                        return direction * (String(a.track.album || "").localeCompare(String(b.track.album || "")) ||
-                            (a.track.trackNumber || 0) - (b.track.trackNumber || 0));
-                    }
-
-                    return direction * compared;
-                });
-            }
-        }
-
-        return list;
+        };
     };
 
-    return { getRows };
+    return { compare, getRows, getFilter };
 };

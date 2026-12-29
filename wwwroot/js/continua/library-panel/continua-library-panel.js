@@ -14,24 +14,25 @@ Continua.LibraryPanel = () => {
 
         // "all", or a playlist's id.
         source: "all",
-        sortKey: "artist",
-        sortDescending: false,
-
-        // A playlist is shown in its own order until a column is clicked.
-        sortChosenForPlaylist: false,
         searchText: "",
         genre: "",
-        rows: [],
-        selectedId: null
+
+        // The rows shown, in the order they're shown in.
+        rows: []
     };
 
     library.transfer = Continua.LibraryPanelTransfer();
     library.folders = Continua.LibraryPanelFolders();
     library.playlists = Continua.LibraryPanelPlaylists(library);
     library.filters = Continua.LibraryPanelFilters(library);
+    library.columns = Continua.LibraryPanelColumns(library);
     library.query = Continua.LibraryPanelRows(library);
     library.header = Continua.LibraryPanelHeader(library);
-    library.list = Continua.LibraryPanelList(library);
+    library.menu = Continua.LibraryPanelMenu(library);
+    library.grid = Continua.LibraryPanelGrid(library);
+
+    // Shown in place of the rows when there are none.
+    const empty = h("div", { class: "continua-list__empty", hidden: true });
 
     const element = h("section", { class: "continua-library", "aria-label": "Library" });
 
@@ -54,51 +55,48 @@ Continua.LibraryPanel = () => {
     const main = h("div", { class: "continua-library__main" },
         h("div", { class: "continua-library__top" }, library.header.heading, library.header.count, library.header.listActions),
         h("div", { class: "continua-library__filters" }, library.filters.search, library.filters.genreSelect),
-        library.header.header,
-        library.list.scroller);
+        library.grid.rowStyles,
+        h("div", { class: "continua-list" }, library.grid.gridElement, empty));
 
     element.append(side, main);
 
-    const refresh = () => {
+    // Called by the grid with the rows it shows, whenever they or their order change.
+    library.showRows = (rows) => {
 
-        library.rows = library.query.getRows();
-
-        library.list.spacer.style.height = library.rows.length * library.list.ROW_HEIGHT + "px";
+        library.rows = rows;
+        library.header.renderTop();
 
         if (!Continua.Library.getFolders().length) {
 
-            library.list.empty.innerHTML = "";
-            library.list.empty.append(
+            empty.replaceChildren(
                 h("p", {}, "Continua plays the music on this computer.  Add a folder of music to begin."),
                 h("p", {}, "Its files stay here: they're read by your browser, analysed for their beats and phrases, and played, all on this computer."),
                 h("button", {
                     type: "button", class: "continua-button continua-button--primary", html: icon("folder") + "<span>Add music folder</span>",
                     onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
                 }));
-
-            library.list.empty.hidden = false;
         }
-        else if (!library.rows.length) {
+        else if (!rows.length) {
 
-            library.list.empty.textContent = library.source === "all" ? "No tracks match." : "This playlist is empty: drag tracks onto its name, or use their menus.";
-            library.list.empty.hidden = false;
-        }
-        else {
-
-            library.list.empty.hidden = true;
+            empty.textContent = library.source === "all" || Continua.Playlists.get(library.source)?.trackIds.length ?
+                "No tracks match." :
+                "This playlist is empty: drag tracks onto its name, or use their menus.";
         }
 
+        empty.hidden = rows.length > 0;
+    };
+
+    const refresh = () => {
+
+        library.grid.update();
         library.playlists.renderSources();
-        library.header.renderHeader();
-        library.header.renderTop();
-        library.list.renderVisibleRows(true);
     };
 
     library.refresh = refresh;
 
     Continua.Events.continuaLibraryChanged.handle(() => { library.filters.renderGenres(); library.folders.renderFolders(); refresh(); });
     Continua.Events.continuaPlaylistsChanged.handle(() => refresh());
-    Continua.Events.continuaPlayerChanged.handle(() => library.list.renderVisibleRows(true));
+    Continua.Events.continuaPlayerChanged.handle(() => library.grid.showPlaying());
 
     Continua.Events.continuaAnalysisProgress.handle((progress) => {
 

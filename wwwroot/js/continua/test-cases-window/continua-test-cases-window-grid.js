@@ -7,11 +7,9 @@ Continua.TestCasesWindowGrid = (view) => {
 
     const { h } = Continua.Elements;
 
-    const gridElement = h("div", { class: "continua-tests__grid" });
+    const gridElement = h("div", { class: "continua-grid continua-tests__grid" });
 
     const DATA_SOURCE = "ContinuaTestCases";
-    // As the library's rows are.
-    const ROW_HEIGHT = 32;
 
     const fillCell = (cell) => {
 
@@ -94,57 +92,22 @@ Continua.TestCasesWindowGrid = (view) => {
         ColumnModels.forEach(({ ColumnId }, index) => gridState.setHeadingStyle([index], { alignment: getAlignment(ColumnId) }));
     };
 
-    // The library's colours for every other row and the selected one.  Ren needs the colours themselves,
-    // not CSS variables, so they're read again when dark mode changes.
-    const getRowColours = () => {
-
-        const styles = getComputedStyle(document.body);
-        const getColour = (name) => styles.getPropertyValue("--continua-" + name).trim();
-
-        return {
-            alternateRowBackgrounds: { first: null, second: getColour("odd") },
-            clickedRowBackground: getColour("selected")
-        };
-    };
-
-    Continua.Events.continuaDarkModeChanged.handle(() => {
-
-        if (view.visualisation) Ren.DataGridRowColours.setSettings(view.visualisation, getRowColours());
-    });
+    Continua.Grid.followDarkMode(() => view.visualisation, true);
 
     const createGrid = () => {
 
         view.visualisation = Ren.VisualisationCreator.createVisualisation({
-            visualisationTypeName: "GridSet",
+            ...Continua.Grid.getOptions(true),
             dataSourceUri: DATA_SOURCE,
             targetElement: gridElement,
             dataGroupingSettingsGroup: DATA_SOURCE,
             gridStateGroup: DATA_SOURCE,
-            excludeFromSerialization: true,
-            settingsNonSerializable: true,
-            columnDefaults: {},
-            rowHeight: ROW_HEIGHT,
-            maxHeight: "100%",
-            maxWidth: "100%",
-            statBar: false,
-            totalsRow: "None",
-            variations: false,
-            quickLinks: false,
-            undoLinks: false,
-            // Looks like the library's list: plain headings that sort when clicked, no gridlines, and
-            // clicking a row picks out the row rather than a cell.
-            simpleColumnHeadings: true,
-            showVerticalGridlines: false,
-            showHorizontalGridlines: false,
-            headingFontStyle: "font-size: 0.8rem",
-            selectClickedCell: false,
             simpleSearchColumns: ["track"],
             simpleSearchPlaceholder: "Search: artist or title",
             simpleFilterColumns: [
                 { column: "verified", placeholder: "Verified or not" },
                 { column: "outcome", placeholder: "All results" }
-            ],
-            ...getRowColours()
+            ]
         });
 
         Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(DATA_SOURCE, view.visualisation.visualisationGuid, (settings) => {
@@ -160,14 +123,10 @@ Continua.TestCasesWindowGrid = (view) => {
             }
         });
 
-        Ren.Messages.Events.visualisationRendered.handle(() => {
-
-            if (!view.visualisation?.isRendered) return;
+        Continua.Grid.whenRendered(() => view.visualisation, () => {
 
             setColumnWidths();
             alignHeadings();
-
-            return false;
         });
     };
 
@@ -177,14 +136,10 @@ Continua.TestCasesWindowGrid = (view) => {
         const getViewport = () => gridElement.querySelector(".ren-grid-set__viewport");
         const { scrollLeft, scrollTop } = getViewport();
 
-        Ren.Messages.Events.visualisationRendered.handle(() => {
-
-            if (!view.visualisation?.isRendered) return;
+        Continua.Grid.whenRendered(() => view.visualisation, () => {
 
             // Ren sizes the rows in the next frame.
             requestAnimationFrame(() => requestAnimationFrame(() => getViewport()?.scrollTo(scrollLeft, scrollTop)));
-
-            return false;
         });
 
         view.visualisation.recreate();

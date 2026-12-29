@@ -464,6 +464,44 @@ html:has(> .continua-body) {
   outline: none;
 }
 
+/* ---- Ren's data grids: the library's and the test cases' ---- */
+
+.continua-grid {
+  --ren-data-grid-background: var(--continua-panel);
+  --ren-data-grid-text-colour: var(--continua-text);
+  --ren-data-grid-heading-row-colour: var(--continua-muted);
+  --ren-data-grid-heading-row-background: var(--continua-panel);
+  --ren-data-grid-heading-row-border-colour: var(--continua-line);
+  --ren-data-grid-sorted-heading-colour: var(--continua-accent-text);
+  --ren-data-grid-row-hover-background: var(--continua-hover);
+  --ren-data-grid-row-hover-colour: var(--continua-text);
+  --ren-data-grid-null-cell-background: var(--ren-row-background, var(--continua-panel));
+  --ren-data-grid-null-cell-text: '';
+  --ren-data-grid-font-family: system-ui, "Segoe UI", sans-serif;
+  --ren-data-grid-font-size: 0.875rem;
+  --ren-data-grid-cell-padding: 0.5rem;
+  overflow: hidden;
+}
+
+/* Each part fills the one it's in, so that the rows scroll within the grid.  Any search box, which Ren puts
+   above the report, takes its height first.  Ren moves the whole of it up 18px, over the space for its quick
+   links, which aren't shown. */
+.continua-grid .ren-visualisation {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% + 18px);
+}
+
+.continua-grid report {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Less the 22px of Ren's empty row of tabs. */
+.continua-grid grid-set {
+  height: calc(100% - 22px);
+}
+
 /* ---- Library ---- */
 
 .continua-library {
@@ -658,17 +696,12 @@ html:has(> .continua-body) {
   position: relative;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-}
-
-.continua-list:focus-visible {
-  outline: 2px solid var(--continua-focus);
-  outline-offset: -2px;
 }
 
 .continua-list__empty {
   position: absolute;
-  top: 2rem;
+  z-index: 1;
+  top: 4rem;
   left: 0;
   right: 0;
   max-width: 32rem;
@@ -682,103 +715,57 @@ html:has(> .continua-body) {
   margin-bottom: 0.75rem;
 }
 
-.continua-row {
-  display: grid;
-  grid-template-columns: minmax(8rem, 3fr) minmax(6rem, 2fr) minmax(6rem, 2fr) minmax(4rem, 1fr) 4.5rem 3.5rem 8.5rem;
-  align-items: center;
-  height: 2rem;
-  padding: 0 0.75rem;
-  box-sizing: border-box;
+.continua-library__grid {
+  --ren-data-grid-cell-padding: 0px;
+  height: 100%;
 }
 
-.continua-list .continua-row {
-  position: absolute;
-  left: 0;
-  right: 0;
+.continua-library__grid:focus-visible {
+  outline: 2px solid var(--continua-focus);
+  outline-offset: -2px;
+}
+
+/* The cells' padding is inside them, so that the whole of a row can be dragged. */
+.continua-library__cell,
+.continua-library__grid .ren-data-grid__cell.ren-h {
+  padding: 0 0.5rem;
+}
+
+.continua-library__cell {
+  overflow: hidden;
+  height: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
   cursor: default;
 }
 
-.continua-row--header {
-  border-bottom: 1px solid var(--continua-line);
-  color: var(--continua-muted);
-  font-size: 0.8rem;
-}
-
-.continua-row--odd {
-  background: var(--continua-odd);
-}
-
-.continua-list .continua-row:hover {
-  background: var(--continua-hover);
-}
-
-.continua-row--selected {
-  background: var(--continua-selected) !important;
-}
-
-.continua-row--playing {
-  color: var(--continua-accent-text);
-  font-weight: 600;
-}
-
-.continua-row--unavailable {
+.continua-library__cell--unavailable {
   color: var(--continua-unavailable);
 }
 
-.continua-cell {
-  overflow: hidden;
-  padding-right: 0.5rem;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.continua-cell--bpm,
-.continua-cell--duration {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.continua-cell--actions {
+/* Faint, other than the selected row's and the one pointed at (see continua-library-panel-grid.js). */
+.continua-library__buttons {
   display: flex;
   justify-content: flex-end;
-  padding-right: 0;
+  align-items: center;
+  height: 100%;
   opacity: 0.55;
 }
 
-.continua-row:hover .continua-cell--actions,
-.continua-row--selected .continua-cell--actions,
-.continua-cell--actions:focus-within {
+.continua-library__buttons:focus-within {
   opacity: 1;
 }
 
-.continua-cell--actions .continua-icon-button {
+.continua-library__buttons .continua-icon-button {
   width: 1.75rem;
   height: 1.75rem;
 }
 
-.continua-cell--actions .continua-icon {
+.continua-library__buttons .continua-icon {
   width: 1.05rem;
   height: 1.05rem;
-}
-
-.continua-header-cell {
-  padding: 0.3rem 0.5rem 0.3rem 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.continua-header-cell.continua-cell--bpm,
-.continua-header-cell.continua-cell--duration {
-  text-align: right;
-}
-
-.continua-header-cell--sorted {
-  color: var(--continua-accent-text);
-  font-weight: 600;
 }
 
 .continua-unanalysed {
@@ -1126,46 +1113,8 @@ html:has(> .continua-body) {
 }
 
 .continua-tests__grid {
-  --ren-data-grid-background: var(--continua-panel);
-  --ren-data-grid-text-colour: var(--continua-text);
-  --ren-data-grid-heading-row-colour: var(--continua-muted);
-  --ren-data-grid-heading-row-background: var(--continua-panel);
-  --ren-data-grid-heading-row-border-colour: var(--continua-line);
-  --ren-data-grid-sorted-heading-colour: var(--continua-accent-text);
-  --ren-data-grid-row-hover-background: var(--continua-hover);
-  --ren-data-grid-row-hover-colour: var(--continua-text);
-  --ren-data-grid-null-cell-background: var(--ren-row-background, var(--continua-panel));
-  --ren-data-grid-null-cell-text: '';
-  --ren-data-grid-font-family: system-ui, "Segoe UI", sans-serif;
-  --ren-data-grid-font-size: 0.875rem;
-  --ren-data-grid-cell-padding: 0.5rem;
   flex: 1 1 0;
   min-height: 8rem;
-  overflow: hidden;
-}
-
-/* Each part fills the one it's in, so that the rows scroll within the grid. */
-.continua-tests__grid :is(.ren-visualisation, report, grid-set) {
-  display: block;
-  height: 100%;
-}
-
-/* Below the search box, which Ren puts above the report, the grid takes the height that's left.  Ren moves
-   the whole of it up 18px, over the space for its quick links, which aren't shown. */
-.continua-tests__grid .ren-visualisation {
-  display: flex;
-  flex-direction: column;
-  height: calc(100% + 18px);
-}
-
-.continua-tests__grid report {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
-/* Less the 22px of Ren's empty row of tabs. */
-.continua-tests__grid grid-set {
-  height: calc(100% - 22px);
 }
 
 /* The search box and filters look like the library's.  They overlap the empty row of tabs, to be nearer the
