@@ -12,9 +12,10 @@ Continua.LibraryTrackFinder = (() => {
      * library and added again is a new one, as is one added by way of the folder it's in, so its tracks
      * have new ids.
      *
-     * The function takes the track's old id, its title, artist, duration and stamp as far as they're known,
+     * The function takes the track's old id, its title, artist, album, duration and stamp as far as they're known,
      * and optionally whether a track may be chosen.  It goes by its being the same file, or else by the
-     * path, or else by artist and title, in each case checking the duration.  With only the path to go by, it must be the only track with it.
+     * path, or else by artist and title (on the same album, if there is one), in each case checking the duration.  With
+     * only the path to go by, it must be the only track with it.
      */
     const createTrackFinder = () => {
 
@@ -54,8 +55,12 @@ Continua.LibraryTrackFinder = (() => {
 
             if (!details) return matches.length === 1 ? matches[0] : null;
 
-            return matches[0] || (details.title && byTitle.get(details.title) || [])
-                .find(track => isPossible(track) && (track.artist || "") === (details.artist || "")) || null;
+            if (matches.length) return matches[0];
+
+            const sameTitle = (details.title && byTitle.get(details.title) || [])
+                .filter(track => isPossible(track) && (track.artist || "") === (details.artist || ""));
+
+            return sameTitle.find(track => (track.album || "") === details.album) || sameTitle[0] || null;
         };
     };
 

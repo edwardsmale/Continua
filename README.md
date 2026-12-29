@@ -16,6 +16,7 @@ Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  N
 ## Features
 
 - **Library**: add music folders, and search their tracks by title, artist, album, genre or tempo (such as `120-128`).
+  Duplicates (the same title, artist, album and duration) are left out.
 - **Analysis**: each track's tempo, beats, downbeats, phrases, and best places to mix in and out are found in the
   background, and kept, so that it's only done once.
 - **Mixing**: tracks whose tempos are within 8% of each other (or of half or double) are beat-matched, phrase to

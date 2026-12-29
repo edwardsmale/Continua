@@ -81,6 +81,9 @@ Continua.Library = (() => {
 
         for (const track of await Continua.Store.getAll("tracks")) Contents.tracks.set(track.id, track);
 
+        await Continua.LibraryDuplicates.load();
+        await Continua.LibraryDuplicates.settle();
+
         Contents.foldersNeedingPermission = [];
 
         for (const folder of Contents.folders) {

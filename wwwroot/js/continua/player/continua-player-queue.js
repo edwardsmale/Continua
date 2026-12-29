@@ -96,6 +96,17 @@ Continua.PlayerQueue = (() => {
         State.queueChanged();
     };
 
+    /**
+     * Puts other tracks in the place of some, given a map of the one's id to the other's.
+     */
+    const replaceTracks = (newIds) => {
+
+        if (!State.queue.some(trackId => newIds.has(trackId))) return;
+
+        State.queue = State.queue.map(trackId => newIds.get(trackId) || trackId);
+        State.queueChanged();
+    };
+
     return {
         addToQueue,
         playNext,
@@ -104,6 +115,7 @@ Continua.PlayerQueue = (() => {
         moveInQueue,
         clearQueue,
         playAll,
-        shuffleQueue
+        shuffleQueue,
+        replaceTracks
     };
 })();

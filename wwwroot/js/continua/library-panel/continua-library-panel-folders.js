@@ -49,8 +49,12 @@ Continua.LibraryPanelFolders = () => {
                 continue;
             }
 
+            const duplicateCount = Continua.LibraryDuplicates.getCount(folder.id);
+            const title = (folder.handle ? "Music folder" : "Chosen this visit only: this browser can't keep folders") +
+                (duplicateCount ? ".  Duplicate tracks left out: " + duplicateCount : "");
+
             folderList.append(h("div", { class: "continua-folder" },
-                h("span", { class: "continua-folder__name", title: folder.handle ? "Music folder" : "Chosen this visit only: this browser can't keep folders" }, folder.name),
+                h("span", { class: "continua-folder__name", title }, folder.name),
                 iconButton("reconnect", "Read " + folder.name + " again for new tracks", () => Continua.LibraryScanning.rescan().catch(showError), "continua-icon-button--small"),
                 removeFolderButton(folder)));
         }

@@ -92,13 +92,35 @@ Continua.Playlists = (() => {
 
             for (const trackId of lost) {
 
-                const { title, artist, duration, stamp } = removed.get(trackId);
+                const { title, artist, album, duration, stamp } = removed.get(trackId);
 
-                playlist.lostTracks[trackId] = { title, artist, duration, stamp };
+                playlist.lostTracks[trackId] = { title, artist, album, duration, stamp };
             }
 
             await Continua.Store.put("playlists", playlist);
         }
+    };
+
+    /**
+     * Puts other tracks in the place of some, given a map of the one's id to the other's.
+     */
+    const replaceTracks = async (newIds) => {
+
+        let isAnyReplaced = false;
+
+        for (const playlist of playlists) {
+
+            if (!playlist.trackIds.some(trackId => newIds.has(trackId))) continue;
+
+            playlist.trackIds = playlist.trackIds.map(trackId => newIds.get(trackId) || trackId);
+
+            if (playlist.lostTracks) for (const trackId of newIds.keys()) delete playlist.lostTracks[trackId];
+
+            await Continua.Store.put("playlists", playlist);
+            isAnyReplaced = true;
+        }
+
+        if (isAnyReplaced) changed();
     };
 
     /**
@@ -139,5 +161,5 @@ Continua.Playlists = (() => {
 
     Continua.Events.continuaFoldersRead.handle(() => relink().catch(error => console.error(error)));
 
-    return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove, rememberTracks };
+    return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove, rememberTracks, replaceTracks };
 })();

@@ -135,6 +135,7 @@ Continua.LibraryFolders = (() => {
             try {
 
                 await Continua.LibraryScanning.scanFolder(folder);
+                await Continua.LibraryDuplicates.settle();
             }
             finally {
 
@@ -180,6 +181,7 @@ Continua.LibraryFolders = (() => {
 
             await Continua.Store.putAll("tracks", changed);
             await Continua.LibraryScanning.removeMissing(folder, found);
+            await Continua.LibraryDuplicates.settle();
 
             Continua.LibraryScanning.finishReading();
         });
@@ -205,7 +207,12 @@ Continua.LibraryFolders = (() => {
         await Continua.Store.removeAll("tracks", ids);
         await Continua.Store.removeAll("analyses", ids);
 
+        Continua.LibraryDuplicates.forget(folderId);
         Continua.Library.notifyChanged();
+
+        // Another folder may have had duplicates of its tracks.
+        if (Continua.LibraryDuplicates.canReplace(folderTracks)) await Continua.LibraryScanning.rescan();
+        else await Continua.LibraryDuplicates.settle();
     };
 
     return {

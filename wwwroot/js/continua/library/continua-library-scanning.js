@@ -14,7 +14,8 @@ Continua.LibraryScanning = (() => {
     const getStamp = (file) => file.size + ":" + file.lastModified;
 
     /**
-     * Adds a track found in a folder, reading its tags if it's new or its file has changed.
+     * Adds a track found in a folder, reading its tags if it's new or its file has changed.  One that could be a duplicate
+     * is held back until the folders have been read (see Continua.LibraryDuplicates).
      */
     const addFoundTrack = async (folder, path, file, source, found, changed) => {
 
@@ -28,7 +29,8 @@ Continua.LibraryScanning = (() => {
 
         if (existing && existing.stamp === stamp) return;
 
-        const tags = await Continua.Tags.read(file, path);
+        const duplicate = existing ? null : Contents.duplicates.get(id);
+        const tags = duplicate?.stamp === stamp ? duplicate.tags : await Continua.Tags.read(file, path);
 
         const track = {
             ...existing,
@@ -45,7 +47,14 @@ Continua.LibraryScanning = (() => {
             duration: tags.duration || (existing && existing.stamp === stamp ? existing.duration : null)
         };
 
+        if (!existing && Continua.LibraryDuplicates.hold(track, source)) {
+
+            Contents.fileSources.delete(id);
+            return;
+        }
+
         Contents.tracks.set(id, track);
+        Contents.duplicates.delete(id);
         changed.push(track);
 
         if (changed.length >= 50) {
@@ -87,8 +96,9 @@ Continua.LibraryScanning = (() => {
         const missingTracks = Continua.Library.getTracks().filter(track => track.folderId === folder.id && !found.has(track.id));
         const missing = missingTracks.map(track => track.id);
 
+        Continua.LibraryDuplicates.forget(folder.id, found);
         await Continua.Playlists.rememberTracks(missingTracks);
-        missing.forEach(id => Contents.tracks.delete(id));
+        missing.forEach(id => { Contents.tracks.delete(id); Contents.fileSources.delete(id); });
 
         if (missing.length) {
 
@@ -128,6 +138,8 @@ Continua.LibraryScanning = (() => {
 
                 if (permission === "granted") await scanFolder(folder);
             }
+
+            await Continua.LibraryDuplicates.settle();
         }
         finally {
 

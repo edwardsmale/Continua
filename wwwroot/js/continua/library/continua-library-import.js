@@ -3,8 +3,9 @@
  *
  * The browser's access to a music folder can't be in the file, so its tracks wait, unplayable, until the
  * folder is chosen again (see Continua.LibraryFolders.addFolder), when those whose files haven't changed keep
- * their analyses.  Nothing already here is lost: an analysis is only replaced by one that's newer or has
- * been corrected by hand, and a test case by one saved later.
+ * their analyses.  Duplicates of tracks here aren't imported: what had them has the tracks here instead.
+ * Nothing already here is lost: an analysis is only replaced by one that's newer or has been corrected by
+ * hand, and a test case by one saved later.
  */
 Continua.LibraryImport = (() => {
 
@@ -100,18 +101,22 @@ Continua.LibraryImport = (() => {
     /**
      * Finds the folder here that's the same as an imported one, having at least half its tracks.
      */
-    const findSameFolder = (tracks) => Continua.Library.getFolders().find(folder =>
-        tracks.filter(track => Continua.Library.getTrack(folder.id + ":" + track.path)).length * 2 >= tracks.length);
+    const findSameFolder = (tracks) => Continua.Library.getFolders().find(folder => {
+
+        const isIn = (id) => Continua.Library.getTrack(id) || Continua.LibraryContents.duplicates.has(id);
+
+        return tracks.filter(track => isIn(folder.id + ":" + track.path)).length * 2 >= tracks.length;
+    });
 
     /**
      * Imports the file.  The page should be loaded again afterwards, to show what's been imported.
      *
-     * @returns {object} The numbers of tracks, playlists and test cases imported.
+     * @returns {object} The numbers of tracks, playlists and test cases imported, and of duplicate tracks left out.
      */
     const importFile = async (file, onProgress) => {
 
         const contents = await readContents(file);
-        const outcome = { tracks: 0, playlists: 0, testCases: 0 };
+        const outcome = { tracks: 0, duplicates: 0, playlists: 0, testCases: 0 };
 
         // ---- Folders and tracks ----
 
@@ -127,6 +132,7 @@ Continua.LibraryImport = (() => {
         // The tracks here, by their ids in the file, and those of them that are new.
         const imported = new Map();
         const newTracks = [];
+        const finder = Continua.LibraryDuplicates.createFinder();
 
         for (const { id, name } of contents.folders) {
 
@@ -135,19 +141,33 @@ Continua.LibraryImport = (() => {
             if (!tracks) continue;
 
             const same = findSameFolder(tracks);
-            const folderId = same ? same.id : await Continua.Store.put("folders", { name, handle: null });
+            let folderId = same?.id;
 
             for (const track of tracks) {
 
-                const newId = folderId + ":" + track.path;
-                const existing = Continua.Library.getTrack(newId);
+                const existing = same && Continua.Library.getTrack(same.id + ":" + track.path);
+                const original = existing ? null : finder.find(track);
+
+                if (original) {
+
+                    imported.set(track.id, { track, here: original, isNew: false });
+                    outcome.duplicates++;
+                    continue;
+                }
 
                 // One not found in a folder that's connected here is no longer in it.
                 if (!existing && same?.handle) continue;
 
-                const here = existing || { ...track, id: newId, folderId };
+                // Only once there's a track for it.
+                folderId ??= await Continua.Store.put("folders", { name, handle: null });
 
-                if (!existing) newTracks.push(here);
+                const here = existing || { ...track, id: folderId + ":" + track.path, folderId };
+
+                if (!existing) {
+
+                    newTracks.push(here);
+                    finder.add(here);
+                }
 
                 imported.set(track.id, { track, here, isNew: !existing });
             }

@@ -42,7 +42,8 @@ Continua.LibraryPanelTransfer = () => {
 
                 // Said once the page has loaded again, with what was imported.
                 sessionStorage.setItem(IMPORTED_KEY, "Imported.  New tracks: " + outcome.tracks + ", playlists: " +
-                    outcome.playlists + ", test cases: " + outcome.testCases + ".");
+                    outcome.playlists + ", test cases: " + outcome.testCases + "." +
+                    (outcome.duplicates ? "  Duplicate tracks left out: " + outcome.duplicates + "." : ""));
                 location.reload();
             }
             catch (error) {
