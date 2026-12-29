@@ -25,18 +25,13 @@ Continua.AnalysisPhrasePatterns = (() => {
     const PATTERN_SLIP_COST = 1;
 
     /**
-     * Gets, for each bar, how much better the music after it matches the music before it with the phrases
-     * slipped there by 1, 2 or 3 bars than without (as a list by bars), from 0 to 1: the similarity of the
-     * most alike 4-bar stretches either side of it, by how their beats' sounds differ from those around them.
+     * Gets the beats' patterns, how each one's sound differs from those around it, with what's needed to compare them.
      */
-    const getSlipMatches = (sounds, numBars) => {
-
-        const count = sounds.length;
-        const width = PHRASE_BEATS;
+    const getSoundPatterns = (sounds) => {
 
         const patterns = sounds.map((sound, i) => {
 
-            const around = sounds.slice(Math.max(0, i - width / 2), i + width / 2);
+            const around = sounds.slice(Math.max(0, i - PHRASE_BEATS / 2), i + PHRASE_BEATS / 2);
 
             return sound.map((value, band) => value - around.reduce((sum, other) => sum + other[band], 0) / around.length);
         });
@@ -51,6 +46,20 @@ Continua.AnalysisPhrasePatterns = (() => {
         };
 
         const product = (x, y) => x.reduce((sum, value, band) => sum + value * y[band], 0);
+
+        return { patterns, runningTotal, product };
+    };
+
+    /**
+     * Gets, for each bar, how much better the music after it matches the music before it with the phrases
+     * slipped there by 1, 2 or 3 bars than without (as a list by bars), from 0 to 1: the similarity of the
+     * most alike 4-bar stretches either side of it, by how their beats' sounds differ from those around them.
+     */
+    const getSlipMatches = (sounds, numBars) => {
+
+        const count = sounds.length;
+        const width = PHRASE_BEATS;
+        const { patterns, runningTotal, product } = getSoundPatterns(sounds);
         const energies = runningTotal(patterns.map(pattern => product(pattern, pattern)));
 
         // By how many beats apart they are, a whole number of bars, how alike the stretches from each beat and
@@ -162,6 +171,7 @@ Continua.AnalysisPhrasePatterns = (() => {
     return {
         PATTERN_SLIP_REACH,
         PATTERN_SLIP_COST,
+        getSoundPatterns,
         getSlipMatches,
         getPatternChange
     };

@@ -83,7 +83,8 @@ The page is `Views/Home/Index.cshtml`.
    start and a beat length to them.
 3. The beats are moved onto the kick drum's attacks.  A quiet intro follows the main section's tempo, if that fits.
 4. Downbeats and phrases are placed where the music changes most.  Phrases are 4 bars (16 beats), but the analysis
-   looks for clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.
+   looks for clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.  One sign is
+   that parts of the track that sound alike then come at the same place in their phrases.
 5. The mix-in and mix-out are chosen from the phrases near the start and end.
 
 The comments at the top of `continua-analysis/continua-analysis.js` describe it in more detail.

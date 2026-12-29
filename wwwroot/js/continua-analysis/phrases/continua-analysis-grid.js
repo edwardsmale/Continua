@@ -10,7 +10,7 @@ Continua.AnalysisGrid = (() => {
 
     // How much evidence there must be of a phrase starting a bar before the grid slips for that bar to be a
     // phrase of its own.
-    const SHORT_PHRASE_EVIDENCE = 0.8;
+    const SHORT_PHRASE_EVIDENCE = 0.5;
 
     /**
      * Gets the downbeats from the half bars' phrase grid phases: every fourth beat, but where the grid slips by
@@ -101,7 +101,8 @@ Continua.AnalysisGrid = (() => {
 
         let sounds = Continua.AnalysisSounds.getBeatSounds(a);
         let beatsOnKicks = Continua.AnalysisBeatsOnKicks.getBeatsOnKicks(a, envelopes);
-        let place = Continua.AnalysisPhrasePlace.choosePhrasePlace(a, sounds, Continua.AnalysisPhrasePlace.getStartBeat(a, left, right), Continua.AnalysisKickReturns.getKickReturns(beatsOnKicks, envelopes));
+        let startBeat = Continua.AnalysisPhrasePlace.getStartBeat(a, left, right);
+        let place = Continua.AnalysisPhrasePlace.choosePhrasePlace(a, sounds, startBeat, Continua.AnalysisKickReturns.getKickReturns(beatsOnKicks, envelopes));
 
         const downbeat = place % 4;
 
@@ -118,7 +119,11 @@ Continua.AnalysisGrid = (() => {
             const isAdding = added.length === 4 - downbeat;
 
             a.beats = isAdding ? [...added, ...a.beats] : a.beats.slice(downbeat);
-            place += isAdding ? 4 - downbeat : -downbeat;
+            const moved = isAdding ? 4 - downbeat : -downbeat;
+
+            place += moved;
+            if (startBeat !== null) startBeat += moved;
+
             a.beatyBits = Continua.AnalysisBeatyBits.beatyBitsFromBeats(a);
             Continua.AnalysisBeatsFilling.generateExtendedBeats(a);
 
@@ -132,11 +137,17 @@ Continua.AnalysisGrid = (() => {
 
         // Where the kicks return and what matches are found with the beats on the kicks, as they'll end up.
         const kickReturns = Continua.AnalysisKickReturns.getKickReturns(beatsOnKicks, envelopes).filter(index => index % 2 === 0).map(index => index / 2);
-        const slipMatches = Continua.AnalysisPhrasePatterns.getSlipMatches(Continua.AnalysisSounds.getBeatSounds({ ...a, beats: beatsOnKicks }), Math.ceil(numHalfBars / 2));
+        const soundsOnKicks = Continua.AnalysisSounds.getBeatSounds({ ...a, beats: beatsOnKicks });
+        const slipMatches = Continua.AnalysisPhrasePatterns.getSlipMatches(soundsOnKicks, Math.ceil(numHalfBars / 2));
 
         a.phraseEvidence = Continua.AnalysisPhraseEvidence.getPhraseEvidence(sounds, numHalfBars);
 
-        a.phrasePhases = Continua.AnalysisPhrasePhases.getPhrasePhases(a.phraseEvidence, mod(place / 2, PHRASE_BEATS / 2), kickReturns, slipMatches);
+        const mainPhase = mod(place / 2, PHRASE_BEATS / 2);
+
+        a.phrasePhases = Continua.AnalysisPhraseSlips.placeSlips(
+            Continua.AnalysisPhrasePhases.getPhrasePhases(a.phraseEvidence, mainPhase, kickReturns, slipMatches),
+            { evidence: a.phraseEvidence, mainPhase, startHalf: startBeat === null ? null : startBeat / 2, kickReturns, sounds: soundsOnKicks });
+
         a.phrases = phraseStartsFromPhases(a.phrasePhases, a.phraseEvidence);
         a.downbeats = downbeatsFromPhases(a.phrasePhases);
 
@@ -145,5 +156,5 @@ Continua.AnalysisGrid = (() => {
         if (slips) a.warnings.push("The phrases slip " + slips + " time" + (slips === 1 ? "" : "s") + " (a phrase longer or shorter than 4 bars)");
     };
 
-    return { isPhraseStart, chooseGrid };
+    return { SHORT_PHRASE_EVIDENCE, isPhraseStart, chooseGrid };
 })();

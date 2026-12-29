@@ -17,7 +17,8 @@
  * - phrases: the downbeats, which are every fourth beat but where a bar is cut to half, and the phrase starts across
  * the whole track (not in BeatMap), which are every 4 bars from the beat that the whole track's section changes and
  * phrase scores, and where its sound starts, most favour (see choosePhrasePlace), but where a phrase is longer or
- * shorter (see getPhrasePhases), as 8-bar phrases where that's favoured too.
+ * shorter (see getPhrasePhases, and Continua.AnalysisPhraseSlips, which goes by how well the parts of the track that are
+ * alike then line up), as 8-bar phrases where that's favoured too.
  * - mixing: BpmDetector, the left and right phrases, the mix-in near the start and the mix-out near the end, by the
  * phrase score (how much the spectrum before a position differs from after it).
  *
