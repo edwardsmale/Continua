@@ -65,6 +65,48 @@ Continua.QueuePanel = () => {
 
     let dragIndex = null;
 
+    // ---- Tracks dragged from the library ----
+
+    // One dropped on a queued track goes before it; on what's playing, next; and anywhere else, at the end.
+    const TRACK_TYPE = "text/x-continua-track";
+
+    const showDropPlace = (target) => {
+
+        const item = target?.closest(".continua-queue__item[data-index]") ?? null;
+
+        element.classList.toggle("continua-queue--drop", !!target && !item);
+        list.querySelectorAll(".continua-queue__item--drop").forEach(other => other.classList.toggle("continua-queue__item--drop", other === item));
+        item?.classList.add("continua-queue__item--drop");
+    };
+
+    element.addEventListener("dragover", (event) => {
+
+        if (!event.dataTransfer.types.includes(TRACK_TYPE)) return;
+
+        event.preventDefault();
+        showDropPlace(event.target);
+    });
+
+    element.addEventListener("dragleave", (event) => {
+
+        if (event.dataTransfer.types.includes(TRACK_TYPE) && !element.contains(event.relatedTarget)) showDropPlace(null);
+    });
+
+    element.addEventListener("drop", (event) => {
+
+        const trackId = event.dataTransfer.getData(TRACK_TYPE);
+
+        if (!trackId) return;
+
+        event.preventDefault();
+        showDropPlace(null);
+
+        const item = event.target.closest(".continua-queue__item");
+        const index = !item ? Continua.Player.getState().queue.length : Number(item.dataset.index ?? 0);
+
+        Continua.Player.insertInQueue(trackId, index);
+    });
+
     const render = () => {
 
         const state = Continua.Player.getState();
@@ -85,7 +127,7 @@ Continua.QueuePanel = () => {
 
         if (!state.queue.length) {
 
-            list.append(h("li", { class: "continua-queue__none" }, "Nothing queued.  Use a track's buttons to play it next or add it to the end."));
+            list.append(h("li", { class: "continua-queue__none" }, "Nothing queued.  Drag tracks here, or use their buttons to play them next or add them to the end."));
         }
 
         let previousId = state.incoming?.trackId || state.current?.trackId || null;
@@ -99,6 +141,7 @@ Continua.QueuePanel = () => {
 
             const item = h("li", {
                 class: "continua-queue__item",
+                "data-index": index,
                 draggable: "true",
                 onDragstart: (event) => { dragIndex = index; event.dataTransfer.effectAllowed = "move"; },
                 onDragover: (event) => { if (dragIndex !== null) { event.preventDefault(); item.classList.add("continua-queue__item--drop"); } },

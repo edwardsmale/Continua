@@ -37,6 +37,22 @@ Continua.PlayerQueue = (() => {
         trackIds.forEach(id => Continua.AnalysisQueue.ensure(id).catch(() => { }));
     };
 
+    /**
+     * Puts a track in the queue before the one at an index, or plays it if there's nothing playing or queued.
+     */
+    const insertInQueue = (trackId, index) => {
+
+        if (!State.current && State.queue.length === 0) {
+
+            addToQueue(trackId);
+            return;
+        }
+
+        State.queue.splice(index, 0, trackId);
+        State.queueChanged();
+        Continua.AnalysisQueue.ensure(trackId).catch(() => { });
+    };
+
     const removeFromQueue = (index) => {
 
         State.queue.splice(index, 1);
@@ -83,6 +99,7 @@ Continua.PlayerQueue = (() => {
     return {
         addToQueue,
         playNext,
+        insertInQueue,
         removeFromQueue,
         moveInQueue,
         clearQueue,

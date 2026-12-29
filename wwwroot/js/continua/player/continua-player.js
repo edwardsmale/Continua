@@ -74,6 +74,7 @@ Continua.Player = (() => {
         playNow: Continua.PlayerDecks.playNow,
         playAll: Continua.PlayerQueue.playAll,
         addToQueue: Continua.PlayerQueue.addToQueue,
+        insertInQueue: Continua.PlayerQueue.insertInQueue,
         playNext: Continua.PlayerQueue.playNext,
         removeFromQueue: Continua.PlayerQueue.removeFromQueue,
         moveInQueue: Continua.PlayerQueue.moveInQueue,
