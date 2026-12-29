@@ -23,7 +23,7 @@ Continua.LibraryPanelRows = (library) => {
 
     /**
      * Gets the rows before the grid sorts them, which is the order it leaves rows in that sort the same: a
-     * playlist's own order, or by artist, then album and then track number.
+     * playlist's own order, or by artist, then album and then track number.  Each has a key, which no other row has.
      */
     const getRows = () => {
 
@@ -32,7 +32,7 @@ Continua.LibraryPanelRows = (library) => {
             return Continua.Library.getTracks()
                 .sort((a, b) => compare(a.artist || "", b.artist || "") || compare(a.album || "", b.album || "") ||
                     (a.trackNumber || 0) - (b.trackNumber || 0))
-                .map(track => ({ track }));
+                .map(track => ({ key: track.id, track }));
         }
 
         const playlist = Continua.Playlists.get(library.source);
@@ -44,9 +44,18 @@ Continua.LibraryPanelRows = (library) => {
             return getRows();
         }
 
-        // A playlist may have a track more than once.
+        // A playlist may have a track more than once, so a key has which time it is as well.
+        const counts = new Map();
+
+        const getKey = (id) => {
+
+            counts.set(id, (counts.get(id) || 0) + 1);
+
+            return id + "#" + counts.get(id);
+        };
+
         return playlist.trackIds
-            .map((id, index) => ({ track: Continua.Library.getTrack(id), playlistIndex: index }))
+            .map((id, index) => ({ key: getKey(id), track: Continua.Library.getTrack(id), playlistIndex: index }))
             .filter(row => row.track);
     };
 

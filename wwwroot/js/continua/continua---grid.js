@@ -45,6 +45,35 @@ Continua.Grid = (() => {
         ...getRowColours(isClickedRowShown)
     });
 
+    const getRowValues = (columns, items) =>
+        items.map(item => Object.fromEntries(columns.map(({ name, getValue }) => [name, getValue(item)])));
+
+    /**
+     * Makes a grid's data source, a row for each item.  Each column has its hints for Ren, isHidden if it's not shown, and
+     * getValue, which gets its value for an item.  The rowKey is the column that tells the rows apart.
+     */
+    const setData = (dataSourceUri, title, rowKey, columns, items) => {
+
+        const collection = Ren.DataSourcesAdapter_ArrayOfObjects.adaptResponse({
+            rowKey,
+            columns: columns.map(({ name, heading, type, format, sort }) => ({ name, heading, type, format, sort })),
+            rows: getRowValues(columns, items)
+        }, dataSourceUri, title);
+
+        for (const columnModel of collection.TabularDataSets[0].TabularDatas[0].ColumnModels) {
+
+            if (columns.find(({ name }) => name === columnModel.ColumnId)?.isHidden) columnModel.Visible = false;
+        }
+
+        Ren.DataSources_ProduceDataSource.produceDataSourceFromTabularDataSetCollection(collection, dataSourceUri);
+    };
+
+    /**
+     * Changes the items that setData was given.  Ren works out what's changed, and draws just that in the next frame, or
+     * once the mouse button's let go.  Returns how many rows were changed, added or removed.
+     */
+    const updateData = (dataSourceUri, columns, items) => Ren.DataSources.setRows(dataSourceUri, getRowValues(columns, items));
+
     /**
      * Keeps a grid's colours to dark mode, given a function that gets its visualisation, or null.
      */
@@ -76,6 +105,8 @@ Continua.Grid = (() => {
     return {
         ROW_HEIGHT,
         getOptions,
+        setData,
+        updateData,
         followDarkMode,
         whenRendered
     };

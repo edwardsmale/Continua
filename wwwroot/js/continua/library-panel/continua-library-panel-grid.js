@@ -10,7 +10,14 @@ Continua.LibraryPanelGrid = (library) => {
     const { COLUMNS } = library.columns;
 
     const DATA_SOURCE = "ContinuaLibrary";
-    const TEXT_ORDER = "continua-text-order";
+
+    // What tells the grid's rows apart, which isn't shown.
+    const KEY_COLUMN = { name: "key", heading: "Key", type: "string", isHidden: true, getValue: ({ key }) => key };
+
+    const DATA_COLUMNS = [
+        ...COLUMNS.map(column => ({ ...column, getValue: ({ track }) => column.getValue(track) })),
+        KEY_COLUMN
+    ];
 
     // Ren's own column of counts comes before the grid's.
     const getColumnIndex = (name) => COLUMNS.findIndex(column => column.name === name) + 1;
@@ -22,12 +29,12 @@ Continua.LibraryPanelGrid = (library) => {
     // Whether the grid has been drawn with its sorting.  Ren announces its settings before then, without any.
     let isReady = false;
 
-    // The rows the grid's data was made from, in its order, and what they were, to tell when they've changed.
-    let rows = [];
-    let rowsKey = null;
+    // The rows, by key, in the order the grid's data has them in.  A row stays the same object while it's in the list, so
+    // that what was made from it can tell what it is now.
+    let rows = new Map();
 
-    // The indexes of the rows that the search keeps, or null for all of them.
-    let includedIndexes = null;
+    // The keys of the rows that the search keeps, or null for all of them.
+    let includedKeys = null;
 
     // The grid is another one for a playlist, as it has its own sorting and columns' widths.
     let sourceKind = null;
@@ -39,45 +46,6 @@ Continua.LibraryPanelGrid = (library) => {
     const getSettings = () => getDataGrid()?.dataGroupingSettings ?? null;
 
     // ---- Sorting ----
-
-    // Ren sorts text by its characters' codes, with "abba" after "ZZ Top", so it's given each text's place in
-    // alphabetical order to sort by instead.  Those that differ only by case or accents have the same place.
-    const textOrder = new Map();
-
-    Ren.Extensions.registerFormatFunction(TEXT_ORDER, "/** The place of a text in the library in alphabetical order. */\nreturn 0;",
-        (value) => textOrder.get(value) ?? -1);
-
-    const updateTextOrder = () => {
-
-        const texts = new Set();
-
-        for (const { type, getValue } of COLUMNS) {
-
-            if (type === "string") rows.forEach(({ track }) => texts.add(getValue(track)));
-        }
-
-        const { compare } = library.query;
-        const sorted = Array.from(texts).sort(compare);
-        let place = 0;
-
-        textOrder.clear();
-
-        sorted.forEach((text, index) => {
-
-            if (index && compare(sorted[index - 1], text)) place++;
-
-            textOrder.set(text, place);
-        });
-    };
-
-    // The headings and the menus sort through this, which Ren makes afresh with each grid.
-    const useTextOrder = (settings) => {
-
-        const { sortFilterGroup } = settings;
-
-        sortFilterGroup.sort = (columnIndex, rowIndex, isDescending) => sortFilterGroup.sortWithCalcFunction(
-            columnIndex, rowIndex, isDescending, COLUMNS[columnIndex - 1]?.type === "string" ? { name: TEXT_ORDER } : null);
-    };
 
     const applySort = () => {
 
@@ -101,40 +69,48 @@ Continua.LibraryPanelGrid = (library) => {
 
         if (!settings) return;
 
-        const TYPE = "includeRowIndexes";
+        const TYPE = "includeRowKeys";
         const predicates = settings.getRowFilterPredicates();
-        const current = predicates.find(({ type }) => type === TYPE)?.rowIndexes ?? null;
+        const current = predicates.find(({ type }) => type === TYPE)?.rowKeys ?? null;
 
-        if (current?.join() === includedIndexes?.join()) return;
+        // Their order makes no difference.
+        const isSame = current && includedKeys ?
+            current.length === includedKeys.length && new Set([...current, ...includedKeys]).size === current.length :
+            current === includedKeys;
+
+        if (isSame) return;
 
         const others = predicates.filter(({ type }) => type !== TYPE);
 
-        // Ren takes an empty list as no filter, so there's an index that no row has.
-        if (includedIndexes) others.push({ type: TYPE, rowIndexes: includedIndexes.length ? includedIndexes : [-1] });
+        if (includedKeys) others.push({ type: TYPE, rowKeys: includedKeys });
 
         settings.sortFilterGroup.setRowFilterPredicates(others);
     };
 
-    const setSearch = () => {
+    const updateIncludedKeys = () => {
 
         const isIncluded = library.query.getFilter();
 
-        includedIndexes = isIncluded ? rows.flatMap((row, index) => isIncluded(row) ? [index] : []) : null;
+        includedKeys = isIncluded ? Array.from(rows.values()).filter(isIncluded).map(({ key }) => key) : null;
+    };
+
+    const setSearch = () => {
+
+        updateIncludedKeys();
         applySearch();
     };
 
     // ---- The rows shown ----
 
     /**
-     * Gets the indexes of the rows shown, in the order they're shown in.
+     * Gets the rows shown, in the order they're shown in.
      */
-    const getShownIndexes = () => {
+    const getShownRows = () => {
 
-        const settings = getSettings();
+        const keys = isReady ? getDataGrid().getShownRowKeys() : includedKeys ?? Array.from(rows.keys());
 
-        if (!settings) return includedIndexes ?? rows.map((row, index) => index);
-
-        return settings.rowYIndexes.slice(1).map(r => r - 1).filter(index => index >= 0 && index < rows.length);
+        // The grid can still have a row that's just gone.
+        return keys.map(key => rows.get(key)).filter(Boolean);
     };
 
     Ren.Messages.Events.dataGroupingSettingsChanged.handle((settings) => {
@@ -142,17 +118,26 @@ Continua.LibraryPanelGrid = (library) => {
         if (!isReady || settings !== getSettings()) return;
 
         rememberSort();
-        library.showRows(getShownIndexes().map(index => rows[index]));
+        library.showRows(getShownRows());
+    });
+
+    // The grid has drawn what update gave it.
+    Ren.Messages.Events.dataGridDataChanged.handle((dataGridGuid) => {
+
+        if (!isReady || dataGridGuid !== getDataGrid().dataGridGuid) return;
+
+        applySearch();
+        library.showRows(getShownRows());
     });
 
     // ---- The rows' looks ----
 
-    // Ren's cells are in no element of their row's, but have its number in a class, so what a whole row looks
-    // like is said by style rules.
+    // Ren's cells are in no element of their row's, but what's in each says which row and track it's for, so what a whole
+    // row looks like is said by style rules.
     const rowStyles = h("style", {});
 
-    let selectedIndex = null;
-    let hoveredIndex = null;
+    let selectedKey = null;
+    let hoveredKey = null;
 
     // Gets a value indicating whether a range of cells is selected, to be copied, which is shown in place of the
     // selected row.
@@ -162,23 +147,23 @@ Continua.LibraryPanelGrid = (library) => {
 
         const state = Continua.Player.getState();
         const playingIds = [state.current?.trackId, state.incoming?.trackId].filter(Boolean);
-        const getSelector = (index) => ".continua-library__grid .ren-visualisation .ren-data-grid__cell.ren-r-" + (index + 1);
-        const shownIndex = isRangeSelected() ? null : selectedIndex;
+        const getSelector = (name, value) => ".continua-library__cell[data-" + name + "=\"" + CSS.escape(value) + "\"]";
+        const shownKey = isRangeSelected() ? null : selectedKey;
         const styles = [];
 
-        if (shownIndex !== null) styles.push(getSelector(shownIndex) + " { background-color: var(--continua-selected) !important; }");
+        if (shownKey !== null) {
 
-        for (const index of [shownIndex, hoveredIndex]) {
-
-            if (index !== null) styles.push(getSelector(index) + " .continua-library__buttons { opacity: 1; }");
+            styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell:has(> " + getSelector("key", shownKey) + ") { background-color: var(--continua-selected) !important; }");
         }
 
-        if (playingIds.length) {
+        for (const key of [shownKey, hoveredKey]) {
 
-            rows.forEach(({ track }, index) => {
+            if (key !== null) styles.push(".continua-library__grid " + getSelector("key", key) + " .continua-library__buttons { opacity: 1; }");
+        }
 
-                if (playingIds.includes(track.id)) styles.push(getSelector(index) + " .continua-library__cell { color: var(--continua-accent-text); font-weight: 600; }");
-            });
+        for (const id of playingIds) {
+
+            styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell " + getSelector("track-id", id) + " { color: var(--continua-accent-text); font-weight: 600; }");
         }
 
         const text = styles.join("\n");
@@ -198,7 +183,7 @@ Continua.LibraryPanelGrid = (library) => {
 
     const fillCell = (cell) => {
 
-        const row = rows[cell.dataset.row];
+        const row = rows.get(cell.dataset.key);
 
         if (!row) return;
 
@@ -210,36 +195,45 @@ Continua.LibraryPanelGrid = (library) => {
         // The buttons are always the same, and a click would be lost if they were replaced during it.
         if (cell.dataset.column === "actions" && cell.firstChild) return;
 
-        cell.replaceChildren(...COLUMNS.find(({ name }) => name === cell.dataset.column).show(row));
+        const filled = cell.cloneNode(false);
+
+        filled.append(...COLUMNS.find(({ name }) => name === cell.dataset.column).show(row));
+
+        // Left alone if it's the same, as most are each time the library changes.
+        if (!filled.isEqualNode(cell)) cell.replaceChildren(...filled.childNodes);
     };
 
     const fillCells = (selector) => gridElement.querySelectorAll(".continua-library__cell" + (selector || "")).forEach(fillCell);
 
     for (const { name } of COLUMNS) {
 
-        Ren.Extensions.registerCellRenderer("continuaLibrary-" + name, ({ rowIndex, isGroupRow }) => {
+        Ren.Extensions.registerCellRenderer("continuaLibrary-" + name, ({ rowVals, isGroupRow }) => {
 
-            if (isGroupRow) return null;
+            const row = isGroupRow ? null : rows.get(rowVals[KEY_COLUMN.heading]);
 
-            const cell = h("div", { class: "continua-library__cell", "data-column": name, "data-row": rowIndex, draggable: "true" });
+            if (!row) return null;
+
+            const cell = h("div", {
+                class: "continua-library__cell", "data-column": name, "data-key": row.key, "data-track-id": row.track.id, draggable: "true"
+            });
 
             fillCell(cell);
 
             // The track's own menu, rather than Ren's for a cell.
             Ren.IsolateContextMenu(cell);
-            Ren.AddContextMenuItems(cell, () => library.menu.getItems(rows[rowIndex]));
+            Ren.AddContextMenuItems(cell, () => library.menu.getItems(row));
 
             return cell;
         });
     }
 
     // What's copied from the cells, as they show it rather than as the seconds, say, that they're sorted by.
-    for (const { name, format } of COLUMNS) {
+    for (const { name, formatText } of COLUMNS) {
 
-        if (!format) continue;
+        if (!formatText) continue;
 
         Ren.Extensions.registerFormatFunction("continua-library-" + name, "/** The text of a track's " + name + ". */\nreturn value;",
-            (value) => value ? format(value) : "");
+            (value) => value ? formatText(value) : "");
     }
 
     // ---- Columns' widths ----
@@ -271,21 +265,7 @@ Continua.LibraryPanelGrid = (library) => {
 
     const getViewport = () => gridElement.querySelector(".ren-grid-set__viewport");
 
-    const setData = () => {
-
-        updateTextOrder();
-
-        const collection = Ren.DataSourcesAdapter_ArrayOfObjects.adaptResponse({
-            columns: COLUMNS.map(({ name, heading, type }) => ({ name, heading, type })),
-            rows: rows.map(({ track }) => Object.fromEntries(COLUMNS.map(({ name, getValue }) => [name, getValue(track)])))
-        }, DATA_SOURCE, "Tracks");
-
-        Ren.DataSources_ProduceDataSource.produceDataSourceFromTabularDataSetCollection(collection, DATA_SOURCE);
-    };
-
     const onRendered = () => {
-
-        useTextOrder(getSettings());
 
         // The colour of the row pointed at would hide which of its cells are in the range.
         getDataGrid().cellSelection.setIsRowHighlighted(isRangeSelected);
@@ -294,7 +274,7 @@ Continua.LibraryPanelGrid = (library) => {
         applySearch();
         isReady = true;
         updateRowStyles();
-        library.showRows(getShownIndexes().map(index => rows[index]));
+        library.showRows(getShownRows());
     };
 
     const createGrid = () => {
@@ -303,6 +283,8 @@ Continua.LibraryPanelGrid = (library) => {
 
         isReady = false;
         shownWidths = null;
+
+        Continua.Grid.setData(DATA_SOURCE, "Tracks", KEY_COLUMN.name, DATA_COLUMNS, Array.from(rows.values()));
 
         visualisation = Ren.VisualisationCreator.createVisualisation({
             // The selected row is shown by this file's own style rules, so that the arrow keys can move it.
@@ -315,35 +297,17 @@ Continua.LibraryPanelGrid = (library) => {
 
         Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(settingsGroup, visualisation.visualisationGuid, (settings) => {
 
-            for (const { name, format } of COLUMNS) {
+            for (const { name, formatText } of COLUMNS) {
 
                 const column = settings.dataRows.columns[name] ??= {};
 
                 column.cellRenderer = "continuaLibrary-" + name;
 
-                if (format) column.valueFormatFunction = [{ name: "continua-library-" + name }];
+                if (formatText) column.valueFormatFunction = [{ name: "continua-library-" + name }];
             }
         });
 
         Continua.Grid.whenRendered(() => visualisation, onRendered);
-    };
-
-    // Draws the grid again from its new data, scrolled to where it was.
-    const recreateGrid = () => {
-
-        const viewport = getViewport();
-        const { scrollLeft, scrollTop } = viewport ?? { scrollLeft: 0, scrollTop: 0 };
-
-        Continua.Grid.whenRendered(() => visualisation, () => {
-
-            onRendered();
-
-            // Ren sizes the rows in the next frame.
-            requestAnimationFrame(() => requestAnimationFrame(() => getViewport()?.scrollTo(scrollLeft, scrollTop)));
-        });
-
-        isReady = false;
-        visualisation.recreate();
     };
 
     const destroyGrid = () => {
@@ -354,87 +318,47 @@ Continua.LibraryPanelGrid = (library) => {
         isReady = false;
     };
 
-    // Tempos are found one by one as the library's analysed, so they're put in the grid's data as it stands.
-    const updateBpms = () => {
-
-        const dataGrid = getDataGrid();
-
-        if (!dataGrid) return;
-
-        const bpmIndex = getColumnIndex("bpm");
-        let isChanged = false;
-
-        rows.forEach(({ track }, index) => {
-
-            const values = dataGrid.tabularData.RowModels[index].CV;
-            const bpm = library.columns.getBpm(track);
-
-            if (values[bpmIndex] === bpm) return;
-
-            values[bpmIndex] = bpm;
-            isChanged = true;
-        });
-
-        if (isChanged && sorts[sourceKind]?.name === "bpm") applySort();
-    };
-
     /**
-     * Shows what the library now has.  The grid's only drawn again if its rows have changed.
+     * Shows what the library now has.
      */
     const update = () => {
 
-        const selectedId = rows[selectedIndex]?.track.id;
+        const oldRows = rows;
         const newRows = library.query.getRows();
         const kind = library.source === "all" ? "all" : "playlist";
-        const key = JSON.stringify([library.source, newRows.map(({ track }) => [track.id, track.title, track.artist, track.album, track.genre, track.duration])]);
-        const isChanged = key !== rowsKey;
 
-        rows = newRows;
-        rowsKey = key;
+        rows = new Map(newRows.map(row => [row.key, Object.assign(oldRows.get(row.key) ?? {}, row)]));
 
-        if (isChanged) {
+        if (!rows.has(selectedKey)) selectedKey = null;
+        if (!rows.has(hoveredKey)) hoveredKey = null;
 
-            const index = selectedId ? rows.findIndex(({ track }) => track.id === selectedId) : -1;
+        updateIncludedKeys();
 
-            selectedIndex = index === -1 ? null : index;
-            hoveredIndex = null;
-        }
-
-        if (kind !== sourceKind || !rows.length) destroyGrid();
+        if (kind !== sourceKind || !rows.size) destroyGrid();
 
         sourceKind = kind;
 
-        if (rows.length && !visualisation) {
+        if (rows.size && !visualisation) {
 
-            setData();
             createGrid();
         }
-        else if (rows.length && isChanged) {
+        else if (rows.size) {
 
-            setData();
-            recreateGrid();
-        }
-        else {
+            // The search is applied once the grid has any changes, as it may be waiting for the mouse button to be let go.
+            if (!Continua.Grid.updateData(DATA_SOURCE, DATA_COLUMNS, Array.from(rows.values()))) applySearch();
 
-            updateBpms();
+            // What some cells show isn't in the data, such as whether the track's folder is connected.
             fillCells();
         }
 
-        setSearch();
         updateRowStyles();
-        library.showRows(getShownIndexes().map(index => rows[index]));
+        library.showRows(getShownRows());
     };
 
     // ---- The mouse and keys ----
 
-    const getRowIndex = (target) => {
-
-        const cell = target.closest?.(".ren-data-grid__cell:not(.ren-h)");
-        const match = cell && /\bren-r-(\d+)\b/.exec(cell.className);
-        const index = match ? parseInt(match[1], 10) - 1 : -1;
-
-        return rows[index] ? index : null;
-    };
+    // Gets the row an element's in, or null if it's in none, such as a heading.
+    const getRow = (element) => rows.get(getDataGrid()?.getRowKey(element)) ?? null;
 
     // Tells Ren that a cell was clicked, which is where a range starts, and ends any range there was.
     const clickRenCell = (element) => {
@@ -450,7 +374,7 @@ Continua.LibraryPanelGrid = (library) => {
     // is dragged, rather than drag the track, so it's only told of a click.
     gridElement.addEventListener("mousedown", (event) => {
 
-        if (!event.isTrusted || event.button !== 0 || getRowIndex(event.target) === null) return;
+        if (!event.isTrusted || event.button !== 0 || !getRow(event.target)) return;
 
         if (event.shiftKey || event.ctrlKey) {
 
@@ -466,47 +390,47 @@ Continua.LibraryPanelGrid = (library) => {
 
     gridElement.addEventListener("click", (event) => {
 
-        const index = getRowIndex(event.target);
+        const row = getRow(event.target);
 
-        if (index === null || event.shiftKey || event.ctrlKey) return;
+        if (!row || event.shiftKey || event.ctrlKey) return;
 
-        selectedIndex = index;
+        selectedKey = row.key;
         updateRowStyles();
     });
 
     // Kept from Ren, which would show the row's values in a window.
     gridElement.addEventListener("dblclick", (event) => {
 
-        const index = getRowIndex(event.target);
+        const row = getRow(event.target);
 
-        if (index === null) return;
+        if (!row) return;
 
         event.stopPropagation();
 
         if (event.shiftKey || event.ctrlKey || event.target.closest("button")) return;
 
-        Continua.Player.playNow(rows[index].track.id);
+        Continua.Player.playNow(row.track.id);
     }, true);
 
     gridElement.addEventListener("dragstart", (event) => {
 
-        const index = getRowIndex(event.target);
+        const row = getRow(event.target);
 
-        if (index === null) return;
+        if (!row) return;
 
-        event.dataTransfer.setData("text/x-continua-track", rows[index].track.id);
+        event.dataTransfer.setData("text/x-continua-track", row.track.id);
         event.dataTransfer.effectAllowed = "copy";
     });
 
-    const setHovered = (index) => {
+    const setHovered = (key) => {
 
-        if (index === hoveredIndex) return;
+        if (key === hoveredKey) return;
 
-        hoveredIndex = index;
+        hoveredKey = key;
         updateRowStyles();
     };
 
-    gridElement.addEventListener("mouseover", (event) => setHovered(getRowIndex(event.target)));
+    gridElement.addEventListener("mouseover", (event) => setHovered(getRow(event.target)?.key ?? null));
     gridElement.addEventListener("mouseleave", () => setHovered(null));
 
     const scrollToRow = (position) => {
@@ -527,23 +451,23 @@ Continua.LibraryPanelGrid = (library) => {
 
         if (event.target.closest("button") || !getSettings()) return;
 
-        if (event.key === "Enter" && selectedIndex !== null && !isRangeSelected()) {
+        if (event.key === "Enter" && selectedKey !== null && !isRangeSelected()) {
 
-            Continua.Player.playNow(rows[selectedIndex].track.id);
+            Continua.Player.playNow(rows.get(selectedKey).track.id);
         }
         else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 
             event.preventDefault();
 
-            const shownIndexes = getShownIndexes();
+            const shownRows = getShownRows();
 
-            if (!shownIndexes.length) return;
+            if (!shownRows.length) return;
 
-            const position = shownIndexes.indexOf(selectedIndex) + (event.key === "ArrowDown" ? 1 : -1);
-            const next = Math.max(0, Math.min(shownIndexes.length - 1, position));
+            const position = shownRows.findIndex(({ key }) => key === selectedKey) + (event.key === "ArrowDown" ? 1 : -1);
+            const next = Math.max(0, Math.min(shownRows.length - 1, position));
 
-            selectedIndex = shownIndexes[next];
-            clickRenCell(gridElement.querySelector(".continua-library__cell[data-row='" + selectedIndex + "']") ?? gridElement.querySelector(".continua-library__cell"));
+            selectedKey = shownRows[next].key;
+            clickRenCell(gridElement.querySelector(".continua-library__cell[data-key=\"" + CSS.escape(selectedKey) + "\"]") ?? gridElement.querySelector(".continua-library__cell"));
             updateRowStyles();
             scrollToRow(next);
         }

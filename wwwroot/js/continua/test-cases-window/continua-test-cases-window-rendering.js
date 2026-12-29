@@ -33,8 +33,7 @@ Continua.TestCasesWindowRendering = (view) => {
         // While tests are running, only the cells are redrawn, so that the rows stay where they are.  The
         // grid's data, which it sorts and filters by, follows once they've finished.
         const isRunning = tests.some(({ isPending }) => isPending);
-        const caseData = JSON.stringify(testCases.map(({ trackId, savedOn, verifiedOn }) => [trackId, savedOn, verifiedOn]));
-        const data = { caseData, all: caseData + JSON.stringify(tests.map(test => view.columns.COLUMNS.map(({ getValue }) => getValue(test)))) };
+        const shownCases = JSON.stringify(testCases.map(({ trackId, savedOn, verifiedOn }) => [trackId, savedOn, verifiedOn]));
 
         none.hidden = testCases.length > 0;
 
@@ -43,15 +42,16 @@ Continua.TestCasesWindowRendering = (view) => {
 
             view.grid.setData(tests);
             view.grid.createGrid();
-            view.shownData = data;
         }
-        else if (data.caseData !== view.shownData.caseData || (!isRunning && data.all !== view.shownData.all)) {
+        else {
 
-            view.grid.setData(tests);
-            view.grid.recreateGrid();
-            view.shownData = data;
+            if (!isRunning || shownCases !== view.shownCases) view.grid.updateData(tests);
+
+            // What some cells show isn't in the data, such as whether their buttons can be clicked.
+            view.grid.fillCells();
         }
-        else view.grid.gridElement.querySelectorAll(".continua-tests__cell").forEach(view.grid.fillCell);
+
+        view.shownCases = shownCases;
 
         const done = tests.filter(({ result }) => result);
         const passed = done.filter(({ result }) => result.passed).length;

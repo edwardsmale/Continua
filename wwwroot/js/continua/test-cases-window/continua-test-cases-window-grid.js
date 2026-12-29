@@ -35,20 +35,11 @@ Continua.TestCasesWindowGrid = (view) => {
         });
     }
 
-    const setData = (tests) => {
+    const fillCells = () => gridElement.querySelectorAll(".continua-tests__cell").forEach(fillCell);
 
-        const collection = Ren.DataSourcesAdapter_ArrayOfObjects.adaptResponse({
-            columns: view.columns.COLUMNS.map(({ name, heading, type, format }) => ({ name, heading, type, format })),
-            rows: tests.map(test => Object.fromEntries(view.columns.COLUMNS.map(({ name, getValue }) => [name, getValue(test)])))
-        }, DATA_SOURCE, "Test cases");
+    const setData = (tests) => Continua.Grid.setData(DATA_SOURCE, "Test cases", "trackId", view.columns.COLUMNS, tests);
 
-        for (const columnModel of collection.TabularDataSets[0].TabularDatas[0].ColumnModels) {
-
-            if (view.columns.COLUMNS.find(({ name }) => name === columnModel.ColumnId)?.isHidden) columnModel.Visible = false;
-        }
-
-        Ren.DataSources_ProduceDataSource.produceDataSourceFromTabularDataSetCollection(collection, DATA_SOURCE);
-    };
+    const updateData = (tests) => Continua.Grid.updateData(DATA_SOURCE, view.columns.COLUMNS, tests);
 
     // Once, so that columns widened by hand stay as they are: wide enough for what the cells show, with
     // the track's name taking the rest of the window.
@@ -130,27 +121,11 @@ Continua.TestCasesWindowGrid = (view) => {
         });
     };
 
-    // Draws the grid again from its new data, scrolled to where it was.  Ren keeps its sorting, filters and columns.
-    const recreateGrid = () => {
-
-        const getViewport = () => gridElement.querySelector(".ren-grid-set__viewport");
-        const { scrollLeft, scrollTop } = getViewport();
-
-        Continua.Grid.whenRendered(() => view.visualisation, () => {
-
-            // Ren sizes the rows in the next frame.
-            requestAnimationFrame(() => requestAnimationFrame(() => getViewport()?.scrollTo(scrollLeft, scrollTop)));
-        });
-
-        view.visualisation.recreate();
-    };
-
     const destroyGrid = () => {
 
         if (view.visualisation) Ren.VisualisationCollection.destroyVisualisation(view.visualisation);
 
         view.visualisation = null;
-        view.shownData = null;
     };
 
     // The grid fits its rows to its own height, so it's told when the window changes it.
@@ -168,10 +143,10 @@ Continua.TestCasesWindowGrid = (view) => {
     return {
         remove,
         gridElement,
-        fillCell,
+        fillCells,
         setData,
+        updateData,
         createGrid,
-        recreateGrid,
         destroyGrid
     };
 };

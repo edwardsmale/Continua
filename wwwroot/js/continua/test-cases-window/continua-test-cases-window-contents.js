@@ -7,9 +7,9 @@ Continua.TestCasesWindowContents = (container) => {
 
     const { h, showError, textButton } = Continua.Elements;
 
-    // What the window's parts share: the test cases shown, by track id, what the grid's data was last
-    // made from, and the grid itself, once there is one.
-    const view = { shown: new Map(), shownData: null, visualisation: null };
+    // What the window's parts share: the test cases shown, by track id, which of them the grid's data
+    // was last given, and the grid itself, once there is one.
+    const view = { shown: new Map(), shownCases: null, visualisation: null };
     const listening = Continua.TestListening;
 
     view.columns = Continua.TestCasesWindowColumns(view);

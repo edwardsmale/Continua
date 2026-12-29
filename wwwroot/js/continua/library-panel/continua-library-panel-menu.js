@@ -7,7 +7,9 @@ Continua.LibraryPanelMenu = (library) => {
 
     const { showError } = Continua.Elements;
 
-    const getItems = ({ track, playlistIndex }) => {
+    const getItems = (row) => {
+
+        const { track } = row;
 
         const items = [
             { text: "Play next", id: "continua-play-next", action: () => Continua.Player.playNext(track.id) },
@@ -22,9 +24,9 @@ Continua.LibraryPanelMenu = (library) => {
             items.push({ text: "Add to " + playlist.name, id: "continua-add-to-" + playlist.id, action: () => Continua.Playlists.addTracks(playlist.id, [track.id]) });
         }
 
-        if (playlistIndex !== undefined) {
+        if (row.playlistIndex !== undefined) {
 
-            items.push({ text: "Remove from this playlist", id: "continua-remove-from-playlist", action: () => Continua.Playlists.removeTrackAt(library.source, playlistIndex) });
+            items.push({ text: "Remove from this playlist", id: "continua-remove-from-playlist", action: () => Continua.Playlists.removeTrackAt(library.source, row.playlistIndex) });
         }
 
         return items;
