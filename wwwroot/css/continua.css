@@ -1128,17 +1128,17 @@ html:has(> .continua-body) {
 .continua-tests__grid {
   --ren-data-grid-background: var(--continua-panel);
   --ren-data-grid-text-colour: var(--continua-text);
-  --ren-data-grid-heading-row-colour: var(--continua-text-soft);
-  --ren-data-grid-heading-row-background: var(--continua-side);
+  --ren-data-grid-heading-row-colour: var(--continua-muted);
+  --ren-data-grid-heading-row-background: var(--continua-panel);
   --ren-data-grid-heading-row-border-colour: var(--continua-line);
+  --ren-data-grid-sorted-heading-colour: var(--continua-accent-text);
+  --ren-data-grid-row-hover-background: var(--continua-hover);
+  --ren-data-grid-row-hover-colour: var(--continua-text);
+  --ren-data-grid-null-cell-background: var(--ren-row-background, var(--continua-panel));
+  --ren-data-grid-null-cell-text: '';
   --ren-data-grid-font-family: system-ui, "Segoe UI", sans-serif;
-  --ren-data-grid-font-size: 0.85rem;
+  --ren-data-grid-font-size: 0.875rem;
   --ren-data-grid-cell-padding: 0.5rem;
-  --ren-data-grid-row-border: 1px var(--continua-line);
-  --ren-data-grid-column-border: 0 transparent;
-  --ren-data-grid-strip-background: var(--continua-side);
-  --ren-data-grid-strip-border-colour: var(--continua-line);
-  --ren-data-grid-strip-colour: var(--continua-muted);
   flex: 1 1 0;
   min-height: 8rem;
   overflow: hidden;
@@ -1150,10 +1150,61 @@ html:has(> .continua-body) {
   height: 100%;
 }
 
-/* Ren's own are white, whatever the grid's colours.  !important, as it sets them with a longer selector. */
-.continua-dark .continua-tests__grid .ren-data-grid__header-cell-down-arrow-button {
+/* Below the search box, which Ren puts above the report, the grid takes the height that's left.  Ren moves
+   the whole of it up 18px, over the space for its quick links, which aren't shown. */
+.continua-tests__grid .ren-visualisation {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% + 18px);
+}
+
+.continua-tests__grid report {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Less the 22px of Ren's empty row of tabs. */
+.continua-tests__grid grid-set {
+  height: calc(100% - 22px);
+}
+
+/* The search box and filters look like the library's.  They overlap the empty row of tabs, to be nearer the
+   headings, and are in front of it so that they can be clicked. */
+.continua-tests__grid .ren-grid-set__simple-filter-bar {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  margin-bottom: -14px;
+  padding: 18px 0 0;
+}
+
+.continua-tests__grid :is(.ren-grid-set__simple-search-box, .ren-grid-set__simple-filter) {
+  height: 2rem;
+  padding-left: 0.6rem;
   border-color: var(--continua-border);
-  background-color: var(--continua-hover) !important;
+  border-radius: 0.35rem;
+  background-color: var(--continua-panel);
+  color: var(--continua-text);
+  font-size: 0.875rem;
+}
+
+.continua-tests__grid :is(.ren-grid-set__simple-search-box, .ren-grid-set__simple-filter):focus-visible {
+  outline-color: var(--continua-focus);
+}
+
+.continua-tests__grid .ren-grid-set__simple-search-box::placeholder,
+.continua-tests__grid .ren-grid-set__simple-search-clear {
+  color: var(--continua-muted);
+}
+
+.continua-tests__grid .ren-grid-set__simple-filter--active {
+  border-color: var(--continua-focus);
+  background-color: var(--continua-selected);
+}
+
+/* The list of values a filter's button opens, which is white in Ren. */
+.continua-dark .ren-checkbox-list__item:not(.ren-checkbox-list__item--checked) {
+  background-color: var(--continua-panel);
   color: var(--continua-text);
 }
 
@@ -1167,8 +1218,14 @@ html:has(> .continua-body) {
   font-weight: 600;
 }
 
+/* Faint until pointed at, as the library's are. */
 .continua-tests__buttons {
   display: inline-flex;
+  opacity: 0.55;
+}
+
+.continua-tests__buttons:is(:hover, :focus-within) {
+  opacity: 1;
 }
 
 .continua-tests__none {

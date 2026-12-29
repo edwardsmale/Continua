@@ -10,7 +10,8 @@ Continua.TestCasesWindowGrid = (view) => {
     const gridElement = h("div", { class: "continua-tests__grid" });
 
     const DATA_SOURCE = "ContinuaTestCases";
-    const ROW_HEIGHT = 30;
+    // As the library's rows are.
+    const ROW_HEIGHT = 32;
 
     const fillCell = (cell) => {
 
@@ -81,6 +82,36 @@ Continua.TestCasesWindowGrid = (view) => {
         gridState.setColumnWidths(widths);
     };
 
+    // The track's name is on the left, and everything else centred.
+    const getAlignment = (columnName) => columnName === "track" ? "left" : "centre";
+
+    // The headings', which Ren keeps with the columns' widths.  The cells' are in the data grouping settings.
+    const alignHeadings = () => {
+
+        const gridState = view.visualisation.instance.gridState[0];
+        const { ColumnModels } = view.visualisation.instance.dataGrids[0].tabularData;
+
+        ColumnModels.forEach(({ ColumnId }, index) => gridState.setHeadingStyle([index], { alignment: getAlignment(ColumnId) }));
+    };
+
+    // The library's colours for every other row and the selected one.  Ren needs the colours themselves,
+    // not CSS variables, so they're read again when dark mode changes.
+    const getRowColours = () => {
+
+        const styles = getComputedStyle(document.body);
+        const getColour = (name) => styles.getPropertyValue("--continua-" + name).trim();
+
+        return {
+            alternateRowBackgrounds: { first: null, second: getColour("odd") },
+            clickedRowBackground: getColour("selected")
+        };
+    };
+
+    Continua.Events.continuaDarkModeChanged.handle(() => {
+
+        if (view.visualisation) Ren.DataGridRowColours.setSettings(view.visualisation, getRowColours());
+    });
+
     const createGrid = () => {
 
         view.visualisation = Ren.VisualisationCreator.createVisualisation({
@@ -99,7 +130,21 @@ Continua.TestCasesWindowGrid = (view) => {
             totalsRow: "None",
             variations: false,
             quickLinks: false,
-            undoLinks: false
+            undoLinks: false,
+            // Looks like the library's list: plain headings that sort when clicked, no gridlines, and
+            // clicking a row picks out the row rather than a cell.
+            simpleColumnHeadings: true,
+            showVerticalGridlines: false,
+            showHorizontalGridlines: false,
+            headingFontStyle: "font-size: 0.8rem",
+            selectClickedCell: false,
+            simpleSearchColumns: ["track"],
+            simpleSearchPlaceholder: "Search: artist or title",
+            simpleFilterColumns: [
+                { column: "verified", placeholder: "Verified or not" },
+                { column: "outcome", placeholder: "All results" }
+            ],
+            ...getRowColours()
         });
 
         Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(DATA_SOURCE, view.visualisation.visualisationGuid, (settings) => {
@@ -107,6 +152,8 @@ Continua.TestCasesWindowGrid = (view) => {
             for (const { name, tooltip, show } of view.columns.COLUMNS) {
 
                 const column = settings.dataRows.columns[name] ??= {};
+
+                column.cellAlignment = getAlignment(name);
 
                 if (show) column.cellRenderer = "continuaTests-" + name;
                 if (tooltip) column.headingTooltip = tooltip;
@@ -118,6 +165,7 @@ Continua.TestCasesWindowGrid = (view) => {
             if (!view.visualisation?.isRendered) return;
 
             setColumnWidths();
+            alignHeadings();
 
             return false;
         });
