@@ -13,8 +13,6 @@ off with and let it find songs with a similar vibe.
 
 Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  No install needed.
 
-It plays the music files already on your computer.
-
 ## Features
 
 - **Library**: add music folders, and search their tracks by title, artist, album, genre or tempo (such as `120-128`).
