@@ -18,14 +18,14 @@ Continua.PlayerShuffle = (() => {
     const SHUFFLE_TRIES = 20;
 
     /**
-     * Gets the tracks in an order in which each mixes well into the next, but still a shuffle:
-     * from a random first, each next one picked at random, much likelier the nearer its tempo
-     * is to the one before's (only neighbours' tempos matter, so the tempo may drift a long way
-     * through the list), if it's by another artist, and if few tracks left are near its tempo, so
-     * that those aren't left to the end with nothing to mix from.  Of several such orders (for a
-     * list short enough), the one with the fewest steps too big to beat match, and then the
-     * smallest steps, is taken.  Tracks that can't be beat matched (not analysed yet, or with no
-     * mix points) go at the end, shuffled.
+     * Gets the tracks in an order in which each mixes well into the next, but still a shuffle: from
+     * a random first, each next one picked at random, much likelier the nearer its tempo is to the
+     * one before's (only neighbours' tempos matter, so the tempo may drift a long way through the
+     * list), if it's by another artist, and if few tracks left are near its tempo, so that those
+     * aren't left to the end with nothing to mix from.  Of several such orders (for a list short
+     * enough), the one with the fewest steps too big to beat match, and then the smallest steps, is
+     * taken.  Tracks that can't be beat matched (not analysed yet, or with no mix points) go at the
+     * end, shuffled.
      */
     const shuffleForMixing = (trackIds) => {
 

@@ -34,8 +34,10 @@ Continua.LibraryExport = (() => {
         return btoa(binary);
     };
 
-    const toLine = (value) => JSON.stringify(value, (_key, item) =>
-        item instanceof Uint8Array ? { $bytes: toBase64(item) } : item) + "\n";
+    const toLine = (value) => JSON.stringify(
+        value,
+        (_key, item) =>
+            item instanceof Uint8Array ? { $bytes: toBase64(item) } : item) + "\n";
 
     const createLines = async function* (onProgress) {
 

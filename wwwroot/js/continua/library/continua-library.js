@@ -1,7 +1,6 @@
 /**
- * The music library: the folders on this computer, and the tracks found in them.  It reads them
- * with the File System Access API (or, where the browser hasn't got it, from folders chosen each
- * visit).
+ * The music library: the folders on this computer, and the tracks found in them. It reads them with
+ * the File System Access API (or, where the browser hasn't got it, from folders chosen each visit).
  *
  * The audio files never leave this computer: they're read by the browser, from the folders the user
  * chooses, and analysed on a worker.

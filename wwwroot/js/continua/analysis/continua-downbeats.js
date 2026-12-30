@@ -139,11 +139,13 @@ Continua.Downbeats = (() => {
             .map(index => index >= from ? index + beats : index)
             .filter(index => index >= 0 && index < count);
 
-        setIndexes(analysis, moveAndFill(
-            downbeats.filter(index => index < from),
-            downbeats.filter(index => index >= from),
-            beats,
-            count));
+        setIndexes(
+            analysis,
+            moveAndFill(
+                downbeats.filter(index => index < from),
+                downbeats.filter(index => index >= from),
+                beats,
+                count));
 
         analysis.phraseStarts = shift(analysis.phraseStarts);
         analysis.eightBarStarts = shift(analysis.eightBarStarts);
@@ -158,8 +160,8 @@ Continua.Downbeats = (() => {
 
     /**
      * Moves the phrase starts from a beat on by a number of bars, leaving those before it, so that
-     * the phrase before them is longer or shorter.  One moved onto or past those before it goes,
-     * and phrase starts are added, from the beat on, in a gap left 8 bars or longer.
+     * the phrase before them is longer or shorter. One moved onto or past those before it goes, and
+     * phrase starts are added, from the beat on, in a gap left 8 bars or longer.
      */
     const shiftPhrasesFrom = (analysis, from, bars) => {
 

@@ -7,18 +7,23 @@ Continua.LibraryPanelFilters = (library) => {
 
     const { h } = Continua.Elements;
 
-    const search = h("input", {
-        type: "search",
-        class: "continua-search",
-        placeholder: "Search: title, artist, album, genre, or a BPM such as 120-128",
-        "aria-label": "Search the library",
-        onInput: () => { library.searchText = search.value; library.grid.setSearch(); }
-    });
+    const search = h(
+        "input",
+        {
+            type: "search",
+            class: "continua-search",
+            placeholder: "Search: title, artist, album, genre, or a BPM such as 120-128",
+            "aria-label": "Search the library",
+            onInput: () => { library.searchText = search.value; library.grid.setSearch(); }
+        });
 
-    const genreSelect = h("select", {
-        class: "continua-genre", "aria-label": "Genre",
-        onChange: () => { library.genre = genreSelect.value; library.grid.setSearch(); }
-    });
+    const genreSelect = h(
+        "select",
+        {
+            class: "continua-genre",
+            "aria-label": "Genre",
+            onChange: () => { library.genre = genreSelect.value; library.grid.setSearch(); }
+        });
 
     const renderGenres = () => {
 

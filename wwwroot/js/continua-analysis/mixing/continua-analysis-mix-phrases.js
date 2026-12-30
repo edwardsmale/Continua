@@ -130,7 +130,9 @@ Continua.AnalysisMixPhrases = (() => {
         const fit = getFitBeats(a, startIndex, numBeats);
         const beatLength = determineBestBeatLength(a, fit.start, fit.beats);
         const phrase = Continua.AnalysisPosBpm.create(
-            beatLength, a.extendedBeats.get(startIndex), a.extendedBeats.get(stopIndex));
+            beatLength,
+            a.extendedBeats.get(startIndex),
+            a.extendedBeats.get(stopIndex));
         const midPos = Continua.AnalysisPosBpm.getMidPos(phrase);
 
         return {
@@ -140,11 +142,17 @@ Continua.AnalysisMixPhrases = (() => {
             startPos: phrase.startPos,
             stopPos: phrase.stopPos,
             firstHalfMelodyScore: Continua.AnalysisPhraseScores.getMelodyScore(
-                a, phrase.startPos, midPos),
+                a,
+                phrase.startPos,
+                midPos),
             secondHalfMelodyScore: Continua.AnalysisPhraseScores.getMelodyScore(
-                a, midPos, phrase.stopPos),
+                a,
+                midPos,
+                phrase.stopPos),
             averageMagnitude: getAverage(
-                a.fft.sliceMags, phrase.startPos, phrase.stopPos - phrase.startPos)
+                a.fft.sliceMags,
+                phrase.startPos,
+                phrase.stopPos - phrase.startPos)
         };
     };
 
@@ -159,8 +167,8 @@ Continua.AnalysisMixPhrases = (() => {
      * Gets where a mix phrase ending at a beat index starts: on the phrase start 16 or 8 bars
      * before it where the 4-beat phrase score is highest, the longer unless the shorter's is margin
      * times better; or, if neither is one, on any phrase start 16 to 64 beats before it; or, with
-     * none, as BeatMap does, 16, 32, 48 or 64 beats before it, wherever that score is highest.
-     * Only where allowed (a function of the beat index) says it may.
+     * none, as BeatMap does, 16, 32, 48 or 64 beats before it, wherever that score is highest. Only
+     * where allowed (a function of the beat index) says it may.
      */
     const chooseMixStart = (a, stopIndex, margin, allowed) => {
 

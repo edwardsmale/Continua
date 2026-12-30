@@ -85,7 +85,10 @@ Continua.PlayerPlanning = (() => {
 
             if (!match) return null;
 
-            span = Continua.PlayerMixLengths.getSpanFrom(outgoing, incomingAnalysis, match.multiple,
+            span = Continua.PlayerMixLengths.getSpanFrom(
+                outgoing,
+                incomingAnalysis,
+                match.multiple,
                 outgoing.beats.indexOf(position),
                 Math.min(32, Math.floor((lastBeat - position) / beatLength)));
         }
@@ -174,7 +177,8 @@ Continua.PlayerPlanning = (() => {
 
         const fadeLength = asap ? 3 : 8;
         const at = asap ? now() + 0.3 : deck.timeAtPosition(Math.max(
-            deck.positionAt(now()) + 0.3, deck.duration - fadeLength));
+            deck.positionAt(now()) + 0.3,
+            deck.duration - fadeLength));
 
         return { type: "fade", trackId, at, fadeLength, offset, isAsap: !!asap };
     };

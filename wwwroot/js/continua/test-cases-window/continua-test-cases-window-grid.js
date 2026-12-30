@@ -27,11 +27,13 @@ Continua.TestCasesWindowGrid = (view) => {
 
             if (isGroupRow) return null;
 
-            const cell = h("span", {
-                class: "continua-tests__cell",
-                "data-column": name,
-                "data-track-id": rowVals["Track ID"]
-            });
+            const cell = h(
+                "span",
+                {
+                    class: "continua-tests__cell",
+                    "data-column": name,
+                    "data-track-id": rowVals["Track ID"]
+                });
 
             fillCell(cell);
 

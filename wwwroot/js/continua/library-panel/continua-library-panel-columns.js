@@ -30,22 +30,31 @@ Continua.LibraryPanelColumns = (library) => {
 
         if (track.bpm) {
 
-            parts.push(h("span", {
-                title: "Analysed: " + track.bpm.toFixed(4) + " BPM" +
-                    (track.canMix ? "" : " (no mix points found)")
-            }, formatBpm(track.bpm, 2)));
+            parts.push(h(
+                "span",
+                {
+                    title: "Analysed: " + track.bpm.toFixed(4) + " BPM" +
+                        (track.canMix ? "" : " (no mix points found)")
+                },
+                formatBpm(track.bpm, 2)));
         }
         else if (track.tagBpm) {
             parts.push(h(
                 "span",
-                { class: "continua-unanalysed", title: "From the file's tag, not yet analysed" },
+                {
+                    class: "continua-unanalysed",
+                    title: "From the file's tag, not yet analysed"
+                },
                 "~" + Math.round(track.tagBpm)));
         }
 
         if (matchesPlaying(track)) {
             parts.push(h(
                 "span",
-                { class: "continua-match", title: "Can be beat-matched with the playing track" }));
+                {
+                    class: "continua-match",
+                    title: "Can be beat-matched with the playing track"
+                }));
         }
 
         return parts;

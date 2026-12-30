@@ -106,8 +106,13 @@ Continua.AnalysisPhrasePlace = (() => {
         }
 
         for (const numBeats of GRID_PHRASE_SCORES) {
-            add(a.beats.map(beat => Math.max(0, Continua.AnalysisPhraseScores.getPhraseScore(
-                a, beat, Continua.AnalysisLocalBeatLengths.beatLengthAt(a, beat), numBeats))));
+            add(a.beats.map(beat => Math.max(
+                0,
+                Continua.AnalysisPhraseScores.getPhraseScore(
+                    a,
+                    beat,
+                    Continua.AnalysisLocalBeatLengths.beatLengthAt(a, beat),
+                    numBeats))));
         }
 
         for (let place = 0; place < PHRASE_BEATS; place++) {

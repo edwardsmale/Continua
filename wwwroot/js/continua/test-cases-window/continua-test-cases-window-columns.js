@@ -13,21 +13,26 @@ Continua.TestCasesWindowColumns = (view) => {
         : Math.round(fraction * 100) + "%";
 
     // The tick box marking a test case as verified.
-    const verifiedBox = (testCase, text) => h("label", {
-        class: "continua-tests__choice",
-        title: testCase.verifiedOn ?
-            "Verified on " + new Date(testCase.verifiedOn).toLocaleString() :
-            "Tick once you've listened to the whole track with its corrected beats, and they're " +
-            "right"
-    },
-        h("input", {
-            type: "checkbox",
-            "aria-label": "Verified",
-            checked: !!testCase.verifiedOn,
-            onChange: (event) =>
-                Continua.TestCases.setVerified(testCase.trackId, event.target.checked)
-                    .catch(showError)
-        }),
+    const verifiedBox = (testCase, text) => h(
+        "label",
+        {
+            class: "continua-tests__choice",
+            title: testCase.verifiedOn ?
+                "Verified on " + new Date(testCase.verifiedOn).toLocaleString() :
+                "Tick once you've listened to the whole track with its corrected beats, and " +
+                "they're " +
+                "right"
+        },
+        h(
+            "input",
+            {
+                type: "checkbox",
+                "aria-label": "Verified",
+                checked: !!testCase.verifiedOn,
+                onChange: (event) =>
+                    Continua.TestCases.setVerified(testCase.trackId, event.target.checked)
+                        .catch(showError)
+            }),
         text);
 
     // The columns of the grid of test cases.  Each has its value, which the grid sorts, filters and
@@ -71,11 +76,14 @@ Continua.TestCasesWindowColumns = (view) => {
                         "case's phrase starts, in the right part of the track"
                 }[test.result[name]] || "Not the one expected, nor another valid place to mix";
 
-                return h("span", {
-                    title: verdict + ".  Expected: " +
-                        describeMixPoint(test.testCase.expected[name]) + ", found: " +
-                        describeMixPoint(test.entry.found?.[name])
-                }, getText(test));
+                return h(
+                    "span",
+                    {
+                        title: verdict + ".  Expected: " +
+                            describeMixPoint(test.testCase.expected[name]) + ", found: " +
+                            describeMixPoint(test.entry.found?.[name])
+                    },
+                    getText(test));
             }
         };
     };
@@ -92,7 +100,9 @@ Continua.TestCasesWindowColumns = (view) => {
 
         testButton.disabled = isPending;
 
-        return h("span", { class: "continua-tests__buttons" },
+        return h(
+            "span",
+            { class: "continua-tests__buttons" },
             testButton,
             iconButton(
                 "play",
@@ -104,13 +114,17 @@ Continua.TestCasesWindowColumns = (view) => {
                 "Analysis",
                 () => Continua.Requests.continuaAnalysisWindow.notify(testCase.trackId),
                 "continua-icon-button--small"),
-            iconButton("remove", "Remove this test case", () => {
+            iconButton(
+                "remove",
+                "Remove this test case",
+                () => {
 
-                Ren.PopupConfirm(
-                    "Remove the test case for " + trackLabel(testCase) + "?",
-                    "Remove test case",
-                    () => Continua.TestCases.remove(testCase.trackId));
-            }, "continua-icon-button--small"));
+                    Ren.PopupConfirm(
+                        "Remove the test case for " + trackLabel(testCase) + "?",
+                        "Remove test case",
+                        () => Continua.TestCases.remove(testCase.trackId));
+                },
+                "continua-icon-button--small"));
     };
 
     const getOutcome = ({ entry, result }) => !entry
@@ -180,12 +194,15 @@ Continua.TestCasesWindowColumns = (view) => {
             type: "string",
             minWidth: 90,
             getValue: getOutcome,
-            show: (test) => h("span", {
-                class: test.result
-                    ? (test.result.passed ? "continua-tests__passed" : "continua-tests__failed")
-                    : null,
-                title: test.entry?.error
-            }, getOutcome(test))
+            show: (test) => h(
+                "span",
+                {
+                    class: test.result
+                        ? (test.result.passed ? "continua-tests__passed" : "continua-tests__failed")
+                        : null,
+                    title: test.entry?.error
+                },
+                getOutcome(test))
         },
         {
             name: "actions",

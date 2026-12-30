@@ -34,7 +34,11 @@ Continua.LibraryPanelTransfer = () => {
     const importLibrary = () => {
 
         const input = h(
-            "input", { type: "file", accept: ".gz,.json,application/gzip,application/json" });
+            "input",
+            {
+                type: "file",
+                accept: ".gz,.json,application/gzip,application/json"
+            });
 
         input.addEventListener("change", async () => {
 
@@ -43,7 +47,8 @@ Continua.LibraryPanelTransfer = () => {
             try {
 
                 const outcome = await Continua.LibraryImport.importFile(
-                    input.files[0], showProgress("Importing the library:"));
+                    input.files[0],
+                    showProgress("Importing the library:"));
 
                 // Said once the page has loaded again, with what was imported.
                 sessionStorage.setItem(
@@ -74,7 +79,10 @@ Continua.LibraryPanelTransfer = () => {
         setTimeout(() => Ren.PopupSuccessMessage(importedMessage), 500);
     }
 
-    const exportButton = textButton("Export…", () => exportLibrary().catch(showError), "",
+    const exportButton = textButton(
+        "Export…",
+        () => exportLibrary().catch(showError),
+        "",
         "Save the library, playlists, analyses and test cases (not the music) to a file, to " +
         "import elsewhere");
     const importButton = textButton(

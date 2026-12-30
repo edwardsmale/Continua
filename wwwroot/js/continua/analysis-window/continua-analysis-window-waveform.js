@@ -10,10 +10,12 @@ Continua.AnalysisWindowWaveform = (view) => {
     const { formatTime, trackLabel } = Continua.Formatting;
 
     const summary = h("div", { class: "continua-analysis__summary" });
-    const canvas = h("canvas", {
-        class: "continua-analysis__canvas",
-        title: "Scroll to zoom, drag to move, click to put the cursor"
-    });
+    const canvas = h(
+        "canvas",
+        {
+            class: "continua-analysis__canvas",
+            title: "Scroll to zoom, drag to move, click to put the cursor"
+        });
     const canvasLines = Continua.WaveformLines.createLineLayer();
 
     const draw = () => {
@@ -22,14 +24,18 @@ Continua.AnalysisWindowWaveform = (view) => {
         const state = Continua.Player.getState();
         const playhead = state.current?.trackId === view.trackId ? state.current.position : null;
 
-        canvasLines.show([Continua.Waveform.drawWaveform(context, width, view.working, {
-            from: view.from,
-            to: view.to,
-            playhead,
-            cursor: view.cursor,
-            lane: { top: 0, height },
-            labels: true
-        })]);
+        canvasLines.show([Continua.Waveform.drawWaveform(
+            context,
+            width,
+            view.working,
+            {
+                from: view.from,
+                to: view.to,
+                playhead,
+                cursor: view.cursor,
+                lane: { top: 0, height },
+                labels: true
+            })]);
 
         const beats = view.working.beats;
 
@@ -41,13 +47,20 @@ Continua.AnalysisWindowWaveform = (view) => {
                 {},
                 view.working.bpm ? view.working.bpm.toFixed(4) + " BPM" : "No tempo found"),
             h("span", {}, beats.length + " beats"),
-            h("span", {}, "mix-in " + (view.working.mixIn
-                ? formatTime(view.working.mixIn.time) + " (" + view.working.mixIn.beats + " beats)"
-                : "none")),
-            h("span", {}, "mix-out " + (view.working.mixOut
-                ? formatTime(view.working.mixOut.time) + " (" + view.working.mixOut.beats +
-                    " beats)"
-                : "none")),
+            h(
+                "span",
+                {},
+                "mix-in " + (view.working.mixIn
+                    ? formatTime(view.working.mixIn.time) + " (" + view.working.mixIn.beats +
+                        " beats)"
+                    : "none")),
+            h(
+                "span",
+                {},
+                "mix-out " + (view.working.mixOut
+                    ? formatTime(view.working.mixOut.time) + " (" + view.working.mixOut.beats +
+                        " beats)"
+                    : "none")),
             view.working.corrected
                 ? h("span", { class: "continua-analysis__corrected" }, "corrected by hand")
                 : null,
@@ -60,20 +73,24 @@ Continua.AnalysisWindowWaveform = (view) => {
     };
 
     // Zooming about the pointer, and dragging to move the view.
-    canvas.addEventListener("wheel", (event) => {
+    canvas.addEventListener(
+        "wheel",
+        (event) => {
 
-        event.preventDefault();
+            event.preventDefault();
 
-        const rect = canvas.getBoundingClientRect();
-        const at = view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from);
-        const factor = event.deltaY > 0 ? 1.25 : 0.8;
-        const span = Math.max(1, Math.min(view.working.duration, (view.to - view.from) * factor));
+            const rect = canvas.getBoundingClientRect();
+            const at = view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from);
+            const factor = event.deltaY > 0 ? 1.25 : 0.8;
+            const span =
+                Math.max(1, Math.min(view.working.duration, (view.to - view.from) * factor));
 
-        view.from = Math.max(0, at - (at - view.from) * span / (view.to - view.from));
-        view.to = Math.min(view.working.duration, view.from + span);
-        view.from = Math.max(0, view.to - span);
-        draw();
-    }, { passive: false });
+            view.from = Math.max(0, at - (at - view.from) * span / (view.to - view.from));
+            view.to = Math.min(view.working.duration, view.from + span);
+            view.from = Math.max(0, view.to - span);
+            draw();
+        },
+        { passive: false });
 
     // A click on a downbeat's line, or as good as, puts the cursor on it, so that it's clear
     // whether it's one of those from the cursor on.
@@ -153,7 +170,8 @@ Continua.AnalysisWindowWaveform = (view) => {
             if (position > view.to - span * 0.1 || position < view.from) {
 
                 view.from = Math.max(
-                    0, Math.min(view.working.duration - span, position - span * 0.1));
+                    0,
+                    Math.min(view.working.duration - span, position - span * 0.1));
                 view.to = view.from + span;
             }
 

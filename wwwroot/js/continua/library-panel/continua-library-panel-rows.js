@@ -25,8 +25,8 @@ Continua.LibraryPanelRows = (library) => {
 
     /**
      * Gets the rows before the grid sorts them, which is the order it leaves rows in that sort the
-     * same: a playlist's own order, or by artist, then album and then track number.  Each has a
-     * key, which no other row has.
+     * same: a playlist's own order, or by artist, then album and then track number. Each has a key,
+     * which no other row has.
      */
     const getRows = () => {
 

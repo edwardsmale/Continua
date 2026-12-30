@@ -59,7 +59,8 @@ Continua.AnalysisOffBeats = (() => {
                 const shifted = positions.map(position => position + shift);
 
                 result.thump = Math.max(
-                    result.thump, Continua.AnalysisKickMeasures.getThump(envelopes, shifted));
+                    result.thump,
+                    Continua.AnalysisKickMeasures.getThump(envelopes, shifted));
                 result.sharpness = Math.max(
                     result.sharpness,
                     Continua.AnalysisKickMeasures.getAttackSharpness(envelopes, shifted));
@@ -125,7 +126,8 @@ Continua.AnalysisOffBeats = (() => {
                 // they did move.
                 const before = countClearKicks(beats.slice(points[0].x, last + 1), envelopes);
                 const after = countClearKicks(
-                    beats.slice(first, later.points[later.points.length - 1].x + 1), envelopes);
+                    beats.slice(first, later.points[later.points.length - 1].x + 1),
+                    envelopes);
 
                 if (Math.max(before.onBeat + after.offBeat, before.offBeat + after.onBeat) <
                     Math.max(before.onBeat + after.onBeat, before.offBeat + after.offBeat)) {
@@ -136,7 +138,8 @@ Continua.AnalysisOffBeats = (() => {
                 const moved = getHalfway(beats.slice(first));
                 const step = (moved[0] - beats[last]) / count;
                 const between = Array.from(
-                    { length: count - 1 }, (_, k) => beats[last] + step * (k + 1));
+                    { length: count - 1 },
+                    (_, k) => beats[last] + step * (k + 1));
 
                 return beats.slice(0, last + 1).concat(between, moved);
             }

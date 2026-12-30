@@ -37,7 +37,12 @@ Continua.NowPlayingDarkMode = () => {
         setDarkMode(!Continua.WaveformPalette.isDarkMode(), true);
     });
 
-    const darkModeControl = h("span", { class: "continua-dark-mode", title: "Dark mode" },
+    const darkModeControl = h(
+        "span",
+        {
+            class: "continua-dark-mode",
+            title: "Dark mode"
+        },
         h("span", { id: "continua-dark-mode-label", class: "continua-dark-mode__label" }, "Dark"),
         darkModeSwitch.element);
 

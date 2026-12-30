@@ -53,7 +53,8 @@ Continua.PlayerClicks = (() => {
         const downbeats = new Set(Continua.Downbeats.getIndexes(analysis));
 
         let index = Math.max(
-            deck.clickedUpTo + 1, deck.beatIndexAtPosition(deck.positionAt(now())));
+            deck.clickedUpTo + 1,
+            deck.beatIndexAtPosition(deck.positionAt(now())));
 
         for (; index < analysis.beats.length; index++) {
 

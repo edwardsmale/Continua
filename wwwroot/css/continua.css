@@ -1,9 +1,8 @@
 /* Continua (Views/Home/Index.cshtml, js/continua): a music player filling the window, with
    the player across the top, the library on the left and the queue on the right. */
 
-/* The colours, light and, with continua-dark on the body (the player's dark mode button), dark.
-   The waveforms' are continua-waveform-palette.js's, and their lines'
-   continua-waveform-style.js's. */
+/* The colours, light and, with continua-dark on the body (the player's dark mode button), dark. The
+   waveforms' are continua-waveform-palette.js's, and their lines' continua-waveform-style.js's. */
 .continua-body {
   --continua-page: #eceef3;
   --continua-panel: #fff;

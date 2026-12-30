@@ -1,6 +1,6 @@
 /**
- * Which way a long beatmix goes from one track to the other, by what the two sound like there.
- * They are:
+ * Which way a long beatmix goes from one track to the other, by what the two sound like there. They
+ * are:
  *
  * - blend: a crossfade, with the bass swapped half way.
  * - filter: the incoming track comes in through a high-pass filter, which drops where the track
@@ -53,10 +53,13 @@ Continua.PlayerMixStyles = (() => {
         for (let i = 0; i < count; i++) {
 
             const from = Math.max(
-                0, Math.round(beatPosition(beats, first + i * stepBeats) * overviewRate));
-            const to = Math.min(columns, Math.max(
-                from + 1,
-                Math.round(beatPosition(beats, first + (i + 1) * stepBeats) * overviewRate)));
+                0,
+                Math.round(beatPosition(beats, first + i * stepBeats) * overviewRate));
+            const to = Math.min(
+                columns,
+                Math.max(
+                    from + 1,
+                    Math.round(beatPosition(beats, first + (i + 1) * stepBeats) * overviewRate)));
             const level = { all: 0, bass: 0, rest: 0 };
 
             for (let c = from; c < to; c++) {

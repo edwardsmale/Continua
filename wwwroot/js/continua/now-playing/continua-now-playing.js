@@ -21,17 +21,25 @@ Continua.NowPlaying = () => {
     Continua.WaveformStyle.load().catch(showError);
 
     // The name is from the logo's file, in the text's colour, for dark mode.
-    const logo = h("div", {
-        class: "continua-logo", role: "img", "aria-label": "Continua",
-        html: '<img class="continua-logo__rings" src="images/continua-icon.svg" alt="">' +
-            '<svg class="continua-logo__name" aria-hidden="true"><use ' +
-            'href="images/continua-logo.svg#continua-name"/></svg>'
-    });
+    const logo = h(
+        "div",
+        {
+            class: "continua-logo",
+            role: "img",
+            "aria-label": "Continua",
+            html: '<img class="continua-logo__rings" src="images/continua-icon.svg" alt="">' +
+                '<svg class="continua-logo__name" aria-hidden="true"><use ' +
+                'href="images/continua-logo.svg#continua-name"/></svg>'
+        });
 
     element.append(
-        h("div", { class: "continua-now-playing__bar" },
+        h(
+            "div",
+            { class: "continua-now-playing__bar" },
             logo,
-            h("div", { class: "continua-transport" },
+            h(
+                "div",
+                { class: "continua-transport" },
                 iconButton("previous", "Previous", () => Continua.Player.previous()),
                 nowPlaying.controls.playButton,
                 iconButton("next", "Next", () => Continua.Player.next()),
@@ -47,7 +55,9 @@ Continua.NowPlaying = () => {
                 { class: "continua-now-playing__readouts" },
                 nowPlaying.controls.time,
                 nowPlaying.controls.tempo),
-            h("div", { class: "continua-now-playing__settings" },
+            h(
+                "div",
+                { class: "continua-now-playing__settings" },
                 nowPlaying.controls.autoMixButton,
                 iconButton(
                     "analysis",
@@ -144,4 +154,6 @@ Continua.NowPlaying = () => {
 };
 
 Continua.Visualisations.register(
-    "ContinuaNowPlaying", "ren-continua-now-playing", Continua.NowPlaying);
+    "ContinuaNowPlaying",
+    "ren-continua-now-playing",
+    Continua.NowPlaying);

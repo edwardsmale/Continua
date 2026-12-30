@@ -102,8 +102,12 @@ Continua.AnalysisWindowCorrections = (view) => {
 
         point.beatIndex = Math.max(
             0,
-            Math.min(view.working.beats.length - 1, Continua.Downbeats.moveByBars(
-                Continua.Downbeats.getIndexes(view.working), point.beatIndex, bars)));
+            Math.min(
+                view.working.beats.length - 1,
+                Continua.Downbeats.moveByBars(
+                    Continua.Downbeats.getIndexes(view.working),
+                    point.beatIndex,
+                    bars)));
         point.time = view.working.beats[point.beatIndex];
         changedNow();
     };

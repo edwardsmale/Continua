@@ -10,19 +10,25 @@ Continua.LibraryPanelFolders = () => {
 
     const folderList = h("div", { class: "continua-folders" });
 
-    const backgroundToggle = h("input", {
-        type: "checkbox",
-        onChange: () => Continua.AnalysisQueue.setBackgroundEnabled(backgroundToggle.checked)
-    });
+    const backgroundToggle = h(
+        "input",
+        {
+            type: "checkbox",
+            onChange: () => Continua.AnalysisQueue.setBackgroundEnabled(backgroundToggle.checked)
+        });
 
     const removeFolderButton = (folder) =>
-        iconButton("remove", "Take " + folder.name + " out of the library", () => {
+        iconButton(
+            "remove",
+            "Take " + folder.name + " out of the library",
+            () => {
 
-            Ren.PopupConfirm(
-                "Take " + folder.name + " out of the library?  Its files aren't touched.",
-                "Remove folder",
-                () => Continua.LibraryFolders.removeFolder(folder.id));
-        }, "continua-icon-button--small");
+                Ren.PopupConfirm(
+                    "Take " + folder.name + " out of the library?  Its files aren't touched.",
+                    "Remove folder",
+                    () => Continua.LibraryFolders.removeFolder(folder.id));
+            },
+            "continua-icon-button--small");
 
     const renderFolders = () => {
 
@@ -32,28 +38,37 @@ Continua.LibraryPanelFolders = () => {
 
         if (needing.length) {
 
-            folderList.append(h("button", {
-                type: "button",
-                class: "continua-button continua-button--wide continua-button--attention",
-                html: icon("reconnect") + "<span>Reconnect music folders</span>",
-                title: "The browser needs your permission again to read: " +
-                    needing.map(folder => folder.name).join(", "),
-                onClick: () => Continua.LibraryFolders.reconnect().catch(showError)
-            }));
+            folderList.append(h(
+                "button",
+                {
+                    type: "button",
+                    class: "continua-button continua-button--wide continua-button--attention",
+                    html: icon("reconnect") + "<span>Reconnect music folders</span>",
+                    title: "The browser needs your permission again to read: " +
+                        needing.map(folder => folder.name).join(", "),
+                    onClick: () => Continua.LibraryFolders.reconnect().catch(showError)
+                }));
         }
 
         for (const folder of Continua.Library.getFolders()) {
 
             if (Continua.LibraryFolders.isWaitingToBeChosen(folder)) {
 
-                folderList.append(h("div", { class: "continua-folder" },
-                    h("button", {
-                        type: "button",
-                        class: "continua-button continua-button--wide continua-button--attention",
-                        title: "This folder was imported.  Choose it on this computer to play " +
-                            "its tracks, which keep their analyses.",
-                        onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
-                    }, "Choose " + folder.name + " again"),
+                folderList.append(h(
+                    "div",
+                    { class: "continua-folder" },
+                    h(
+                        "button",
+                        {
+                            type: "button",
+                            class: "continua-button continua-button--wide " +
+                                "continua-button--attention",
+                            title: "This folder was imported.  Choose it on this computer to " +
+                                "play " +
+                                "its tracks, which keep their analyses.",
+                            onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
+                        },
+                        "Choose " + folder.name + " again"),
                     removeFolderButton(folder)));
                 continue;
             }
@@ -64,7 +79,9 @@ Continua.LibraryPanelFolders = () => {
                 : "Chosen this visit only: this browser can't keep folders") +
                 (duplicateCount ? ".  Duplicate tracks left out: " + duplicateCount : "");
 
-            folderList.append(h("div", { class: "continua-folder" },
+            folderList.append(h(
+                "div",
+                { class: "continua-folder" },
                 h("span", { class: "continua-folder__name", title }, folder.name),
                 iconButton(
                     "reconnect",

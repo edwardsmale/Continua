@@ -249,10 +249,12 @@ Continua.LibraryDuplicates = (() => {
 
     const remember = (track) => {
 
-        Contents.duplicates.set(track.id, {
-            stamp: track.stamp,
-            tags: Object.fromEntries(TAG_FIELDS.map(field => [field, track[field]]))
-        });
+        Contents.duplicates.set(
+            track.id,
+            {
+                stamp: track.stamp,
+                tags: Object.fromEntries(TAG_FIELDS.map(field => [field, track[field]]))
+            });
     };
 
     const takeOutDuplicates = async () => {

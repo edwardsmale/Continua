@@ -65,7 +65,6 @@ Continua.Deck = (() => {
             gain,
             source: null,
             stopTime: Infinity,
-
             // The beat index the clicks have been scheduled up to.
             clickedUpTo: -1
         };
@@ -200,7 +199,14 @@ Continua.Deck = (() => {
 
             cutSegments(from);
             segments.push(
-                ramp, { t0: to, p0: positionIn(ramp, to), r0: rate, t1: Infinity, r1: rate });
+                ramp,
+                {
+                    t0: to,
+                    p0: positionIn(ramp, to),
+                    r0: rate,
+                    t1: Infinity,
+                    r1: rate
+                });
 
             param.cancelScheduledValues(from);
             param.setValueAtTime(startRate, from);
@@ -267,7 +273,8 @@ Continua.Deck = (() => {
             if (!beats?.length) return null;
 
             const index = Math.min(
-                beats.length - 2, Math.max(1, beatIndexAtPosition(positionAt(t))));
+                beats.length - 2,
+                Math.max(1, beatIndexAtPosition(positionAt(t))));
             const from = Math.max(0, index - 8);
             const to = Math.min(beats.length - 1, index + 8);
             const beatLength = (beats[to] - beats[from]) / (to - from);
@@ -275,19 +282,21 @@ Continua.Deck = (() => {
             return 60 / beatLength * rateAt(t);
         };
 
-        return Object.assign(deck, {
-            start,
-            stop,
-            dispose,
-            positionAt,
-            rateAt,
-            timeAtPosition,
-            rampRate,
-            setRates,
-            holdRate,
-            beatIndexAtPosition,
-            tempoAt
-        });
+        return Object.assign(
+            deck,
+            {
+                start,
+                stop,
+                dispose,
+                positionAt,
+                rateAt,
+                timeAtPosition,
+                rampRate,
+                setRates,
+                holdRate,
+                beatIndexAtPosition,
+                tempoAt
+            });
     };
 
     return { HIGH_PASS_OFF, create };

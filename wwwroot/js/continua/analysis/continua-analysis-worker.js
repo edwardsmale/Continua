@@ -58,7 +58,13 @@ Continua.AnalysisWorker = (() => {
         pending.set(id, { resolve, reject, onProgress });
 
         getWorker().postMessage(
-            { id, left, right, tagBpm }, right ? [left.buffer, right.buffer] : [left.buffer]);
+            {
+                id,
+                left,
+                right,
+                tagBpm
+            },
+            right ? [left.buffer, right.buffer] : [left.buffer]);
     });
 
     return { WORKER_URL, runOnWorker };

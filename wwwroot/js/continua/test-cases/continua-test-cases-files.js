@@ -11,7 +11,11 @@ Continua.TestCasesFiles = (() => {
     const EARLIER_TEST_CASES_FORMAT = "TemperTestCases";
 
     const exportJson = async () => JSON.stringify(
-        { format: TEST_CASES_FORMAT, version: 1, testCases: await Continua.TestCases.getAll() },
+        {
+            format: TEST_CASES_FORMAT,
+            version: 1,
+            testCases: await Continua.TestCases.getAll()
+        },
         null,
         1);
 
@@ -49,7 +53,12 @@ Continua.TestCasesFiles = (() => {
 
             // Its corrections are for testing against, and not for this track's own analysis.
             await Continua.Store.put(
-                "testCases", { ...testCase, trackId: track.id, restoredTo: track.id });
+                "testCases",
+                {
+                    ...testCase,
+                    trackId: track.id,
+                    restoredTo: track.id
+                });
             imported++;
         }
 

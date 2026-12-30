@@ -9,7 +9,12 @@ Continua.TestCasesWindowRendering = (view) => {
 
     const summary = h("div", { class: "continua-tests__summary" });
 
-    const none = h("p", { class: "continua-tests__none", hidden: true },
+    const none = h(
+        "p",
+        {
+            class: "continua-tests__none",
+            hidden: true
+        },
         "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need " +
         "be), and add it to the test cases.");
 

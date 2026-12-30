@@ -22,7 +22,8 @@ Continua.PlayerSkipping = (() => {
         if (State.plan?.committed) {
 
             Ren.PopupErrorMessage(
-                "A mix is already under way.  Try again once it's finished.", { title: "Mixing" });
+                "A mix is already under way.  Try again once it's finished.",
+                { title: "Mixing" });
             return;
         }
 
@@ -54,7 +55,10 @@ Continua.PlayerSkipping = (() => {
             if (State.current !== deck) return;
 
             State.plan = Continua.PlayerPlanning.planTransition(
-                deck, trackId, incomingAnalysis, true);
+                deck,
+                trackId,
+                incomingAnalysis,
+                true);
         }
         catch (error) {
 

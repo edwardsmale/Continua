@@ -58,7 +58,10 @@ Continua.AnalysisBeatsFilling = (() => {
 
                         const beatLength = (next - prev) / numBeats;
                         const score = Continua.AnalysisBeatScores.getTweakScore2(
-                            a, numBeats, beatLength, prev + beatLength);
+                            a,
+                            numBeats,
+                            beatLength,
+                            prev + beatLength);
 
                         if (score > bestScore) {
 

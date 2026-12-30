@@ -57,12 +57,16 @@ Continua.Grid = (() => {
      */
     const setData = (dataSourceUri, title, rowKey, columns, items) => {
 
-        const collection = Ren.DataSourcesAdapter_ArrayOfObjects.adaptResponse({
-            rowKey,
-            columns: columns.map(
-                ({ name, heading, type, format, sort }) => ({ name, heading, type, format, sort })),
-            rows: getRowValues(columns, items)
-        }, dataSourceUri, title);
+        const collection = Ren.DataSourcesAdapter_ArrayOfObjects.adaptResponse(
+            {
+                rowKey,
+                columns: columns.map(
+                    ({ name, heading, type, format, sort }) =>
+                        ({ name, heading, type, format, sort })),
+                rows: getRowValues(columns, items)
+            },
+            dataSourceUri,
+            title);
 
         for (const columnModel of collection.TabularDataSets[0].TabularDatas[0].ColumnModels) {
 
@@ -72,7 +76,8 @@ Continua.Grid = (() => {
         }
 
         Ren.DataSources_ProduceDataSource.produceDataSourceFromTabularDataSetCollection(
-            collection, dataSourceUri);
+            collection,
+            dataSourceUri);
     };
 
     /**

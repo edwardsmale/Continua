@@ -79,7 +79,9 @@ Continua.AnalysisBeatyBitsFinding = (() => {
             let shiftAmount = 0;
 
             posBpm = Continua.AnalysisPosBpm.create(
-                beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+                beatLength,
+                pos - beatLength * overlapStart,
+                pos + beatLength * overlapStop);
 
             while (posBpm.startPos < 0) {
 
@@ -88,7 +90,9 @@ Continua.AnalysisBeatyBitsFinding = (() => {
                 shiftAmount++;
 
                 posBpm = Continua.AnalysisPosBpm.create(
-                    beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+                    beatLength,
+                    pos - beatLength * overlapStart,
+                    pos + beatLength * overlapStop);
             }
 
             while (posBpm.stopPos >= a.trackLength) {
@@ -98,7 +102,9 @@ Continua.AnalysisBeatyBitsFinding = (() => {
                 shiftAmount--;
 
                 posBpm = Continua.AnalysisPosBpm.create(
-                    beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+                    beatLength,
+                    pos - beatLength * overlapStart,
+                    pos + beatLength * overlapStop);
             }
 
             const tweaked = Continua.AnalysisPosBpmTweaker.tweakPosBpm(a, posBpm, beatLength * 0.1);

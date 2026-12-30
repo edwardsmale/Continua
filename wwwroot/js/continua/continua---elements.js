@@ -90,18 +90,20 @@ Continua.Elements = (() => {
     /**
      * An icon button, with its tooltip (and its label for screen readers).
      */
-    const iconButton = (name, title, onClick, extraClass) => h("button", {
-        type: "button",
-        class: "continua-icon-button" + (extraClass ? " " + extraClass : ""),
-        title,
-        "aria-label": title,
-        html: icon(name),
-        onClick: (event) => {
+    const iconButton = (name, title, onClick, extraClass) => h(
+        "button",
+        {
+            type: "button",
+            class: "continua-icon-button" + (extraClass ? " " + extraClass : ""),
+            title,
+            "aria-label": title,
+            html: icon(name),
+            onClick: (event) => {
 
-            event.stopPropagation();
-            onClick(event);
-        }
-    });
+                event.stopPropagation();
+                onClick(event);
+            }
+        });
 
     /**
      * Makes an icon button a pause button while playing, or else a play button.  Only when it
@@ -119,15 +121,19 @@ Continua.Elements = (() => {
         button.setAttribute("aria-label", title);
     };
 
-    const textButton = (text, onClick, extraClass, title) => h("button", {
-        type: "button",
-        class: "continua-button" + (extraClass ? " " + extraClass : ""),
-        title,
-        onClick
-    }, text);
+    const textButton = (text, onClick, extraClass, title) => h(
+        "button",
+        {
+            type: "button",
+            class: "continua-button" + (extraClass ? " " + extraClass : ""),
+            title,
+            onClick
+        },
+        text);
 
     const showError = (error) => Ren.PopupErrorMessage(
-        Ren.HtmlUtils.escapeHtml(error?.message || String(error)), { title: "Continua" });
+        Ren.HtmlUtils.escapeHtml(error?.message || String(error)),
+        { title: "Continua" });
 
     return {
         h,

@@ -31,8 +31,8 @@ Continua.AnalysisGrid = (() => {
      * Gets the phrase starts from the half bars' phrase grid phases: those that the phase there
      * says start one, but where the grid slips a bar later, not the old grid's last start (which
      * would leave a phrase of one bar), so that the phrase before is 5 bars long, unless the
-     * evidence there is strong too, as for a bar's break before the next phrase.  Shorter phrases
-     * of 2 or 3 bars are kept as phrases of their own; and, of those, the ones that start 8-bar
+     * evidence there is strong too, as for a bar's break before the next phrase. Shorter phrases of
+     * 2 or 3 bars are kept as phrases of their own; and, of those, the ones that start 8-bar
      * phrases: every other one, from whichever of the first two each stretch of the grid's evidence
      * favours.
      */
@@ -155,7 +155,8 @@ Continua.AnalysisGrid = (() => {
             .map(index => index / 2);
         const soundsOnKicks = Continua.AnalysisSounds.getBeatSounds({ ...a, beats: beatsOnKicks });
         const slipMatches = Continua.AnalysisPhrasePatterns.getSlipMatches(
-            soundsOnKicks, Math.ceil(numHalfBars / 2));
+            soundsOnKicks,
+            Math.ceil(numHalfBars / 2));
 
         a.phraseEvidence = Continua.AnalysisPhraseEvidence.getPhraseEvidence(sounds, numHalfBars);
 
@@ -163,7 +164,10 @@ Continua.AnalysisGrid = (() => {
 
         a.phrasePhases = Continua.AnalysisPhraseSlips.placeSlips(
             Continua.AnalysisPhrasePhases.getPhrasePhases(
-                a.phraseEvidence, mainPhase, kickReturns, slipMatches),
+                a.phraseEvidence,
+                mainPhase,
+                kickReturns,
+                slipMatches),
             {
                 evidence: a.phraseEvidence,
                 mainPhase,

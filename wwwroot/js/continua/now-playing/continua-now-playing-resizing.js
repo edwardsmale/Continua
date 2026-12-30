@@ -8,14 +8,16 @@ Continua.NowPlayingResizing = (nowPlaying) => {
     const { h } = Continua.Elements;
 
     // Dragged (or moved with the arrow keys) to make the waveforms taller or shorter.
-    const resizeHandle = h("div", {
-        class: "continua-now-playing__resize",
-        role: "separator",
-        "aria-orientation": "horizontal",
-        "aria-label": "Waveform height",
-        title: "Drag to make the waveforms taller or shorter",
-        tabindex: "0"
-    });
+    const resizeHandle = h(
+        "div",
+        {
+            class: "continua-now-playing__resize",
+            role: "separator",
+            "aria-orientation": "horizontal",
+            "aria-label": "Waveform height",
+            title: "Drag to make the waveforms taller or shorter",
+            tabindex: "0"
+        });
 
     // The close-up's height, in pixels; the overview is a little over half of it.
     const MIN_DETAIL_HEIGHT = 60;

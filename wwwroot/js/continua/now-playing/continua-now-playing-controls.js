@@ -26,7 +26,11 @@ Continua.NowPlayingControls = () => {
     const nextLine = h("div", { class: "continua-now-playing__next" });
     const time = h("div", { class: "continua-now-playing__time" });
     const tempo = h(
-        "div", { class: "continua-now-playing__tempo", title: "The tempo it's playing at" });
+        "div",
+        {
+            class: "continua-now-playing__tempo",
+            title: "The tempo it's playing at"
+        });
 
     const autoMixButton = textButton(
         "Auto-mix",
@@ -34,16 +38,18 @@ Continua.NowPlayingControls = () => {
         "continua-toggle",
         "Beat-match each track into the next where they can be mixed");
 
-    const volume = h("input", {
-        type: "range",
-        min: "0",
-        max: "1",
-        step: "0.01",
-        class: "continua-volume",
-        title: "Volume",
-        "aria-label": "Volume",
-        onInput: () => Continua.Player.setVolume(+volume.value)
-    });
+    const volume = h(
+        "input",
+        {
+            type: "range",
+            min: "0",
+            max: "1",
+            step: "0.01",
+            class: "continua-volume",
+            title: "Volume",
+            "aria-label": "Volume",
+            onInput: () => Continua.Player.setVolume(+volume.value)
+        });
 
     const update = () => {
 

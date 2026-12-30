@@ -37,7 +37,9 @@ Continua.AnalysisTempoCarrying = (() => {
             attacks.push({
                 shift,
                 rises: positions.map(position => Continua.AnalysisKickMeasures.getAttackSharpness(
-                    envelopes, [position + shift], CARRY_ATTACK_MS))
+                    envelopes,
+                    [position + shift],
+                    CARRY_ATTACK_MS))
             });
         }
 

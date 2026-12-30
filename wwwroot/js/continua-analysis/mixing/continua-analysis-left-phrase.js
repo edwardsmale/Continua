@@ -31,10 +31,16 @@ Continua.AnalysisLeftPhrase = (() => {
 
         const phraseBeatIndex = entryWithMaxValue(scores);
         const startIndex = Continua.AnalysisMixPhrases.chooseMixStart(
-            a, phraseBeatIndex, Continua.AnalysisMixPhrases.SHORTER_MIX_IN_MARGIN, () => true);
+            a,
+            phraseBeatIndex,
+            Continua.AnalysisMixPhrases.SHORTER_MIX_IN_MARGIN,
+            () => true);
 
         a.leftPhrase = Continua.AnalysisMixPhrases.makePhrase(
-            a, startIndex, phraseBeatIndex, phraseBeatIndex - startIndex);
+            a,
+            startIndex,
+            phraseBeatIndex,
+            phraseBeatIndex - startIndex);
     };
 
     // How much the left phrase's end is favoured for being near the start of the track: its score

@@ -14,7 +14,9 @@ Continua.QueuePanel = () => {
     const list = h("ol", { class: "continua-queue__list" });
 
     element.append(
-        h("div", { class: "continua-queue__top" },
+        h(
+            "div",
+            { class: "continua-queue__top" },
             h("h2", { class: "continua-queue__heading" }, "Up next"),
             iconButton("shuffle", "Shuffle the queue", () => Continua.Player.shuffleQueue()),
             iconButton("save", "Save the queue as a playlist", () => {
@@ -149,10 +151,15 @@ Continua.QueuePanel = () => {
             const track = Continua.Library.getTrack(deck.trackId);
             const mix = deck === state.incoming ? state.plan : null;
 
-            list.append(h("li", { class: "continua-queue__item continua-queue__item--playing" },
+            list.append(h(
+                "li",
+                { class: "continua-queue__item continua-queue__item--playing" },
                 h(
                     "div",
-                    { class: "continua-queue__label", title: transitionDescription(mix) },
+                    {
+                        class: "continua-queue__label",
+                        title: transitionDescription(mix)
+                    },
                     deck !== state.incoming
                         ? "Playing"
                         : "Mixing in" + (mix ? " · " + transitionName(mix) : "")),
@@ -177,55 +184,68 @@ Continua.QueuePanel = () => {
 
             previousId = trackId;
 
-            const item = h("li", {
-                class: "continua-queue__item",
-                "data-index": index,
-                draggable: "true",
-                onDragstart: (event) => {
+            const item = h(
+                "li",
+                {
+                    class: "continua-queue__item",
+                    "data-index": index,
+                    draggable: "true",
+                    onDragstart: (event) => {
 
-                    dragIndex = index;
-                    event.dataTransfer.effectAllowed = "move";
+                        dragIndex = index;
+                        event.dataTransfer.effectAllowed = "move";
+                    },
+                    onDragover: (event) => {
+
+                        if (dragIndex === null) return;
+
+                        event.preventDefault();
+                        item.classList.add("continua-queue__item--drop");
+                    },
+                    onDragleave: () => item.classList.remove("continua-queue__item--drop"),
+                    onDrop: (event) => {
+
+                        event.preventDefault();
+
+                        if (dragIndex !== null && dragIndex !== index) {
+                            Continua.Player.moveInQueue(dragIndex, index);
+                        }
+
+                        dragIndex = null;
+                    },
+                    onDragend: () => { dragIndex = null; }
                 },
-                onDragover: (event) => {
-
-                    if (dragIndex === null) return;
-
-                    event.preventDefault();
-                    item.classList.add("continua-queue__item--drop");
-                },
-                onDragleave: () => item.classList.remove("continua-queue__item--drop"),
-                onDrop: (event) => {
-
-                    event.preventDefault();
-
-                    if (dragIndex !== null && dragIndex !== index) {
-                        Continua.Player.moveInQueue(dragIndex, index);
-                    }
-
-                    dragIndex = null;
-                },
-                onDragend: () => { dragIndex = null; }
-            },
-                h("div", {
-                    class: "continua-queue__transition continua-queue__transition--" +
-                        transition.type,
-                    title: transition.title || "",
-                    html: icon("rings") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) +
-                        "</span>"
-                }),
+                h(
+                    "div",
+                    {
+                        class: "continua-queue__transition continua-queue__transition--" +
+                            transition.type,
+                        title: transition.title || "",
+                        html: icon("rings") + "<span>" + Ren.HtmlUtils.escapeHtml(transition.text) +
+                            "</span>"
+                    }),
                 h(
                     "div",
                     { class: "continua-queue__title" },
                     track?.title || "(not in the library)"),
-                h("div", { class: "continua-queue__artist" }, [
-                    track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""
-                ].filter(Boolean).join(" · ")),
-                h("div", { class: "continua-queue__buttons" },
-                    iconButton("play", "Play now", () => {
+                h(
+                    "div",
+                    { class: "continua-queue__artist" },
+                    [
+                        track?.artist, track?.bpm ? formatBpm(track.bpm, 1) + " BPM" : ""
+                    ].filter(Boolean).join(" · ")),
+                h(
+                    "div",
+                    { class: "continua-queue__buttons" },
+                    iconButton(
+                        "play",
+                        "Play now",
+                        () => {
 
-                        Continua.Player.removeFromQueue(index);
-                        Continua.Player.playNow(trackId);
-                    }, "continua-icon-button--small"),
+                            Continua.Player.removeFromQueue(index);
+                            Continua.Player.playNow(trackId);
+                        },
+                        "continua-icon-button--small"),
                     iconButton(
                         "mixNow",
                         "Mix in now",
@@ -240,7 +260,8 @@ Continua.QueuePanel = () => {
                         "down",
                         "Move down",
                         () => Continua.Player.moveInQueue(
-                            index, Math.min(state.queue.length - 1, index + 1)),
+                            index,
+                            Math.min(state.queue.length - 1, index + 1)),
                         "continua-icon-button--small"),
                     iconButton(
                         "remove",

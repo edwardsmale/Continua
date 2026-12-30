@@ -49,13 +49,15 @@ Continua.Analyser = (() => {
         analyses.set(trackId, analysis);
         await Continua.Store.put("analyses", analysis);
 
-        await Continua.Library.updateTrack(trackId, {
-            analysedVersion: analysis.version,
-            bpm: analysis.bpm,
-            duration: analysis.duration,
-            canMix: !!(analysis.mixIn && analysis.mixOut),
-            analysisFailed: !analysis.beats.length
-        });
+        await Continua.Library.updateTrack(
+            trackId,
+            {
+                analysedVersion: analysis.version,
+                bpm: analysis.bpm,
+                duration: analysis.duration,
+                canMix: !!(analysis.mixIn && analysis.mixOut),
+                analysisFailed: !analysis.beats.length
+            });
 
         Continua.Events.continuaTrackAnalysed.notify(trackId);
     };
@@ -71,7 +73,9 @@ Continua.Analyser = (() => {
         onProgress?.(0);
 
         const analysis = await Continua.AnalysisWorker.runOnWorker(
-            buffer, track?.tagBpm || null, onProgress);
+            buffer,
+            track?.tagBpm || null,
+            onProgress);
 
         await store(trackId, analysis);
 

@@ -16,8 +16,8 @@ Continua.AnalysisRecounting = (() => {
      * Gets the beats with the wrong number of them between two steady sections put right, or null
      * if there are none: where the kicks after a quiet part carry on just where those before it
      * would have, at the same tempo, but with more or fewer beats between them than were found, as
-     * when the beats found in the quiet part ran fast or slow.  The positions are the kicks', or
-     * the beats' as found, which are shift from the beats.
+     * when the beats found in the quiet part ran fast or slow. The positions are the kicks', or the
+     * beats' as found, which are shift from the beats.
      */
     const getRecountedBeats = (a, envelopes, fit, positions, shift) => {
 
@@ -40,7 +40,8 @@ Continua.AnalysisRecounting = (() => {
                 // the same tempo.
                 const later = sections[j].line;
                 const joined = Continua.AnalysisSteadySections.joinSections(
-                    points, sections[j].points.map(point => ({ x: point.x + extra, y: point.y })));
+                    points,
+                    sections[j].points.map(point => ({ x: point.x + extra, y: point.y })));
                 const isNearlySame = Math.abs((later.at(1) - later.at(0)) / beatLength - 1) <=
                     Continua.AnalysisOffBeats.SLIP_TEMPO_TOLERANCE &&
                     Math.abs((later.at(first) - line.at(last)) / beatLength - count) <=

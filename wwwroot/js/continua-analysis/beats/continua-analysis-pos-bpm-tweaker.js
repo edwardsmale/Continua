@@ -40,7 +40,10 @@ Continua.AnalysisPosBpmTweaker = (() => {
             for (let pos = leftPos; pos <= r; pos++) {
 
                 const score = Continua.AnalysisBeatScores.getTweakScore(
-                    a, numBeats, beatLength, pos);
+                    a,
+                    numBeats,
+                    beatLength,
+                    pos);
 
                 if (score > bestScore) {
 
@@ -54,7 +57,9 @@ Continua.AnalysisPosBpmTweaker = (() => {
         if (bestScore === -Number.MAX_VALUE) return null;
 
         return Continua.AnalysisPosBpm.create(
-            bestBeatLength, bestPos, bestPos + bestBeatLength * numBeats);
+            bestBeatLength,
+            bestPos,
+            bestPos + bestBeatLength * numBeats);
     };
 
     return { tweakPosBpm };

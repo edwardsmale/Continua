@@ -85,7 +85,12 @@ Continua.TestRunner = (() => {
                 };
 
                 worker.postMessage(
-                    { id: 1, left, right, tagBpm: track?.tagBpm || null },
+                    {
+                        id: 1,
+                        left,
+                        right,
+                        tagBpm: track?.tagBpm || null
+                    },
                     right ? [left.buffer, right.buffer] : [left.buffer]);
             });
 
@@ -106,13 +111,20 @@ Continua.TestRunner = (() => {
      * Keeps the results in the browser, without the whole of the fresh analyses, or the errors,
      * which may only be that a folder isn't connected yet.
      */
-    const storeResults = () => Continua.Store.setSetting(RESULTS_SETTING, {
-        version: Continua.Analyser.VERSION,
-        results: Array.from(results)
-            .filter(([, { result }]) => result)
-            .map(([trackId, { savedOn, result, found }]) =>
-                ({ trackId, savedOn, result, found: { mixIn: found.mixIn, mixOut: found.mixOut } }))
-    });
+    const storeResults = () => Continua.Store.setSetting(
+        RESULTS_SETTING,
+        {
+            version: Continua.Analyser.VERSION,
+            results: Array.from(results)
+                .filter(([, { result }]) => result)
+                .map(([trackId, { savedOn, result, found }]) =>
+                    ({
+                        trackId,
+                        savedOn,
+                        result,
+                        found: { mixIn: found.mixIn, mixOut: found.mixOut }
+                    }))
+        });
 
     /**
      * Loads the results kept in the browser, unless the analysis has changed since.

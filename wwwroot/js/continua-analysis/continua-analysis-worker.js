@@ -13,17 +13,20 @@ Continua.AnalysisWorker = (() => {
 
             let lastProgress = 0;
 
-            const result = Continua.Analysis.analyse(left, right, {
-                tagBpm,
-                progress: (fraction) => {
+            const result = Continua.Analysis.analyse(
+                left,
+                right,
+                {
+                    tagBpm,
+                    progress: (fraction) => {
 
-                    if (fraction - lastProgress >= 0.05 || fraction === 1) {
+                        if (fraction - lastProgress >= 0.05 || fraction === 1) {
 
-                        lastProgress = fraction;
-                        self.postMessage({ id, progress: fraction });
+                            lastProgress = fraction;
+                            self.postMessage({ id, progress: fraction });
+                        }
                     }
-                }
-            });
+                });
 
             self.postMessage({ id, result }, [result.overview.buffer]);
         }

@@ -44,15 +44,17 @@ Continua.TestCases = (() => {
         const isUnchanged = !!existing &&
             JSON.stringify(existing.expected) === JSON.stringify(expected);
 
-        await Continua.Store.put("testCases", {
-            trackId,
-            title: track?.title || "",
-            artist: track?.artist || "",
-            duration: analysis.duration,
-            savedOn: Date.now(),
-            verifiedOn: isUnchanged ? existing.verifiedOn || null : null,
-            expected
-        });
+        await Continua.Store.put(
+            "testCases",
+            {
+                trackId,
+                title: track?.title || "",
+                artist: track?.artist || "",
+                duration: analysis.duration,
+                savedOn: Date.now(),
+                verifiedOn: isUnchanged ? existing.verifiedOn || null : null,
+                expected
+            });
 
         changed();
     };
@@ -67,7 +69,11 @@ Continua.TestCases = (() => {
         if (!testCase) return;
 
         await Continua.Store.put(
-            "testCases", { ...testCase, verifiedOn: isVerified ? Date.now() : null });
+            "testCases",
+            {
+                ...testCase,
+                verifiedOn: isVerified ? Date.now() : null
+            });
         changed();
     };
 

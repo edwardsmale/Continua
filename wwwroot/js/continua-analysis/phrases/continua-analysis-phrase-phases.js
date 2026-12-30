@@ -97,7 +97,8 @@ Continua.AnalysisPhrasePhases = (() => {
                 ? slipMatches[half / 2]?.[slip / 2] || 0
                 : 0;
             const share = Math.max(
-                0, Math.min(1, (match - WEAK_SLIP_MATCH) / (STRONG_SLIP_MATCH - WEAK_SLIP_MATCH)));
+                0,
+                Math.min(1, (match - WEAK_SLIP_MATCH) / (STRONG_SLIP_MATCH - WEAK_SLIP_MATCH)));
 
             const matchedCost = PHRASE_SLIP_COST + (MATCHED_SLIP_COST - PHRASE_SLIP_COST) * share;
 

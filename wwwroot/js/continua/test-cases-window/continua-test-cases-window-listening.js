@@ -74,18 +74,23 @@ Continua.TestCasesWindowListening = (view) => {
 
     // The bar's play or pause button: it pauses the track listened to, or plays it on from where it
     // was paused, or, if it's not in the player (as when it's ended), from its mix-in.
-    const playListeningButton = iconButton("play", "Play", () => {
+    const playListeningButton = iconButton(
+        "play",
+        "Play",
+        () => {
 
-        if (isListeningTrackPlaying()) {
-            Continua.Player.togglePause();
-        }
-        else {
-            playListeningFromMixIn();
-        }
-    }, "continua-icon-button--filled");
+            if (isListeningTrackPlaying()) {
+                Continua.Player.togglePause();
+            }
+            else {
+                playListeningFromMixIn();
+            }
+        },
+        "continua-icon-button--filled");
 
     const updatePlayListeningButton = () => showPlayOrPause(
-        playListeningButton, isListeningTrackPlaying() && Continua.Player.getState().isPlaying);
+        playListeningButton,
+        isListeningTrackPlaying() && Continua.Player.getState().isPlaying);
 
     // The bar has the same controls whatever it's doing, disabled when they can't be used, and one
     // line of text above them, so that it's always as tall and nothing below it moves.
@@ -97,13 +102,20 @@ Continua.TestCasesWindowListening = (view) => {
             "Listen to a test case (the play button on its row) to compare your corrected beats " +
             "with those the analysis finds.";
 
-        const radio = (which, text, title) => h("label", { class: "continua-tests__choice", title },
-            h("input", {
-                type: "radio",
-                name: "continua-tests-beats",
-                checked: listening.which === which,
-                onChange: () => choose(which)
-            }),
+        const radio = (which, text, title) => h(
+            "label",
+            {
+                class: "continua-tests__choice",
+                title
+            },
+            h(
+                "input",
+                {
+                    type: "radio",
+                    name: "continua-tests-beats",
+                    checked: listening.which === which,
+                    onChange: () => choose(which)
+                }),
             text);
 
         const pointButton = (text, point) => {
@@ -116,14 +128,18 @@ Continua.TestCasesWindowListening = (view) => {
         };
 
         const playing =
-            h("fieldset", { class: "continua-analysis__group continua-tests__controls" },
+            h(
+                "fieldset",
+                { class: "continua-analysis__group continua-tests__controls" },
                 textButton("Play from the start", () => playListeningFrom(0)),
                 pointButton("From the mix-in", expected?.mixIn),
                 pointButton("From the mix-out", expected?.mixOut),
                 playListeningButton);
 
         const comparing =
-            h("fieldset", { class: "continua-analysis__group continua-tests__controls" },
+            h(
+                "fieldset",
+                { class: "continua-analysis__group continua-tests__controls" },
                 "Beats:",
                 radio(
                     "corrected",
@@ -152,10 +168,13 @@ Continua.TestCasesWindowListening = (view) => {
                     "strong",
                     { class: "continua-tests__listen-title" },
                     trackLabel(testCase) + (isAnalysing ? " (analysing…)" : ""))
-                : h("span", {
-                    class: "continua-tests__listen-title continua-tests__listen-hint",
-                    title: hint
-                }, hint),
+                : h(
+                    "span",
+                    {
+                        class: "continua-tests__listen-title continua-tests__listen-hint",
+                        title: hint
+                    },
+                    hint),
             playing,
             comparing);
     };

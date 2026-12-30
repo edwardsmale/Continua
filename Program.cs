@@ -3,8 +3,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 
 // The page loads its stylesheets and scripts as one bundle of each, joined in the order they must
-// load in.  They're joined but not minified, as Ren's are minified already and Continua's are
-// small.
+// load in. They're joined but not minified, as Ren's are minified already and Continua's are small.
 builder.Services.AddWebOptimizer(pipeline =>
 {
     pipeline.AddBundle("/bundles/continua.css", "text/css; charset=UTF-8",

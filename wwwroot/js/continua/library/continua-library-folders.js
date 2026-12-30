@@ -182,7 +182,12 @@ Continua.LibraryFolders = (() => {
                     file.name;
 
                 await Continua.LibraryScanning.addFoundTrack(
-                    folder, path, file, file, found, changed);
+                    folder,
+                    path,
+                    file,
+                    file,
+                    found,
+                    changed);
             }
 
             await Continua.Store.putAll("tracks", changed);

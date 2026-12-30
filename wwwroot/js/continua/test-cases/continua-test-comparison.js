@@ -9,8 +9,8 @@ Continua.TestComparison = (() => {
     // tests.
     const BEAT_TOLERANCE = 3 * 512 / 44100;
 
-    // How far out the BPM may be.  Steady tracks corrected by hand differ by a little over 0.01
-    // from the tempo of their own beats.
+    // How far out the BPM may be. Steady tracks corrected by hand differ by a little over 0.01 from
+    // the tempo of their own beats.
     const BPM_TOLERANCE = 0.02;
 
     // Where a mix point other than the expected one is still valid (see checkMixPoint), in beats:
@@ -91,7 +91,8 @@ Continua.TestComparison = (() => {
         const beatsFound = matchedFraction(expected.beats, actual.beats);
         const extraBeats = 1 - matchedFraction(actual.beats, expected.beats);
         const downbeats = matchedFraction(
-            Continua.Downbeats.getTimes(expected), Continua.Downbeats.getTimes(actual));
+            Continua.Downbeats.getTimes(expected),
+            Continua.Downbeats.getTimes(actual));
         const phrases = matchedFraction(
             timesOf(expected.beats, expected.phraseStarts),
             timesOf(actual.beats, actual.phraseStarts));

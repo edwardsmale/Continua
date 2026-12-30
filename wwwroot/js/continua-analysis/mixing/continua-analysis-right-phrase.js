@@ -47,7 +47,10 @@ Continua.AnalysisRightPhrase = (() => {
         }
 
         a.rightPhrase = Continua.AnalysisMixPhrases.makePhrase(
-            a, startIndex, phraseBeatIndex, fitBeats);
+            a,
+            startIndex,
+            phraseBeatIndex,
+            fitBeats);
     };
 
     // The bars that could end the right phrase, with their scores: only phrase starts if onPhrases,

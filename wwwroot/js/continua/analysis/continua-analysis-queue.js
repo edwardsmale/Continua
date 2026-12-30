@@ -94,14 +94,17 @@ Continua.AnalysisQueue = (() => {
 
                     const existing = await Continua.Analyser.getAnalysis(trackId);
                     const analysis = existing || await Continua.Analyser.analyseNow(
-                        trackId, (fraction) => status(label, fraction), isAskedFor);
+                        trackId,
+                        (fraction) => status(label, fraction),
+                        isAskedFor);
 
                     // One corrected by hand is kept though it's from an older version, so it's done
                     // too: it would be the next to analyse for ever otherwise, and those after it
                     // would never be reached.
                     if (existing && Continua.Analyser.needsAnalysis(track)) {
                         await Continua.Library.updateTrack(
-                            trackId, { analysedVersion: Continua.Analyser.VERSION });
+                            trackId,
+                            { analysedVersion: Continua.Analyser.VERSION });
                     }
 
                     requested.get(trackId)?.resolve(analysis);

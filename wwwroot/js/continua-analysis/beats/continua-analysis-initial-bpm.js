@@ -26,10 +26,10 @@ Continua.AnalysisInitialBpm = (() => {
     const MIN_LIKELY_BPM = 80;
 
     /**
-     * Gets whether the pulses half way between a tempo's beats are as strong as the beats, so
-     * that the beat is really twice as fast.  Its low-frequency peaks are taken on 32 beats from
-     * the position, and half way between them, each the best of 3 slices, for the rounding.
-     * Added to BeatMap, whose sums of 32 beats score half tempo as well as the true one.
+     * Gets whether the pulses half way between a tempo's beats are as strong as the beats, so that
+     * the beat is really twice as fast.  Its low-frequency peaks are taken on 32 beats from the
+     * position, and half way between them, each the best of 3 slices, for the rounding.  Added to
+     * BeatMap, whose sums of 32 beats score half tempo as well as the true one.
      */
     const isReallyDoubleTempo = (a, pos, beatLength) => {
 
@@ -80,7 +80,9 @@ Continua.AnalysisInitialBpm = (() => {
                 for (let off = 0; off < beatLength; off++) {
 
                     const offScore = Continua.AnalysisBeatScores.getBeatScore32(
-                        a, pos + off, beatLength);
+                        a,
+                        pos + off,
+                        beatLength);
 
                     if (offScore > score) {
 

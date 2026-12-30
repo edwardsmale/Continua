@@ -34,26 +34,30 @@ Continua.TestCasesWindow = (() => {
 
     const open = () => {
 
-        Ren.PopupWindow("continua-tests-window", (container) => {
-
-            removeContents();
-            contents = Continua.TestCasesWindowContents(container);
-
-        }, "Test cases", {
-            // Most of the screen's height, for the table.
-            width: Math.min(1400, window.innerWidth - 40),
-            height: Math.max(460, window.innerHeight - 80),
-            centred: true,
-            // The grid scrolls its own rows.
-            verticalScrollbar: false,
-            horizontalScrollbar: false,
-            popupReuseId: "continua-tests",
-            onClose: () => {
+        Ren.PopupWindow(
+            "continua-tests-window",
+            (container) => {
 
                 removeContents();
-                stopListening();
-            }
-        });
+                contents = Continua.TestCasesWindowContents(container);
+
+            },
+            "Test cases",
+            {
+                // Most of the screen's height, for the table.
+                width: Math.min(1400, window.innerWidth - 40),
+                height: Math.max(460, window.innerHeight - 80),
+                centred: true,
+                // The grid scrolls its own rows.
+                verticalScrollbar: false,
+                horizontalScrollbar: false,
+                popupReuseId: "continua-tests",
+                onClose: () => {
+
+                    removeContents();
+                    stopListening();
+                }
+            });
     };
 
     Continua.Requests.continuaTestCasesWindow.handle(() => open());

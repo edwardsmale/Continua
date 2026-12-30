@@ -48,7 +48,8 @@ Continua.PlayerTempo = (() => {
         if (!fromAnalysis?.mixOut || !toAnalysis?.mixIn) return false;
 
         return !!matchRate(
-            fromAnalysis.mixOut.bpm || fromAnalysis.bpm, toAnalysis.mixIn.bpm || toAnalysis.bpm);
+            fromAnalysis.mixOut.bpm || fromAnalysis.bpm,
+            toAnalysis.mixIn.bpm || toAnalysis.bpm);
     };
 
     return {

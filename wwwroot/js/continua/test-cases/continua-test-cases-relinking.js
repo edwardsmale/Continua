@@ -79,18 +79,21 @@ Continua.TestCasesRelinking = (() => {
         // The test case doesn't have which phrases start 8 bars, so they're those the analysis
         // found.
         const eightBarTimes = Continua.TestComparison.timesOf(
-            analysis.beats, analysis.eightBarStarts || []);
+            analysis.beats,
+            analysis.eightBarStarts || []);
 
         const isEightBarStart = (index) => eightBarTimes.some(time =>
             Math.abs(time - expected.beats[index]) <= Continua.TestComparison.BEAT_TOLERANCE);
 
-        await Continua.Analyser.saveCorrected(trackId, {
-            ...analysis,
-            ...expected,
-            mixIn: mixPoint("mixIn"),
-            mixOut: mixPoint("mixOut"),
-            eightBarStarts: expected.phraseStarts.filter(isEightBarStart)
-        });
+        await Continua.Analyser.saveCorrected(
+            trackId,
+            {
+                ...analysis,
+                ...expected,
+                mixIn: mixPoint("mixIn"),
+                mixOut: mixPoint("mixOut"),
+                eightBarStarts: expected.phraseStarts.filter(isEightBarStart)
+            });
     };
 
     Continua.Events.continuaTrackAnalysed.handle((trackId) => {

@@ -139,7 +139,10 @@ Continua.PlayerMixLengths = (() => {
 
             const outIndex = lastRegularStart(outgoing, outStart, outStart + usual - beats, beats);
             const inIndex = lastRegularStart(
-                incoming, inStart, inStart + (usual - beats) / multiple, beats / multiple);
+                incoming,
+                inStart,
+                inStart + (usual - beats) / multiple,
+                beats / multiple);
 
             if (outIndex !== null && inIndex !== null) add(beats, outIndex, inIndex);
         }

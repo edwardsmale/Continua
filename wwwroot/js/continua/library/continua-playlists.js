@@ -155,7 +155,8 @@ Continua.Playlists = (() => {
                 find ??= Continua.LibraryTrackFinder.createTrackFinder();
 
                 const track = find(
-                    trackId, playlist.lostTracks?.[trackId] || Continua.Library.getTrack(trackId));
+                    trackId,
+                    playlist.lostTracks?.[trackId] || Continua.Library.getTrack(trackId));
 
                 if (track) moved.set(trackId, track.id);
             }

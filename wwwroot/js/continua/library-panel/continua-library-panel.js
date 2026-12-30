@@ -1,8 +1,8 @@
 /**
  * The music library: the folders and playlists down the side, and the tracks, searchable (by title,
  * artist, album or genre, or by BPM, as 120-128) and sortable, each with buttons to play it now,
- * mix it in now, play it next, or add it to the end of the queue.  Its parts are in the files
- * beside this.
+ * mix it in now, play it next, or add it to the end of the queue. Its parts are in the files beside
+ * this.
  */
 Continua.LibraryPanel = () => {
 
@@ -17,7 +17,6 @@ Continua.LibraryPanel = () => {
         source: "all",
         searchText: "",
         genre: "",
-
         // The rows shown, in the order they're shown in.
         rows: []
     };
@@ -37,21 +36,29 @@ Continua.LibraryPanel = () => {
 
     const element = h("section", { class: "continua-library", "aria-label": "Library" });
 
-    const side = h("div", { class: "continua-library__side" },
+    const side = h(
+        "div",
+        { class: "continua-library__side" },
         library.playlists.sources,
-        h("div", { class: "continua-library__side-buttons" },
-            h("button", {
-                type: "button",
-                class: "continua-button continua-button--wide",
-                html: icon("playlistAdd") + "<span>New playlist</span>",
-                onClick: () => library.playlists.newPlaylist([])
-            }),
-            h("button", {
-                type: "button",
-                class: "continua-button continua-button--wide",
-                html: icon("folder") + "<span>Add music folder</span>",
-                onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
-            })),
+        h(
+            "div",
+            { class: "continua-library__side-buttons" },
+            h(
+                "button",
+                {
+                    type: "button",
+                    class: "continua-button continua-button--wide",
+                    html: icon("playlistAdd") + "<span>New playlist</span>",
+                    onClick: () => library.playlists.newPlaylist([])
+                }),
+            h(
+                "button",
+                {
+                    type: "button",
+                    class: "continua-button continua-button--wide",
+                    html: icon("folder") + "<span>Add music folder</span>",
+                    onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
+                })),
         library.folders.folderList,
         h(
             "div",
@@ -65,7 +72,9 @@ Continua.LibraryPanel = () => {
             "Analyse in the background"),
         library.transfer.status);
 
-    const main = h("div", { class: "continua-library__main" },
+    const main = h(
+        "div",
+        { class: "continua-library__main" },
         h(
             "div",
             { class: "continua-library__top" },
@@ -100,12 +109,14 @@ Continua.LibraryPanel = () => {
                     {},
                     "Its files stay here: they're read by your browser, analysed for their beats " +
                     "and phrases, and played, all on this computer."),
-                h("button", {
-                    type: "button",
-                    class: "continua-button continua-button--primary",
-                    html: icon("folder") + "<span>Add music folder</span>",
-                    onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
-                }));
+                h(
+                    "button",
+                    {
+                        type: "button",
+                        class: "continua-button continua-button--primary",
+                        html: icon("folder") + "<span>Add music folder</span>",
+                        onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
+                    }));
         }
         else if (!rows.length) {
 

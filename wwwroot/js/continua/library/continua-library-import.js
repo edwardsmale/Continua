@@ -3,9 +3,9 @@
  *
  * The browser's access to a music folder can't be in the file, so its tracks wait, unplayable,
  * until the folder is chosen again (see Continua.LibraryFolders.addFolder), when those whose files
- * haven't changed keep their analyses.  Duplicates of tracks here aren't imported: what had them
- * has the tracks here instead.  Nothing already here is lost: an analysis is only replaced by one
- * that's newer or has been corrected by hand, and a test case by one saved later.
+ * haven't changed keep their analyses. Duplicates of tracks here aren't imported: what had them has
+ * the tracks here instead. Nothing already here is lost: an analysis is only replaced by one that's
+ * newer or has been corrected by hand, and a test case by one saved later.
  */
 Continua.LibraryImport = (() => {
 
@@ -19,12 +19,13 @@ Continua.LibraryImport = (() => {
 
     const fromBase64 = (text) => Uint8Array.from(atob(text), character => character.charCodeAt(0));
 
-    const parseLine = (line) => JSON.parse(line, (_key, item) =>
-        typeof item?.$bytes === "string" ? fromBase64(item.$bytes) : item);
+    const parseLine = (line) => JSON.parse(
+        line,
+        (_key, item) =>
+            typeof item?.$bytes === "string" ? fromBase64(item.$bytes) : item);
 
     /**
-     * Reads the file's lines.  One that isn't gzipped is read too, as some browsers unzip
-     * downloads.
+     * Reads the file's lines. One that isn't gzipped is read too, as some browsers unzip downloads.
      */
     const readLines = async function* (file) {
 
@@ -246,7 +247,8 @@ Continua.LibraryImport = (() => {
             if (current !== null && !(key === "queue" && !current.length)) continue;
 
             await Continua.Store.setSetting(
-                key, key === "queue" ? value.map(toHere).filter(Boolean) : value);
+                key,
+                key === "queue" ? value.map(toHere).filter(Boolean) : value);
         }
 
         // ---- Analyses ----

@@ -30,7 +30,11 @@ Continua.LibraryPanelGrid = (library) => {
 
     const gridElement = h(
         "div",
-        { class: "continua-grid continua-library__grid", tabindex: "0", "aria-label": "Tracks" });
+        {
+            class: "continua-grid continua-library__grid",
+            tabindex: "0",
+            "aria-label": "Tracks"
+        });
 
     let visualisation = null;
 
@@ -38,8 +42,8 @@ Continua.LibraryPanelGrid = (library) => {
     // without any.
     let isReady = false;
 
-    // The rows, by key, in the order the grid's data has them in.  A row stays the same object
-    // while it's in the list, so that what was made from it can tell what it is now.
+    // The rows, by key, in the order the grid's data has them in. A row stays the same object while
+    // it's in the list, so that what was made from it can tell what it is now.
     let rows = new Map();
 
     // The keys of the rows that the search keeps, or null for all of them.
@@ -251,13 +255,15 @@ Continua.LibraryPanelGrid = (library) => {
 
                 if (!row) return null;
 
-                const cell = h("div", {
-                    class: "continua-library__cell",
-                    "data-column": name,
-                    "data-key": row.key,
-                    "data-track-id": row.track.id,
-                    draggable: "true"
-                });
+                const cell = h(
+                    "div",
+                    {
+                        class: "continua-library__cell",
+                        "data-column": name,
+                        "data-key": row.key,
+                        "data-track-id": row.track.id,
+                        draggable: "true"
+                    });
 
                 fillCell(cell);
 
@@ -343,7 +349,11 @@ Continua.LibraryPanelGrid = (library) => {
         shownWidths = null;
 
         Continua.Grid.setData(
-            DATA_SOURCE, "Tracks", KEY_COLUMN.name, DATA_COLUMNS, Array.from(rows.values()));
+            DATA_SOURCE,
+            "Tracks",
+            KEY_COLUMN.name,
+            DATA_COLUMNS,
+            Array.from(rows.values()));
 
         visualisation = Ren.VisualisationCreator.createVisualisation({
             // The selected row is shown by this file's own style rules, so that the arrow keys can
@@ -443,21 +453,24 @@ Continua.LibraryPanelGrid = (library) => {
     // both by Ren, which also copies them on Ctrl+C.  Any other press is kept from Ren, which would
     // select cells as the mouse is dragged, rather than drag the track, so it's only told of a
     // click.
-    gridElement.addEventListener("mousedown", (event) => {
+    gridElement.addEventListener(
+        "mousedown",
+        (event) => {
 
-        if (!event.isTrusted || event.button !== 0 || !getRow(event.target)) return;
+            if (!event.isTrusted || event.button !== 0 || !getRow(event.target)) return;
 
-        if (event.shiftKey || event.ctrlKey) {
+            if (event.shiftKey || event.ctrlKey) {
 
-            // Ren keeps the press from doing this itself.
-            if (!event.target.closest("button")) gridElement.focus({ preventScroll: true });
+                // Ren keeps the press from doing this itself.
+                if (!event.target.closest("button")) gridElement.focus({ preventScroll: true });
 
-            return;
-        }
+                return;
+            }
 
-        event.stopPropagation();
-        clickRenCell(event.target);
-    }, true);
+            event.stopPropagation();
+            clickRenCell(event.target);
+        },
+        true);
 
     gridElement.addEventListener("click", (event) => {
 
@@ -470,18 +483,21 @@ Continua.LibraryPanelGrid = (library) => {
     });
 
     // Kept from Ren, which would show the row's values in a window.
-    gridElement.addEventListener("dblclick", (event) => {
+    gridElement.addEventListener(
+        "dblclick",
+        (event) => {
 
-        const row = getRow(event.target);
+            const row = getRow(event.target);
 
-        if (!row) return;
+            if (!row) return;
 
-        event.stopPropagation();
+            event.stopPropagation();
 
-        if (event.shiftKey || event.ctrlKey || event.target.closest("button")) return;
+            if (event.shiftKey || event.ctrlKey || event.target.closest("button")) return;
 
-        Continua.Player.playNow(row.track.id);
-    }, true);
+            Continua.Player.playNow(row.track.id);
+        },
+        true);
 
     gridElement.addEventListener("dragstart", (event) => {
 
@@ -502,7 +518,8 @@ Continua.LibraryPanelGrid = (library) => {
     };
 
     gridElement.addEventListener(
-        "mouseover", (event) => setHovered(getRow(event.target)?.key ?? null));
+        "mouseover",
+        (event) => setHovered(getRow(event.target)?.key ?? null));
     gridElement.addEventListener("mouseleave", () => setHovered(null));
 
     const scrollToRow = (position) => {

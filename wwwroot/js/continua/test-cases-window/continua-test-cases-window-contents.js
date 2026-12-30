@@ -20,14 +20,20 @@ Continua.TestCasesWindowContents = (container) => {
 
     const runAll = () => Continua.TestRunner.run().catch(showError);
 
-    container.append(h("div", { class: "continua-tests" },
-        h("div", { class: "continua-tests__top" },
+    container.append(h(
+        "div",
+        { class: "continua-tests" },
+        h(
+            "div",
+            { class: "continua-tests__top" },
             textButton("Run all the tests", runAll, "continua-button--primary"),
             textButton("Export…", view.files.exportFile),
             textButton("Import…", view.files.importFile),
             view.rendering.summary),
         view.listening.listenBar,
-        h("p", { class: "continua-tests__help" },
+        h(
+            "p",
+            { class: "continua-tests__help" },
             "Each test analyses the track afresh and compares it with the analysis checked by " +
             "ear.  A beat counts as found within " +
             Math.round(Continua.TestComparison.BEAT_TOLERANCE * 1000) +

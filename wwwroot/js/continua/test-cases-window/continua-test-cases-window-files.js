@@ -10,9 +10,14 @@ Continua.TestCasesWindowFiles = () => {
     const exportFile = async () => {
 
         const blob = new Blob(
-            [await Continua.TestCasesFiles.exportJson()], { type: "application/json" });
+            [await Continua.TestCasesFiles.exportJson()],
+            { type: "application/json" });
         const link = h(
-            "a", { href: URL.createObjectURL(blob), download: "continua-test-cases.json" });
+            "a",
+            {
+                href: URL.createObjectURL(blob),
+                download: "continua-test-cases.json"
+            });
 
         document.body.append(link);
         link.click();

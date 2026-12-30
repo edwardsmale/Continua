@@ -269,7 +269,8 @@ Continua.WaveformStyle = (() => {
                     action: () => Ren.Messages.Requests.colourPickerWindow.notify(
                         COLOUR_PICKER_GROUP + colourName,
                         `${text}: colour (${theme} mode)`,
-                        getValue(colourName), document.querySelector(".continua-now-playing"))
+                        getValue(colourName),
+                        document.querySelector(".continua-now-playing"))
                 },
                 {
                     text: "Opacity",
@@ -278,9 +279,13 @@ Continua.WaveformStyle = (() => {
                     submenu: choices(`${key}-opacity-${theme}`, OPACITIES, formatPercent)
                 },
                 { text: "Thickness", id: `continua-${key}-thickness`, submenu: choices(
-                    `${key}-thickness`, THICKNESSES, formatPixels) },
+                    `${key}-thickness`,
+                    THICKNESSES,
+                    formatPixels) },
                 { text: "Height", id: `continua-${key}-height`, submenu: choices(
-                    `${key}-height`, LINE_HEIGHTS, formatPercent) }
+                    `${key}-height`,
+                    LINE_HEIGHTS,
+                    formatPercent) }
             ]
         };
     };

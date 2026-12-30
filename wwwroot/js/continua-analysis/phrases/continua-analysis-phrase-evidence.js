@@ -21,10 +21,10 @@ Continua.AnalysisPhraseEvidence = (() => {
      * Gets each half bar's evidence of starting a phrase: how much more than is typical the sound
      * of the 4 beats from it differs from the 4 before (or, for less, of those from a beat or two
      * either side, as fills and risers before a section often move where it's found); and then how
-     * much more that is than those whole bars from it, as many tracks change a little every bar.
-     * As the square root, so that one big change doesn't outweigh several smaller ones, of it
-     * scaled so that the strongest bars' (away from the track's ends) is 1 on the whole, and at
-     * most PHRASE_EVIDENCE_LIMIT.
+     * much more that is than those whole bars from it, as many tracks change a little every bar. As
+     * the square root, so that one big change doesn't outweigh several smaller ones, of it scaled
+     * so that the strongest bars' (away from the track's ends) is 1 on the whole, and at most
+     * PHRASE_EVIDENCE_LIMIT.
      */
     const getPhraseEvidence = (sounds, numHalfBars) => {
 

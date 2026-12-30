@@ -9,7 +9,11 @@ Continua.NowPlayingWaveforms = () => {
     const { h } = Continua.Elements;
 
     const overview = h(
-        "canvas", { class: "continua-now-playing__overview", title: "Click to go to that point" });
+        "canvas",
+        {
+            class: "continua-now-playing__overview",
+            title: "Click to go to that point"
+        });
     const detail = h("canvas", { class: "continua-now-playing__detail" });
     const overviewLines = Continua.WaveformLines.createLineLayer();
     const detailLines = Continua.WaveformLines.createLineLayer();
@@ -39,12 +43,16 @@ Continua.NowPlayingWaveforms = () => {
 
             if (current) {
                 overviewLines.show([
-                    Continua.Waveform.drawWaveform(context, width, current.analysis, {
-                        from: 0,
-                        to: current.duration,
-                        playhead: current.position,
-                        lane: { top: 0, height }
-                    })
+                    Continua.Waveform.drawWaveform(
+                        context,
+                        width,
+                        current.analysis,
+                        {
+                            from: 0,
+                            to: current.duration,
+                            playhead: current.position,
+                            lane: { top: 0, height }
+                        })
                 ]);
             }
             else {
@@ -68,16 +76,20 @@ Continua.NowPlayingWaveforms = () => {
                 const span = DETAIL_SECONDS * (deck.rate || 1);
                 const laneHeight = height / decks.length;
 
-                return Continua.Waveform.drawWaveform(context, width, deck.analysis, {
-                    from: deck.position - span / 2,
-                    to: deck.position + span / 2,
-                    playhead: deck.position,
-                    lane: {
-                        top: k * laneHeight,
-                        height: laneHeight - (k < decks.length - 1 ? 2 : 0)
-                    },
-                    labels: true
-                });
+                return Continua.Waveform.drawWaveform(
+                    context,
+                    width,
+                    deck.analysis,
+                    {
+                        from: deck.position - span / 2,
+                        to: deck.position + span / 2,
+                        playhead: deck.position,
+                        lane: {
+                            top: k * laneHeight,
+                            height: laneHeight - (k < decks.length - 1 ? 2 : 0)
+                        },
+                        labels: true
+                    });
             }));
         }
     };

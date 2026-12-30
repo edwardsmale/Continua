@@ -31,13 +31,16 @@ Continua.LibraryPanelPlaylists = (library) => {
 
         const item = (key, text, countText, extra) => {
 
-            const button = h("button", {
-                type: "button",
-                class: "continua-source" +
-                    (library.source === key ? " continua-source--selected" : ""),
-                onClick: () => { library.source = key; library.refresh(); }
-            }, h("span", { class: "continua-source__name" }, text),
-            h("span", { class: "continua-source__count" }, countText));
+            const button = h(
+                "button",
+                {
+                    type: "button",
+                    class: "continua-source" +
+                        (library.source === key ? " continua-source--selected" : ""),
+                    onClick: () => { library.source = key; library.refresh(); }
+                },
+                h("span", { class: "continua-source__name" }, text),
+                h("span", { class: "continua-source__count" }, countText));
 
             // Tracks dropped on a playlist are added to it.
             if (extra?.playlistId) {
@@ -48,7 +51,8 @@ Continua.LibraryPanelPlaylists = (library) => {
                     button.classList.add("continua-source--drop");
                 });
                 button.addEventListener(
-                    "dragleave", () => button.classList.remove("continua-source--drop"));
+                    "dragleave",
+                    () => button.classList.remove("continua-source--drop"));
                 button.addEventListener("drop", (event) => {
 
                     event.preventDefault();

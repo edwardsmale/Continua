@@ -162,7 +162,8 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             const total = patterns[own].total;
             const otherTotal = Math.max(
-                patterns[other].total, patterns[mod(other + PHRASE_BARS, PATTERN_BARS)].total);
+                patterns[other].total,
+                patterns[mod(other + PHRASE_BARS, PATTERN_BARS)].total);
 
             return (total - otherTotal) / (total + otherTotal);
         };
@@ -180,7 +181,8 @@ Continua.AnalysisPhrasePatterns = (() => {
                     mod(offset - from, PHRASE_BARS) !== 0)) {
 
                     const contrast = Math.min(
-                        getContrast(before, from, to), getContrast(after, to, from));
+                        getContrast(before, from, to),
+                        getContrast(after, to, from));
 
                     if (contrast >= MIN_PATTERN_CONTRAST && contrast > (best?.contrast ?? 0)) {
                         best = {

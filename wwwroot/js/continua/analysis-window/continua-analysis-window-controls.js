@@ -8,23 +8,37 @@ Continua.AnalysisWindowControls = (view) => {
     const { h, iconButton, showError, textButton } = Continua.Elements;
 
     const shiftGroup = (label, onLeft, onRight, unit) =>
-        h("span", { class: "continua-analysis__shift" },
+        h(
+            "span",
+            { class: "continua-analysis__shift" },
             h("span", { class: "continua-analysis__shift-label" }, label),
             iconButton(
-                "left", label + ": a " + unit + " earlier", onLeft, "continua-icon-button--small"),
+                "left",
+                label + ": a " + unit + " earlier",
+                onLeft,
+                "continua-icon-button--small"),
             iconButton(
-                "right", label + ": a " + unit + " later", onRight, "continua-icon-button--small"));
+                "right",
+                label + ": a " + unit + " later",
+                onRight,
+                "continua-icon-button--small"));
 
     const element =
-        h("div", { class: "continua-analysis" },
+        h(
+            "div",
+            { class: "continua-analysis" },
             view.waveform.summary,
             h(
                 "div",
                 { class: "continua-waveform" },
                 view.waveform.canvas,
                 view.waveform.canvasLines.element),
-            h("div", { class: "continua-analysis__controls" },
-                h("span", { class: "continua-analysis__group" },
+            h(
+                "div",
+                { class: "continua-analysis__controls" },
+                h(
+                    "span",
+                    { class: "continua-analysis__group" },
                     textButton("Play from the cursor", () => view.playback.playFrom(view.cursor)),
                     textButton(
                         "Play from the mix-in",
@@ -35,15 +49,27 @@ Continua.AnalysisWindowControls = (view) => {
                         () => view.working.mixOut &&
                             view.playback.playFrom(Math.max(0, view.working.mixOut.time - 2))),
                     view.playback.playPauseButton),
-                h("span", { class: "continua-analysis__group" },
-                    h("label", {
-                        class: "continua-analysis__toggle",
-                        title: "Click on the beats, with different clicks for downbeats and " +
-                            "phrase starts"
-                    }, view.playback.clicksBox, "Clicks"))),
-            h("div", { class: "continua-analysis__controls" },
-                h("span", { class: "continua-analysis__group" },
-                    h("span", { class: "continua-analysis__shift" },
+                h(
+                    "span",
+                    { class: "continua-analysis__group" },
+                    h(
+                        "label",
+                        {
+                            class: "continua-analysis__toggle",
+                            title: "Click on the beats, with different clicks for downbeats and " +
+                                "phrase starts"
+                        },
+                        view.playback.clicksBox,
+                        "Clicks"))),
+            h(
+                "div",
+                { class: "continua-analysis__controls" },
+                h(
+                    "span",
+                    { class: "continua-analysis__group" },
+                    h(
+                        "span",
+                        { class: "continua-analysis__shift" },
                         h("span", { class: "continua-analysis__shift-label" }, "Beats"),
                         iconButton(
                             "left",
@@ -85,7 +111,9 @@ Continua.AnalysisWindowControls = (view) => {
                         () => view.corrections.shiftPoint("mixOut", -1),
                         () => view.corrections.shiftPoint("mixOut", 1),
                         "bar")),
-                h("span", { class: "continua-analysis__group" },
+                h(
+                    "span",
+                    { class: "continua-analysis__group" },
                     view.corrections.saveButton,
                     textButton("Analyse again", async () => {
 
@@ -108,14 +136,17 @@ Continua.AnalysisWindowControls = (view) => {
                             showError(error);
                         }
                     }),
-                    textButton("Add to the test cases", async () => {
+                    textButton(
+                        "Add to the test cases",
+                        async () => {
 
-                        if (view.isChanged) await view.corrections.save();
+                            if (view.isChanged) await view.corrections.save();
 
-                        await Continua.TestCases.add(view.trackId, view.working);
-                        Ren.PopupSuccessMessage("Added to the test cases");
-                    }, null,
-                    "Keep this analysis, as checked by ear, to test the analysis against"))));
+                            await Continua.TestCases.add(view.trackId, view.working);
+                            Ren.PopupSuccessMessage("Added to the test cases");
+                        },
+                        null,
+                        "Keep this analysis, as checked by ear, to test the analysis against"))));
 
     return { element };
 };

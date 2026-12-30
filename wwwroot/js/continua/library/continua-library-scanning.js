@@ -46,7 +46,6 @@ Continua.LibraryScanning = (() => {
             path,
             stamp,
             addedOn: existing?.addedOn || Date.now(),
-
             // The analysis is redone for a changed file.
             analysedVersion: existing && existing.stamp === stamp ? existing.analysedVersion : null,
             bpm: existing && existing.stamp === stamp ? existing.bpm : null,

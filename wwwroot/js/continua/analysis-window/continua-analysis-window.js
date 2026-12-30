@@ -1,7 +1,7 @@
 /**
  * The Analysis window: a track's waveform close up, with its beats, downbeats, phrases and mix
- * points, to hear (as clicks over the track) and correct, and to save as a test case.  Its parts
- * are in the files beside this.
+ * points, to hear (as clicks over the track) and correct, and to save as a test case. Its parts are
+ * in the files beside this.
  */
 Continua.AnalysisWindow = (() => {
 
@@ -62,16 +62,13 @@ Continua.AnalysisWindow = (() => {
             trackId,
             track,
             analysis,
-
             // The analysis with its corrections, and whether it has any that haven't been saved.
             working,
             isChanged: false,
-
             // The times the waveform shows.
             from: 0,
             to: Math.min(working.duration, 30),
             cursor: working.mixIn?.time ?? 0,
-
             // The moves being made from the cursor, by pressing the same control several times (see
             // shiftFromCursor), or null.
             fromCursor: null
@@ -85,33 +82,38 @@ Continua.AnalysisWindow = (() => {
             Continua.Player.setIsClicking(true);
         }
 
-        Ren.PopupWindow("continua-analysis-window", (container) => {
+        Ren.PopupWindow(
+            "continua-analysis-window",
+            (container) => {
 
-            view.waveform = Continua.AnalysisWindowWaveform(view);
-            view.playback = Continua.AnalysisWindowPlayback(view);
-            view.corrections = Continua.AnalysisWindowCorrections(view);
-            view.controls = Continua.AnalysisWindowControls(view);
+                view.waveform = Continua.AnalysisWindowWaveform(view);
+                view.playback = Continua.AnalysisWindowPlayback(view);
+                view.corrections = Continua.AnalysisWindowCorrections(view);
+                view.controls = Continua.AnalysisWindowControls(view);
 
-            container.append(view.controls.element);
+                container.append(view.controls.element);
 
-        }, "Analysis: " + (track.title || "Untitled"), {
-            width: 1100,
-            height: 430,
-            centred: true,
-            popupReuseId: "continua-analysis",
-            // Escape mustn't lose corrections that haven't been saved.
-            disableCloseOnEscape: () => view.isChanged,
-            // The player goes back to the saved analysis, its clicks as they were, and moving on.
-            onClose: () => {
+            },
+            "Analysis: " + (track.title || "Untitled"),
+            {
+                width: 1100,
+                height: 430,
+                centred: true,
+                popupReuseId: "continua-analysis",
+                // Escape mustn't lose corrections that haven't been saved.
+                disableCloseOnEscape: () => view.isChanged,
+                // The player goes back to the saved analysis, its clicks as they were, and moving
+                // on.
+                onClose: () => {
 
-                Continua.Player.previewAnalysis(trackId, null);
-                Continua.Player.holdQueue("analysis", false);
+                    Continua.Player.previewAnalysis(trackId, null);
+                    Continua.Player.holdQueue("analysis", false);
 
-                if (wasClicking !== null) Continua.Player.setIsClicking(wasClicking);
+                    if (wasClicking !== null) Continua.Player.setIsClicking(wasClicking);
 
-                wasClicking = null;
-            }
-        });
+                    wasClicking = null;
+                }
+            });
     };
 
     Continua.Requests.continuaAnalysisWindow.handle((trackId) => open(trackId).catch(showError));
