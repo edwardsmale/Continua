@@ -1,5 +1,6 @@
 /**
- * The phrases the track can be mixed over: where they start, and their beat lengths, closely enough for beat matching.
+ * The phrases the track can be mixed over: where they start, and their beat lengths, closely enough
+ * for beat matching.
  */
 Continua.AnalysisMixPhrases = (() => {
 
@@ -39,7 +40,8 @@ Continua.AnalysisMixPhrases = (() => {
         return best;
     };
 
-    // The extended beats' indexes that start bars: the downbeats, and every fourth beat before and after them.
+    // The extended beats' indexes that start bars: the downbeats, and every fourth beat before and
+    // after them.
     const barIndexes = (a) => {
 
         const indexes = a.downbeats.slice();
@@ -66,8 +68,8 @@ Continua.AnalysisMixPhrases = (() => {
 
     /**
      * Gets the extended beats a phrase's beat length is fitted to: as many as FIT_BEATS allows that
-     * still fit one tempo about as well as the phrase's own do, the phrase's and those after it, and
-     * then before it, as far as there are beats (not in BeatMap, whose phrases were longer).
+     * still fit one tempo about as well as the phrase's own do, the phrase's and those after it,
+     * and then before it, as far as there are beats (not in BeatMap, whose phrases were longer).
      */
     const getFitBeats = (a, startIndex, numBeats) => {
 
@@ -116,14 +118,19 @@ Continua.AnalysisMixPhrases = (() => {
         const phrase = { start: startIndex, beats: numBeats };
         const limit = Math.max(misfit(phrase), 0.5) * FIT_TOLERANCE;
 
-        return FIT_BEATS.filter(count => count > numBeats).map(window).filter(item => misfit(item) <= limit).pop() || phrase;
+        const fitting = FIT_BEATS.filter(count => count > numBeats)
+            .map(window)
+            .filter(item => misfit(item) <= limit);
+
+        return fitting.pop() || phrase;
     };
 
     const makePhrase = (a, startIndex, stopIndex, numBeats) => {
 
         const fit = getFitBeats(a, startIndex, numBeats);
         const beatLength = determineBestBeatLength(a, fit.start, fit.beats);
-        const phrase = Continua.AnalysisPosBpm.create(beatLength, a.extendedBeats.get(startIndex), a.extendedBeats.get(stopIndex));
+        const phrase = Continua.AnalysisPosBpm.create(
+            beatLength, a.extendedBeats.get(startIndex), a.extendedBeats.get(stopIndex));
         const midPos = Continua.AnalysisPosBpm.getMidPos(phrase);
 
         return {
@@ -132,25 +139,28 @@ Continua.AnalysisMixPhrases = (() => {
             beatLength,
             startPos: phrase.startPos,
             stopPos: phrase.stopPos,
-            firstHalfMelodyScore: Continua.AnalysisPhraseScores.getMelodyScore(a, phrase.startPos, midPos),
-            secondHalfMelodyScore: Continua.AnalysisPhraseScores.getMelodyScore(a, midPos, phrase.stopPos),
-            averageMagnitude: getAverage(a.fft.sliceMags, phrase.startPos, phrase.stopPos - phrase.startPos)
+            firstHalfMelodyScore: Continua.AnalysisPhraseScores.getMelodyScore(
+                a, phrase.startPos, midPos),
+            secondHalfMelodyScore: Continua.AnalysisPhraseScores.getMelodyScore(
+                a, midPos, phrase.stopPos),
+            averageMagnitude: getAverage(
+                a.fft.sliceMags, phrase.startPos, phrase.stopPos - phrase.startPos)
         };
     };
 
-    // The lengths (in beats) a mix phrase is, 16 or 8 bars, the longer first; and how many times better
-    // the shorter must score to be taken, for the mix-in, and for the mix-out, which is nearly always
-    // the longer.
+    // The lengths (in beats) a mix phrase is, 16 or 8 bars, the longer first; and how many times
+    // better the shorter must score to be taken, for the mix-in, and for the mix-out, which is
+    // nearly always the longer.
     const MIX_LENGTHS = [64, 32];
     const SHORTER_MIX_IN_MARGIN = 1.035;
     const SHORTER_MIX_OUT_MARGIN = 1.25;
 
     /**
-     * Gets where a mix phrase ending at a beat index starts: on the phrase start 16 or 8 bars before
-     * it where the 4-beat phrase score is highest, the longer unless the shorter's is margin times
-     * better; or, if neither is one, on any phrase start 16 to 64 beats before it; or, with none, as BeatMap does, 16, 32,
-     * 48 or 64 beats before it, wherever that score is highest.  Only where allowed (a function of
-     * the beat index) says it may.
+     * Gets where a mix phrase ending at a beat index starts: on the phrase start 16 or 8 bars
+     * before it where the 4-beat phrase score is highest, the longer unless the shorter's is margin
+     * times better; or, if neither is one, on any phrase start 16 to 64 beats before it; or, with
+     * none, as BeatMap does, 16, 32, 48 or 64 beats before it, wherever that score is highest.
+     * Only where allowed (a function of the beat index) says it may.
      */
     const chooseMixStart = (a, stopIndex, margin, allowed) => {
 

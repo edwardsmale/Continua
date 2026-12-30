@@ -29,19 +29,21 @@ Continua.PlayerPlanning = (() => {
 
     // The times (seconds into the track) of a deck's downbeats and phrase starts.
     const downbeatTimes = (analysis) => Continua.Downbeats.getTimes(analysis);
-    const phraseTimes = (analysis) => analysis.phraseStarts.map(index => analysis.beats[index]).filter(time => time !== undefined);
+    const phraseTimes = (analysis) => analysis.phraseStarts.map(index => analysis.beats[index])
+        .filter(time => time !== undefined);
 
     // The deck's next downbeat (or phrase start) at least `lead` seconds from now.
     const nextBeatAfter = (deck, times, lead) => {
 
         const from = deck.positionAt(now() + lead);
 
-        return times.find(time => time >= from && deck.timeAtPosition(time) >= now() + lead) ?? null;
+        return times.find(time => time >= from && deck.timeAtPosition(time) >= now() + lead) ??
+            null;
     };
 
     /**
-     * Plans a beatmix from around the deck's mix-out (or, for asap, from its next phrase start) into
-     * the track, or returns null if the two can't be mixed.
+     * Plans a beatmix from around the deck's mix-out (or, for asap, from its next phrase start)
+     * into the track, or returns null if the two can't be mixed.
      */
     const planBeatmix = (deck, trackId, incomingAnalysis, asap) => {
 
@@ -84,7 +86,8 @@ Continua.PlayerPlanning = (() => {
             if (!match) return null;
 
             span = Continua.PlayerMixLengths.getSpanFrom(outgoing, incomingAnalysis, match.multiple,
-                outgoing.beats.indexOf(position), Math.min(32, Math.floor((lastBeat - position) / beatLength)));
+                outgoing.beats.indexOf(position),
+                Math.min(32, Math.floor((lastBeat - position) / beatLength)));
         }
         else {
 
@@ -146,28 +149,41 @@ Continua.PlayerPlanning = (() => {
                 const lastBeat = outgoing.beats[outgoing.beats.length - 1];
                 const beatLength = 60 / outgoing.bpm;
                 const latest = lastBeat - 4 * beatLength;
-                const phrases = phraseTimes(outgoing).filter(time => time <= latest && time >= deck.duration - 45);
+                const phrases = phraseTimes(outgoing)
+                    .filter(time => time <= latest && time >= deck.duration - 45);
 
-                position = phrases.length ? phrases[phrases.length - 1] : downbeats.filter(time => time <= latest).pop();
+                position = phrases.length
+                    ? phrases[phrases.length - 1]
+                    : downbeats.filter(time => time <= latest).pop();
             }
 
-            if (position !== null && position !== undefined && deck.timeAtPosition(position) > now() + 0.5) {
+            if (position !== null && position !== undefined &&
+                deck.timeAtPosition(position) > now() + 0.5) {
 
                 lastFallback = lastFallback === "echo" ? "brake" : "echo";
 
-                return { type: lastFallback, trackId, at: deck.timeAtPosition(position), offset, isAsap: !!asap };
+                return {
+                    type: lastFallback,
+                    trackId,
+                    at: deck.timeAtPosition(position),
+                    offset,
+                    isAsap: !!asap
+                };
             }
         }
 
         const fadeLength = asap ? 3 : 8;
-        const at = asap ? now() + 0.3 : deck.timeAtPosition(Math.max(deck.positionAt(now()) + 0.3, deck.duration - fadeLength));
+        const at = asap ? now() + 0.3 : deck.timeAtPosition(Math.max(
+            deck.positionAt(now()) + 0.3, deck.duration - fadeLength));
 
         return { type: "fade", trackId, at, fadeLength, offset, isAsap: !!asap };
     };
 
     const planTransition = (deck, trackId, incomingAnalysis, asap) => {
 
-        const beatmix = State.autoMix || asap ? planBeatmix(deck, trackId, incomingAnalysis, asap) : null;
+        const beatmix = State.autoMix || asap
+            ? planBeatmix(deck, trackId, incomingAnalysis, asap)
+            : null;
 
         return beatmix || planFallback(deck, trackId, incomingAnalysis, asap);
     };
@@ -187,14 +203,17 @@ Continua.PlayerPlanning = (() => {
 
             try {
 
-                deck.analysis ??= await Continua.AnalysisQueue.ensure(deck.trackId).catch(() => null);
+                deck.analysis ??= await Continua.AnalysisQueue.ensure(deck.trackId)
+                    .catch(() => null);
 
-                const incomingAnalysis = await Continua.AnalysisQueue.ensure(trackId).catch(() => null);
+                const incomingAnalysis = await Continua.AnalysisQueue.ensure(trackId)
+                    .catch(() => null);
 
                 // Started decoding now, as it takes a moment.
                 Continua.Decoder.decode(trackId).catch(() => { });
 
-                if (State.current === deck && State.queue[0] === trackId && !State.plan && !State.queueHolders.size) {
+                if (State.current === deck && State.queue[0] === trackId && !State.plan &&
+                    !State.queueHolders.size) {
 
                     State.plan = planTransition(deck, trackId, incomingAnalysis, false);
                     State.changed();

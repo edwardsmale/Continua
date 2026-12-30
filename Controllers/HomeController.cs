@@ -17,5 +17,7 @@ public class HomeController : Controller
     [Route("/Error")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() =>
-        this.View("~/Views/Shared/Error.cshtml", Activity.Current?.Id ?? this.HttpContext.TraceIdentifier);
+        this.View(
+            "~/Views/Shared/Error.cshtml",
+            Activity.Current?.Id ?? this.HttpContext.TraceIdentifier);
 }

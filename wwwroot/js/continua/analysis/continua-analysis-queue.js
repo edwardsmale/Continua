@@ -1,6 +1,6 @@
 /**
- * The tracks to analyse, one at a time: first those asked for (the playing and queued tracks), and then, in the
- * background, the rest of the library.
+ * The tracks to analyse, one at a time: first those asked for (the playing and queued tracks), and
+ * then, in the background, the rest of the library.
  */
 Continua.AnalysisQueue = (() => {
 
@@ -41,7 +41,8 @@ Continua.AnalysisQueue = (() => {
         return requested.get(trackId).promise;
     };
 
-    const status = (text, fraction) => Continua.Events.continuaAnalysisProgress.notify({ text, fraction, trackId: currentTrackId });
+    const status = (text, fraction) => Continua.Events.continuaAnalysisProgress.notify(
+        { text, fraction, trackId: currentTrackId });
 
     const takeNextTrackId = () => {
 
@@ -57,7 +58,8 @@ Continua.AnalysisQueue = (() => {
 
         if (!isBackgroundEnabled) return null;
 
-        const next = Continua.Library.getTracks().find(track => Continua.Analyser.needsAnalysis(track) && Continua.Library.isAvailable(track.id));
+        const next = Continua.Library.getTracks().find(track =>
+            Continua.Analyser.needsAnalysis(track) && Continua.Library.isAvailable(track.id));
 
         return next ? next.id : null;
     };
@@ -83,18 +85,23 @@ Continua.AnalysisQueue = (() => {
                 currentTrackId = trackId;
 
                 const track = Continua.Library.getTrack(trackId);
-                const remaining = Continua.Library.getTracks().filter(Continua.Analyser.needsAnalysis).length;
-                const label = "Analysing " + (track?.title || "track") + (remaining > 1 ? " (" + remaining + " to go)" : "");
+                const remaining = Continua.Library.getTracks()
+                    .filter(Continua.Analyser.needsAnalysis).length;
+                const label = "Analysing " + (track?.title || "track") +
+                    (remaining > 1 ? " (" + remaining + " to go)" : "");
 
                 try {
 
                     const existing = await Continua.Analyser.getAnalysis(trackId);
-                    const analysis = existing || await Continua.Analyser.analyseNow(trackId, (fraction) => status(label, fraction), isAskedFor);
+                    const analysis = existing || await Continua.Analyser.analyseNow(
+                        trackId, (fraction) => status(label, fraction), isAskedFor);
 
-                    // One corrected by hand is kept though it's from an older version, so it's done too: it would
-                    // be the next to analyse for ever otherwise, and those after it would never be reached.
+                    // One corrected by hand is kept though it's from an older version, so it's done
+                    // too: it would be the next to analyse for ever otherwise, and those after it
+                    // would never be reached.
                     if (existing && Continua.Analyser.needsAnalysis(track)) {
-                        await Continua.Library.updateTrack(trackId, { analysedVersion: Continua.Analyser.VERSION });
+                        await Continua.Library.updateTrack(
+                            trackId, { analysedVersion: Continua.Analyser.VERSION });
                     }
 
                     requested.get(trackId)?.resolve(analysis);

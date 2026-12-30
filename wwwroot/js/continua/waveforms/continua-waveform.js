@@ -9,8 +9,8 @@ Continua.Waveform = (() => {
      * Draws a track's waveform, from its analysis, between two times (seconds into it), with the
      * phrases as bands of colour behind it (the mix-in and mix-out tinted).
      *
-     * Returns the lines to show over it (see createLineLayer): its beats, downbeats and phrase starts, where
-     * there's room, its mix points, and the times marked.
+     * Returns the lines to show over it (see createLineLayer): its beats, downbeats and phrase
+     * starts, where there's room, its mix points, and the times marked.
      *
      * @param {object} options - from and to, the times shown; playhead, a time to mark; cursor,
      *   another; lane, { top, height } in the canvas's pixels (the whole of it by default); dim, to
@@ -19,7 +19,8 @@ Continua.Waveform = (() => {
     const drawWaveform = (context, width, analysis, options) => {
 
         const top = options.lane?.top ?? 0;
-        const height = options.lane?.height ?? context.canvas.height / (window.devicePixelRatio || 1);
+        const height = options.lane?.height ??
+            context.canvas.height / (window.devicePixelRatio || 1);
         const from = options.from;
         const to = options.to;
         const palette = Continua.WaveformPalette.getPalette();
@@ -55,7 +56,9 @@ Continua.Waveform = (() => {
         phraseStarts.forEach((index, k) => {
 
             const start = beatAt(index);
-            const stop = k + 1 < phraseStarts.length ? beatAt(phraseStarts[k + 1]) : beatAt(beats.length - 1);
+            const stop = k + 1 < phraseStarts.length
+                ? beatAt(phraseStarts[k + 1])
+                : beatAt(beats.length - 1);
 
             if (stop < from || start > to) return;
 
@@ -115,15 +118,20 @@ Continua.Waveform = (() => {
                 high /= count * 255;
 
                 const amplitude = peak / 255 * height / 2 * waveHeight;
-                const [red, green, blue] = palette.wave(low, mid, high).map(value => Math.round(Math.min(255, value)));
+                const [red, green, blue] = palette.wave(low, mid, high)
+                    .map(value => Math.round(Math.min(255, value)));
 
-                context.fillStyle = options.dim ? `rgba(${red}, ${green}, ${blue}, 0.45)` : `rgb(${red}, ${green}, ${blue})`;
+                context.fillStyle = options.dim
+                    ? `rgba(${red}, ${green}, ${blue}, 0.45)`
+                    : `rgb(${red}, ${green}, ${blue})`;
                 context.fillRect(px, middle - amplitude, 1, amplitude * 2 || 1);
             }
         }
 
         // The beats, downbeats and phrase starts, where they're far enough apart to see.
-        const beatSpacing = beats.length > 1 ? scale * (beats[beats.length - 1] - beats[0]) / (beats.length - 1) : 0;
+        const beatSpacing = beats.length > 1
+            ? scale * (beats[beats.length - 1] - beats[0]) / (beats.length - 1)
+            : 0;
         const downbeats = new Set(Continua.Downbeats.getIndexes(analysis));
         const phraseSet = new Set(phraseStarts);
 
@@ -169,7 +177,8 @@ Continua.Waveform = (() => {
             context.font = "bold 10px sans-serif";
 
             lines.push({ type, x: x(point.time) });
-            flags.push({ type, text, x: x(point.time), width: context.measureText(text).width + 6 });
+            flags.push(
+                { type, text, x: x(point.time), width: context.measureText(text).width + 6 });
         };
 
         flag(analysis.mixIn, "MIX IN", "mix-in");
@@ -200,7 +209,8 @@ Continua.Waveform = (() => {
         const width = canvas.clientWidth;
         const height = canvas.clientHeight;
 
-        if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+        if (canvas.width !== Math.round(width * ratio) ||
+            canvas.height !== Math.round(height * ratio)) {
 
             canvas.width = Math.round(width * ratio);
             canvas.height = Math.round(height * ratio);

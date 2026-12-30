@@ -27,7 +27,11 @@ Continua.TestCasesWindowGrid = (view) => {
 
             if (isGroupRow) return null;
 
-            const cell = h("span", { class: "continua-tests__cell", "data-column": name, "data-track-id": rowVals["Track ID"] });
+            const cell = h("span", {
+                class: "continua-tests__cell",
+                "data-column": name,
+                "data-track-id": rowVals["Track ID"]
+            });
 
             fillCell(cell);
 
@@ -37,12 +41,14 @@ Continua.TestCasesWindowGrid = (view) => {
 
     const fillCells = () => gridElement.querySelectorAll(".continua-tests__cell").forEach(fillCell);
 
-    const setData = (tests) => Continua.Grid.setData(DATA_SOURCE, "Test cases", "trackId", view.columns.COLUMNS, tests);
+    const setData = (tests) =>
+        Continua.Grid.setData(DATA_SOURCE, "Test cases", "trackId", view.columns.COLUMNS, tests);
 
-    const updateData = (tests) => Continua.Grid.updateData(DATA_SOURCE, view.columns.COLUMNS, tests);
+    const updateData = (tests) =>
+        Continua.Grid.updateData(DATA_SOURCE, view.columns.COLUMNS, tests);
 
-    // Once, so that columns widened by hand stay as they are: wide enough for what the cells show, with
-    // the track's name taking the rest of the window.
+    // Once, so that columns widened by hand stay as they are: wide enough for what the cells show,
+    // with the track's name taking the rest of the window.
     const setColumnWidths = () => {
 
         const gridState = view.visualisation.instance.gridState[0];
@@ -61,26 +67,32 @@ Continua.TestCasesWindowGrid = (view) => {
                 return;
             }
 
-            const width = Math.max(gridState.columnWidths[index], view.columns.COLUMNS.find(({ name }) => name === ColumnId).minWidth);
+            const width = Math.max(
+                gridState.columnWidths[index],
+                view.columns.COLUMNS.find(({ name }) => name === ColumnId).minWidth);
 
             widths.set(index, width);
             total += width;
         });
 
-        widths.set(trackIndex, Math.max(160, gridElement.clientWidth - total - gridState.rowHeadingWidth - 24));
+        widths.set(
+            trackIndex,
+            Math.max(160, gridElement.clientWidth - total - gridState.rowHeadingWidth - 24));
         gridState.setColumnWidths(widths);
     };
 
     // The track's name is on the left, and everything else centred.
     const getAlignment = (columnName) => columnName === "track" ? "left" : "centre";
 
-    // The headings', which Ren keeps with the columns' widths.  The cells' are in the data grouping settings.
+    // The headings', which Ren keeps with the columns' widths.  The cells' are in the data grouping
+    // settings.
     const alignHeadings = () => {
 
         const gridState = view.visualisation.instance.gridState[0];
         const { ColumnModels } = view.visualisation.instance.dataGrids[0].tabularData;
 
-        ColumnModels.forEach(({ ColumnId }, index) => gridState.setHeadingStyle([index], { alignment: getAlignment(ColumnId) }));
+        ColumnModels.forEach(({ ColumnId }, index) =>
+            gridState.setHeadingStyle([index], { alignment: getAlignment(ColumnId) }));
     };
 
     Continua.Grid.followDarkMode(() => view.visualisation, true);
@@ -101,18 +113,21 @@ Continua.TestCasesWindowGrid = (view) => {
             ]
         });
 
-        Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(DATA_SOURCE, view.visualisation.visualisationGuid, (settings) => {
+        Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(
+            DATA_SOURCE,
+            view.visualisation.visualisationGuid,
+            (settings) => {
 
-            for (const { name, tooltip, show } of view.columns.COLUMNS) {
+                for (const { name, tooltip, show } of view.columns.COLUMNS) {
 
-                const column = settings.dataRows.columns[name] ??= {};
+                    const column = settings.dataRows.columns[name] ??= {};
 
-                column.cellAlignment = getAlignment(name);
+                    column.cellAlignment = getAlignment(name);
 
-                if (show) column.cellRenderer = "continuaTests-" + name;
-                if (tooltip) column.headingTooltip = tooltip;
-            }
-        });
+                    if (show) column.cellRenderer = "continuaTests-" + name;
+                    if (tooltip) column.headingTooltip = tooltip;
+                }
+            });
 
         Continua.Grid.whenRendered(() => view.visualisation, () => {
 

@@ -1,5 +1,6 @@
 /**
- * Fits the beats to the kicks near them, each by a steady line through those of the beats around it.
+ * Fits the beats to the kicks near them, each by a steady line through those of the beats around
+ * it.
  */
 Continua.AnalysisKickFitting = (() => {
 
@@ -16,10 +17,10 @@ Continua.AnalysisKickFitting = (() => {
     const KICK_FIT_BEATS = 8;
     const MIN_KICKS = 6;
 
-    // How far (in slices: about 8 ms) an onset may be from the line through those of the beats around it to
-    // count towards it, and the share of them that must be that close for the line to be used: with more
-    // scattered than that, they're not one beat's kicks, such as off-beat bass notes or claps where the beats
-    // aren't on the kicks.
+    // How far (in slices: about 8 ms) an onset may be from the line through those of the beats
+    // around it to count towards it, and the share of them that must be that close for the line to
+    // be used: with more scattered than that, they're not one beat's kicks, such as off-beat bass
+    // notes or claps where the beats aren't on the kicks.
     const MAX_KICK_SCATTER = 0.69;
     const MIN_CLOSE_SHARE = 0.7;
 
@@ -44,9 +45,13 @@ Continua.AnalysisKickFitting = (() => {
      */
     const getAttackLead = (onsets) => {
 
-        const leads = onsets.filter(onset => onset !== null && onset.attack !== null).map(onset => onset.attack - onset.position).sort((x, y) => x - y);
+        const leads = onsets.filter(onset => onset !== null && onset.attack !== null)
+            .map(onset => onset.attack - onset.position)
+            .sort((x, y) => x - y);
 
-        if (leads.length < MIN_ATTACKS || leads.length < onsets.filter(onset => onset !== null).length / 2) {
+        if (leads.length < MIN_ATTACKS ||
+            leads.length < onsets.filter(onset => onset !== null).length / 2) {
+
             return 0;
         }
 
@@ -57,9 +62,9 @@ Continua.AnalysisKickFitting = (() => {
     };
 
     /**
-     * Gets the value at x = 0 of the line most of the points (onsets by beat) are close to, or null if
-     * there are too few, or they're not mostly close to one.  Those far from it (another sound, not the
-     * kick) are left out, rather than have even one of them pull the line off the rest.
+     * Gets the value at x = 0 of the line most of the points (onsets by beat) are close to, or null
+     * if there are too few, or they're not mostly close to one.  Those far from it (another sound,
+     * not the kick) are left out, rather than have even one of them pull the line off the rest.
      */
     const getSteadyValue = (points) => {
 
@@ -77,7 +82,8 @@ Continua.AnalysisKickFitting = (() => {
 
         const roughSlope = getMedian(slopes);
         const roughValue = getMedian(points.map(point => point.y - roughSlope * point.x));
-        const close = points.filter(point => Math.abs(point.y - roughValue - roughSlope * point.x) <= MAX_KICK_SCATTER);
+        const close = points.filter(point =>
+            Math.abs(point.y - roughValue - roughSlope * point.x) <= MAX_KICK_SCATTER);
 
         if (close.length < MIN_KICKS || close.length < points.length * MIN_CLOSE_SHARE) return null;
 
@@ -85,7 +91,8 @@ Continua.AnalysisKickFitting = (() => {
         const meanX = close.reduce((sum, point) => sum + point.x, 0) / close.length;
         const meanY = close.reduce((sum, point) => sum + point.y, 0) / close.length;
         const spreadX = close.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
-        const slope = close.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0) / spreadX;
+        const slope = close.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0) /
+            spreadX;
 
         return meanY - slope * meanX;
     };
@@ -93,12 +100,13 @@ Continua.AnalysisKickFitting = (() => {
     /**
      * Gets the beats' kicks, looked for closely around where the beats are moved by shift (in
      * slices), and where each beat would be on the line through those around it, if they keep close
-     * to it (or null); with how many beats that is, how far the kicks are from them on the whole, and
-     * how sharp the attacks are there; or null if there are none.
+     * to it (or null); with how many beats that is, how far the kicks are from them on the whole,
+     * and how sharp the attacks are there; or null if there are none.
      */
     const fitKicks = (a, envelopes, shift) => {
 
-        const found = a.beats.map(beat => Continua.AnalysisKickOnsets.findKickOnset(envelopes, beat + shift));
+        const found = a.beats.map(beat =>
+            Continua.AnalysisKickOnsets.findKickOnset(envelopes, beat + shift));
         const levels = found.filter(onset => onset !== null).map(onset => onset.level);
 
         if (!levels.length) return null;
@@ -108,10 +116,13 @@ Continua.AnalysisKickFitting = (() => {
         const loud = found.map(onset => onset !== null && onset.level >= quietest ? onset : null);
         const lead = getAttackLead(loud);
 
-        // Each kick's own attack where the attacks agree, as how far they are before the low band's onsets
-        // may differ between parts of the track, such as those with and without a bass line.
-        const onsets = loud.map(onset => onset === null ? null : (lead && onset.attack) || onset.position + lead);
-        const differences = a.beats.map((beat, i) => onsets[i] === null ? null : onsets[i] - beat).filter(difference => difference !== null);
+        // Each kick's own attack where the attacks agree, as how far they are before the low band's
+        // onsets may differ between parts of the track, such as those with and without a bass line.
+        const onsets = loud.map(onset => onset === null
+            ? null
+            : (lead && onset.attack) || onset.position + lead);
+        const differences = a.beats.map((beat, i) => onsets[i] === null ? null : onsets[i] - beat)
+            .filter(difference => difference !== null);
 
         if (!differences.length) return null;
 
@@ -121,7 +132,8 @@ Continua.AnalysisKickFitting = (() => {
 
             const points = [];
 
-            for (let j = Math.max(0, i - KICK_FIT_BEATS); j <= Math.min(a.beats.length - 1, i + KICK_FIT_BEATS); j++) {
+            for (let j = Math.max(0, i - KICK_FIT_BEATS);
+                j <= Math.min(a.beats.length - 1, i + KICK_FIT_BEATS); j++) {
 
                 if (onsets[j] !== null) points.push({ x: j - i, y: onsets[j] });
             }
@@ -131,7 +143,14 @@ Continua.AnalysisKickFitting = (() => {
 
         const positions = fitted.map((position, i) => position ?? a.beats[i] + typicalOffset);
 
-        return { onsets, fitted, typicalOffset, count: fitted.filter(position => position !== null).length, sharpness: Continua.AnalysisKickMeasures.getAttackSharpness(envelopes, positions), thump: Continua.AnalysisKickMeasures.getThump(envelopes, positions) };
+        return {
+            onsets,
+            fitted,
+            typicalOffset,
+            count: fitted.filter(position => position !== null).length,
+            sharpness: Continua.AnalysisKickMeasures.getAttackSharpness(envelopes, positions),
+            thump: Continua.AnalysisKickMeasures.getThump(envelopes, positions)
+        };
     };
 
     /**

@@ -7,15 +7,19 @@ Continua.LibraryScanning = (() => {
 
     const Contents = Continua.LibraryContents;
 
-    const AUDIO_EXTENSIONS = ["mp3", "m4a", "mp4", "aac", "flac", "wav", "ogg", "oga", "opus", "webm", "m4b", "aif", "aiff"];
+    const AUDIO_EXTENSIONS = [
+        "mp3", "m4a", "mp4", "aac", "flac", "wav", "ogg", "oga", "opus", "webm", "m4b", "aif",
+        "aiff"
+    ];
 
     const isAudioFile = (name) => AUDIO_EXTENSIONS.includes(name.split(".").pop().toLowerCase());
 
     const getStamp = (file) => file.size + ":" + file.lastModified;
 
     /**
-     * Adds a track found in a folder, reading its tags if it's new or its file has changed.  One that could be a duplicate
-     * is held back until the folders have been read (see Continua.LibraryDuplicates).
+     * Adds a track found in a folder, reading its tags if it's new or its file has changed.  One
+     * that could be a duplicate is held back until the folders have been read (see
+     * Continua.LibraryDuplicates).
      */
     const addFoundTrack = async (folder, path, file, source, found, changed) => {
 
@@ -30,7 +34,9 @@ Continua.LibraryScanning = (() => {
         if (existing && existing.stamp === stamp) return;
 
         const duplicate = existing ? null : Contents.duplicates.get(id);
-        const tags = duplicate?.stamp === stamp ? duplicate.tags : await Continua.Tags.read(file, path);
+        const tags = duplicate?.stamp === stamp
+            ? duplicate.tags
+            : await Continua.Tags.read(file, path);
 
         const track = {
             ...existing,
@@ -44,7 +50,8 @@ Continua.LibraryScanning = (() => {
             // The analysis is redone for a changed file.
             analysedVersion: existing && existing.stamp === stamp ? existing.analysedVersion : null,
             bpm: existing && existing.stamp === stamp ? existing.bpm : null,
-            duration: tags.duration || (existing && existing.stamp === stamp ? existing.duration : null)
+            duration: tags.duration ||
+                (existing && existing.stamp === stamp ? existing.duration : null)
         };
 
         if (!existing && Continua.LibraryDuplicates.hold(track, source)) {
@@ -92,7 +99,8 @@ Continua.LibraryScanning = (() => {
      */
     const removeMissing = async (folder, found) => {
 
-        const missingTracks = Continua.Library.getTracks().filter(track => track.folderId === folder.id && !found.has(track.id));
+        const missingTracks = Continua.Library.getTracks()
+            .filter(track => track.folderId === folder.id && !found.has(track.id));
         const missing = missingTracks.map(track => track.id);
 
         Continua.LibraryDuplicates.forget(folder.id, found);
@@ -146,8 +154,8 @@ Continua.LibraryScanning = (() => {
         }
     };
 
-    // Once folders have been read: the test cases and playlists then find their tracks again, and any new
-    // tracks are analysed.
+    // Once folders have been read: the test cases and playlists then find their tracks again, and
+    // any new tracks are analysed.
     const finishReading = () => {
 
         Contents.isScanning = false;

@@ -11,14 +11,18 @@ Continua.LibraryPanelPlaylists = (library) => {
 
     const newPlaylist = (trackIds) => {
 
-        Ren.CreateTextEditorPopupWindow("New playlist", "Playlist " + (Continua.Playlists.getAll().length + 1), (name) => {
+        Ren.CreateTextEditorPopupWindow(
+            "New playlist",
+            "Playlist " + (Continua.Playlists.getAll().length + 1),
+            (name) => {
 
-            name = name.replace(/\s+/g, " ").trim();
+                name = name.replace(/\s+/g, " ").trim();
 
-            if (!name) return;
+                if (!name) return;
 
-            Continua.Playlists.create(name, trackIds).then(playlist => { library.source = playlist.id; library.refresh(); });
-        });
+                Continua.Playlists.create(name, trackIds)
+                    .then(playlist => { library.source = playlist.id; library.refresh(); });
+            });
     };
 
     const renderSources = () => {
@@ -29,15 +33,22 @@ Continua.LibraryPanelPlaylists = (library) => {
 
             const button = h("button", {
                 type: "button",
-                class: "continua-source" + (library.source === key ? " continua-source--selected" : ""),
+                class: "continua-source" +
+                    (library.source === key ? " continua-source--selected" : ""),
                 onClick: () => { library.source = key; library.refresh(); }
-            }, h("span", { class: "continua-source__name" }, text), h("span", { class: "continua-source__count" }, countText));
+            }, h("span", { class: "continua-source__name" }, text),
+            h("span", { class: "continua-source__count" }, countText));
 
             // Tracks dropped on a playlist are added to it.
             if (extra?.playlistId) {
 
-                button.addEventListener("dragover", (event) => { event.preventDefault(); button.classList.add("continua-source--drop"); });
-                button.addEventListener("dragleave", () => button.classList.remove("continua-source--drop"));
+                button.addEventListener("dragover", (event) => {
+
+                    event.preventDefault();
+                    button.classList.add("continua-source--drop");
+                });
+                button.addEventListener(
+                    "dragleave", () => button.classList.remove("continua-source--drop"));
                 button.addEventListener("drop", (event) => {
 
                     event.preventDefault();
@@ -49,8 +60,16 @@ Continua.LibraryPanelPlaylists = (library) => {
                 });
 
                 Ren.AddContextMenuItems(button, () => [
-                    { text: "Rename playlist...", id: "continua-rename-playlist", action: () => renamePlaylist(extra.playlistId) },
-                    { text: "Delete playlist", id: "continua-delete-playlist", action: () => deletePlaylist(extra.playlistId) }
+                    {
+                        text: "Rename playlist...",
+                        id: "continua-rename-playlist",
+                        action: () => renamePlaylist(extra.playlistId)
+                    },
+                    {
+                        text: "Delete playlist",
+                        id: "continua-delete-playlist",
+                        action: () => deletePlaylist(extra.playlistId)
+                    }
                 ]);
             }
 
@@ -65,11 +84,18 @@ Continua.LibraryPanelPlaylists = (library) => {
         const playlists = Continua.Playlists.getAll();
 
         if (!playlists.length) {
-            sources.append(h("div", { class: "continua-sources__none" }, "None yet: make one, or save the queue as one."));
+            sources.append(h(
+                "div",
+                { class: "continua-sources__none" },
+                "None yet: make one, or save the queue as one."));
         }
 
         for (const playlist of playlists) {
-            sources.append(item(playlist.id, playlist.name, String(playlist.trackIds.length), { playlistId: playlist.id }));
+            sources.append(item(
+                playlist.id,
+                playlist.name,
+                String(playlist.trackIds.length),
+                { playlistId: playlist.id }));
         }
     };
 

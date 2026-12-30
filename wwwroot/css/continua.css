@@ -2,7 +2,8 @@
    the player across the top, the library on the left and the queue on the right. */
 
 /* The colours, light and, with continua-dark on the body (the player's dark mode button), dark.
-   The waveforms' are continua-waveform-palette.js's, and their lines' continua-waveform-style.js's. */
+   The waveforms' are continua-waveform-palette.js's, and their lines'
+   continua-waveform-style.js's. */
 .continua-body {
   --continua-page: #eceef3;
   --continua-panel: #fff;
@@ -55,8 +56,8 @@
   color-scheme: dark;
 }
 
-/* The page doesn't scroll.  It's said on the html element too, as Ren makes the body's overflow visible
-   while a window's dragged. */
+/* The page doesn't scroll.  It's said on the html element too, as Ren makes the body's overflow
+   visible while a window's dragged. */
 html:has(> .continua-body) {
   overflow: hidden;
 }
@@ -483,9 +484,9 @@ html:has(> .continua-body) {
   overflow: hidden;
 }
 
-/* Each part fills the one it's in, so that the rows scroll within the grid.  Any search box, which Ren puts
-   above the report, takes its height first.  Ren moves the whole of it up 18px, over the space for its quick
-   links, which aren't shown. */
+/* Each part fills the one it's in, so that the rows scroll within the grid.  Any search box, which
+   Ren puts above the report, takes its height first.  Ren moves the whole of it up 18px, over the
+   space for its quick links, which aren't shown. */
 .continua-grid .ren-visualisation {
   display: flex;
   flex-direction: column;
@@ -745,7 +746,8 @@ html:has(> .continua-body) {
   color: var(--continua-unavailable);
 }
 
-/* Faint, other than the selected row's and the one pointed at (see continua-library-panel-grid.js). */
+/* Faint, other than the selected row's and the one pointed at (see
+   continua-library-panel-grid.js). */
 .continua-library__buttons {
   display: flex;
   justify-content: flex-end;
@@ -957,14 +959,16 @@ html:has(> .continua-body) {
   height: 0 !important;
 }
 
-.ren-report-popup-window--minimised:is(.continua-analysis-window, .continua-tests-window) > .ren-report-popup-window__content-container {
+.ren-report-popup-window--minimised:is(.continua-analysis-window, .continua-tests-window) >
+    .ren-report-popup-window__content-container {
   display: none;
 }
 
 /* ---- Analysis window ---- */
 
 /* The contents fill the window, so that the waveform takes what the controls leave. */
-:is(.continua-analysis-window, .continua-tests-window) > .ren-report-popup-window__content-container {
+:is(.continua-analysis-window, .continua-tests-window) >
+    .ren-report-popup-window__content-container {
   height: 100%;
 }
 
@@ -1122,8 +1126,8 @@ html:has(> .continua-body) {
   min-height: 8rem;
 }
 
-/* The search box and filters look like the library's.  They overlap the empty row of tabs, to be nearer the
-   headings, and are in front of it so that they can be clicked. */
+/* The search box and filters look like the library's.  They overlap the empty row of tabs, to be
+   nearer the headings, and are in front of it so that they can be clicked. */
 .continua-tests__grid .ren-grid-set__simple-filter-bar {
   position: relative;
   z-index: 1;
@@ -1142,7 +1146,8 @@ html:has(> .continua-body) {
   font-size: 0.875rem;
 }
 
-.continua-tests__grid :is(.ren-grid-set__simple-search-box, .ren-grid-set__simple-filter):focus-visible {
+.continua-tests__grid
+    :is(.ren-grid-set__simple-search-box, .ren-grid-set__simple-filter):focus-visible {
   outline-color: var(--continua-focus);
 }
 

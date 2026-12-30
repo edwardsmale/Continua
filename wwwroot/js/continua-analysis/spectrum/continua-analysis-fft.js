@@ -1,6 +1,6 @@
 /**
- * The FFT (Bo's Fft.cpp): a 512-point FFT of each channel of each slice, unwindowed, the magnitudes of bins 1 to 63 of
- * the two channels added.
+ * The FFT (Bo's Fft.cpp): a 512-point FFT of each channel of each slice, unwindowed, the magnitudes
+ * of bins 1 to 63 of the two channels added.
  */
 Continua.AnalysisFft = (() => {
 

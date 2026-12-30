@@ -5,7 +5,8 @@ Continua.AnalysisOverview = (() => {
 
     "use strict";
 
-    const { LF_FREQ, NUM_FREQS, OVERVIEW_RATE, SAMPLE_RATE, SLICE_LENGTH, VLF_FREQ } = Continua.AnalysisConstants;
+    const { LF_FREQ, NUM_FREQS, OVERVIEW_RATE, SAMPLE_RATE, SLICE_LENGTH, VLF_FREQ } =
+        Continua.AnalysisConstants;
 
     /**
      * Gets the waveform overview: OVERVIEW_RATE columns a second, each with its peak amplitude and

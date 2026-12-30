@@ -1,7 +1,7 @@
 /**
- * The browser's IndexedDB database, which Continua keeps everything in, so that nothing is worked out twice: the music
- * folders (their handles), the tracks' tags, their analyses (beats, downbeats, phrases, mix points and waveform), the
- * playlists, the test cases and the settings.
+ * The browser's IndexedDB database, which Continua keeps everything in, so that nothing is worked
+ * out twice: the music folders (their handles), the tracks' tags, their analyses (beats, downbeats,
+ * phrases, mix points and waveform), the playlists, the test cases and the settings.
  */
 Continua.Store = (() => {
 

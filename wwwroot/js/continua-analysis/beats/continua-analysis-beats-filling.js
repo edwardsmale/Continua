@@ -1,6 +1,6 @@
 /**
- * The last stages of BeatDetector: fills the gaps between the beaty bits, makes them whole bars, and carries the beats
- * on before the first and after the last.
+ * The last stages of BeatDetector: fills the gaps between the beaty bits, makes them whole bars,
+ * and carries the beats on before the first and after the last.
  */
 Continua.AnalysisBeatsFilling = (() => {
 
@@ -34,7 +34,8 @@ Continua.AnalysisBeatsFilling = (() => {
 
             if (beatsApart > 1) {
 
-                beatsApart = toInt((next - prev) / Continua.AnalysisLocalBeatLengths.beatLengthAt(a, prev));
+                beatsApart = toInt((next - prev) /
+                    Continua.AnalysisLocalBeatLengths.beatLengthAt(a, prev));
 
                 if (beatsApart < 16) {
 
@@ -56,7 +57,8 @@ Continua.AnalysisBeatsFilling = (() => {
                         if (numBeats < 1) continue;
 
                         const beatLength = (next - prev) / numBeats;
-                        const score = Continua.AnalysisBeatScores.getTweakScore2(a, numBeats, beatLength, prev + beatLength);
+                        const score = Continua.AnalysisBeatScores.getTweakScore2(
+                            a, numBeats, beatLength, prev + beatLength);
 
                         if (score > bestScore) {
 
@@ -102,7 +104,8 @@ Continua.AnalysisBeatsFilling = (() => {
 
             if (toInt((next - prev) / a.initialBeatLength) > 1) {
 
-                const bl = 0.5 * (Continua.AnalysisLocalBeatLengths.beatLengthAt(a, next) + Continua.AnalysisLocalBeatLengths.beatLengthAt(a, prev));
+                const bl = 0.5 * (Continua.AnalysisLocalBeatLengths.beatLengthAt(a, next) +
+                    Continua.AnalysisLocalBeatLengths.beatLengthAt(a, prev));
                 const beatsApart = toInt((next - prev) / bl / 4) * 4 + 1;
                 const beatLength = (next - prev) / beatsApart;
 

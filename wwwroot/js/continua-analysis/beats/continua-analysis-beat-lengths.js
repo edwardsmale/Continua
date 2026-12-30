@@ -1,5 +1,6 @@
 /**
- * The beat lengths worth trying: only those that move a beat within 256 of the start to a different slice.
+ * The beat lengths worth trying: only those that move a beat within 256 of the start to a different
+ * slice.
  */
 Continua.AnalysisBeatLengths = (() => {
 

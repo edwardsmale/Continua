@@ -1,5 +1,6 @@
 /**
- * The Analysis window's waveform, close up, which is scrolled to zoom and dragged to move, and its line of details.
+ * The Analysis window's waveform, close up, which is scrolled to zoom and dragged to move, and its
+ * line of details.
  */
 Continua.AnalysisWindowWaveform = (view) => {
 
@@ -9,7 +10,10 @@ Continua.AnalysisWindowWaveform = (view) => {
     const { formatTime, trackLabel } = Continua.Formatting;
 
     const summary = h("div", { class: "continua-analysis__summary" });
-    const canvas = h("canvas", { class: "continua-analysis__canvas", title: "Scroll to zoom, drag to move, click to put the cursor" });
+    const canvas = h("canvas", {
+        class: "continua-analysis__canvas",
+        title: "Scroll to zoom, drag to move, click to put the cursor"
+    });
     const canvasLines = Continua.WaveformLines.createLineLayer();
 
     const draw = () => {
@@ -18,20 +22,40 @@ Continua.AnalysisWindowWaveform = (view) => {
         const state = Continua.Player.getState();
         const playhead = state.current?.trackId === view.trackId ? state.current.position : null;
 
-        canvasLines.show([Continua.Waveform.drawWaveform(context, width, view.working, { from: view.from, to: view.to, playhead, cursor: view.cursor, lane: { top: 0, height }, labels: true })]);
+        canvasLines.show([Continua.Waveform.drawWaveform(context, width, view.working, {
+            from: view.from,
+            to: view.to,
+            playhead,
+            cursor: view.cursor,
+            lane: { top: 0, height },
+            labels: true
+        })]);
 
         const beats = view.working.beats;
 
         summary.innerHTML = "";
         summary.append(...[
             h("strong", {}, trackLabel(view.track)),
-            h("span", {}, view.working.bpm ? view.working.bpm.toFixed(4) + " BPM" : "No tempo found"),
+            h(
+                "span",
+                {},
+                view.working.bpm ? view.working.bpm.toFixed(4) + " BPM" : "No tempo found"),
             h("span", {}, beats.length + " beats"),
-            h("span", {}, "mix-in " + (view.working.mixIn ? formatTime(view.working.mixIn.time) + " (" + view.working.mixIn.beats + " beats)" : "none")),
-            h("span", {}, "mix-out " + (view.working.mixOut ? formatTime(view.working.mixOut.time) + " (" + view.working.mixOut.beats + " beats)" : "none")),
-            view.working.corrected ? h("span", { class: "continua-analysis__corrected" }, "corrected by hand") : null,
-            view.working.failure ? h("span", { class: "continua-analysis__failure" }, view.working.failure) : null,
-            ...(view.working.warnings || []).map(warning => h("span", { class: "continua-analysis__warning" }, warning))
+            h("span", {}, "mix-in " + (view.working.mixIn
+                ? formatTime(view.working.mixIn.time) + " (" + view.working.mixIn.beats + " beats)"
+                : "none")),
+            h("span", {}, "mix-out " + (view.working.mixOut
+                ? formatTime(view.working.mixOut.time) + " (" + view.working.mixOut.beats +
+                    " beats)"
+                : "none")),
+            view.working.corrected
+                ? h("span", { class: "continua-analysis__corrected" }, "corrected by hand")
+                : null,
+            view.working.failure
+                ? h("span", { class: "continua-analysis__failure" }, view.working.failure)
+                : null,
+            ...(view.working.warnings || [])
+                .map(warning => h("span", { class: "continua-analysis__warning" }, warning))
         ].filter(Boolean));
     };
 
@@ -51,8 +75,8 @@ Continua.AnalysisWindowWaveform = (view) => {
         draw();
     }, { passive: false });
 
-    // A click on a downbeat's line, or as good as, puts the cursor on it, so that it's clear whether
-    // it's one of those from the cursor on.
+    // A click on a downbeat's line, or as good as, puts the cursor on it, so that it's clear
+    // whether it's one of those from the cursor on.
     const toDownbeat = (time, tolerance) => {
 
         const isOnIt = (downbeat) => Math.abs(downbeat - time) <= Math.min(tolerance, 0.1);
@@ -97,7 +121,9 @@ Continua.AnalysisWindowWaveform = (view) => {
 
             const rect = canvas.getBoundingClientRect();
 
-            view.cursor = toDownbeat(view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from), 3 * (view.to - view.from) / rect.width);
+            view.cursor = toDownbeat(
+                view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from),
+                3 * (view.to - view.from) / rect.width);
 
             // Even one that puts it where it was: what's before it now is left alone.
             view.fromCursor = null;
@@ -126,7 +152,8 @@ Continua.AnalysisWindowWaveform = (view) => {
 
             if (position > view.to - span * 0.1 || position < view.from) {
 
-                view.from = Math.max(0, Math.min(view.working.duration - span, position - span * 0.1));
+                view.from = Math.max(
+                    0, Math.min(view.working.duration - span, position - span * 0.1));
                 view.to = view.from + span;
             }
 

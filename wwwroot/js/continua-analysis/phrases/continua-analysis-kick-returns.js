@@ -7,10 +7,10 @@ Continua.AnalysisKickReturns = (() => {
 
     const { getMedian, maxOf } = Continua.AnalysisNumbers;
 
-    // For the kicks to drop out and return: how many beats they must be steady for on both sides, how many they
-    // may be out for, the least they must thump (see getThump), how many times
-    // stronger they may be on one side than the other, and how much of that there may be on the beats without
-    // them, and must be on those with them.
+    // For the kicks to drop out and return: how many beats they must be steady for on both sides,
+    // how many they may be out for, the least they must thump (see getThump), how many times
+    // stronger they may be on one side than the other, and how much of that there may be on the
+    // beats without them, and must be on those with them.
     const KICK_RETURN_BEATS = 16;
     const MIN_KICK_GAP = 2;
     const MAX_KICK_GAP = 8;
@@ -20,9 +20,10 @@ Continua.AnalysisKickReturns = (() => {
     const KICK_PRESENT_SHARE = 0.4;
 
     /**
-     * Gets the beats that the kicks return on after dropping out: with a kick on each of the KICK_RETURN_BEATS
-     * beats before they do and from then on (but for one, perhaps), and none on the 2 beats or more
-     * between.  They nearly always return at the start of a phrase, or else halfway through one, to the beat.
+     * Gets the beats that the kicks return on after dropping out: with a kick on each of the
+     * KICK_RETURN_BEATS beats before they do and from then on (but for one, perhaps), and none on
+     * the 2 beats or more between.  They nearly always return at the start of a phrase, or else
+     * halfway through one, to the beat.
      *
      * @param {number[]} beats - The beats, on their kicks (see getBeatsOnKicks).
      */
@@ -33,7 +34,8 @@ Continua.AnalysisKickReturns = (() => {
 
         for (let gap = MIN_KICK_GAP; gap <= MAX_KICK_GAP; gap++) {
 
-            for (let index = gap + KICK_RETURN_BEATS; index + KICK_RETURN_BEATS <= beats.length; index++) {
+            for (let index = gap + KICK_RETURN_BEATS; index + KICK_RETURN_BEATS <= beats.length;
+                index++) {
 
                 const before = thumps.slice(index - gap - KICK_RETURN_BEATS, index - gap);
                 const between = thumps.slice(index - gap, index);
@@ -52,7 +54,9 @@ Continua.AnalysisKickReturns = (() => {
                 const hasKick = (thump) => thump >= typical * KICK_PRESENT_SHARE;
                 const isSteady = (values) => values.filter(hasKick).length >= KICK_RETURN_BEATS - 1;
 
-                if (isSteady(before) && isSteady(after) && hasKick(before[before.length - 1]) && after[0] >= getMedian(after)) {
+                if (isSteady(before) && isSteady(after) && hasKick(before[before.length - 1]) &&
+                    after[0] >= getMedian(after)) {
+
                     returns.push(index);
                 }
             }

@@ -1,25 +1,30 @@
 /**
- * Plays the tracks, through the Web Audio API, and goes from one to the next in the queue, beat matched where it can.
- * This is what the rest of Continua uses; its parts are in the files beside this, and its state is Continua.PlayerState.
+ * Plays the tracks, through the Web Audio API, and goes from one to the next in the queue, beat
+ * matched where it can.  This is what the rest of Continua uses; its parts are in the files beside
+ * this, and its state is Continua.PlayerState.
  *
- * Each playing track is a deck (see Continua.Deck): its decoded audio, played from an offset at a rate (which changes
- * its tempo and pitch together, as a record deck does), through a low-shelf EQ (for the bass swap), a high-pass
- * filter and a gain.
+ * Each playing track is a deck (see Continua.Deck): its decoded audio, played from an offset at a
+ * rate (which changes its tempo and pitch together, as a record deck does), through a low-shelf EQ
+ * (for the bass swap), a high-pass filter and a gain.
  *
  * A transition from the playing track (A) to the next (B) is one of:
  *
- * - beatmix: B starts on A's mix-out (a phrase start near A's end) from its own mix-in (a phrase start near its start),
- * at the rate that makes its tempo A's, faded in over the first half of the mix while A plays on; half way, on a bar
- * line, the bass swaps (A's low end is cut, B's let in), and A fades out over the second half.  B then drifts back to
- * its own tempo over 32 beats.  It's longer where both tracks' phrases are regular, and shorter where they aren't (see
- * Continua.PlayerMixLengths), and a long one may go between them in other ways (see Continua.PlayerMixStyles).  Their tempos must be within MAX_RATE_CHANGE of each other (or of half or double).
- * - echo: A is cut on a downbeat, its last beat echoing out in time, under a rising noise sweep, and B comes in two beats
- * later.
+ * - beatmix: B starts on A's mix-out (a phrase start near A's end) from its own mix-in (a phrase
+ * start near its start), at the rate that makes its tempo A's, faded in over the first half of the
+ * mix while A plays on; half way, on a bar line, the bass swaps (A's low end is cut, B's let in),
+ * and A fades out over the second half.  B then drifts back to its own tempo over 32 beats.  It's
+ * longer where both tracks' phrases are regular, and shorter where they aren't (see
+ * Continua.PlayerMixLengths), and a long one may go between them in other ways (see
+ * Continua.PlayerMixStyles).  Their tempos must be within MAX_RATE_CHANGE of each other (or of half
+ * or double).
+ * - echo: A is cut on a downbeat, its last beat echoing out in time, under a rising noise sweep,
+ * and B comes in two beats later.
  * - brake: A slows to a stop, as a record does when the deck's turned off, and B starts.
  * - fade: A fades out at its end, as B starts.  For a track without a beat.
  * - skip: A quick crossfade, for the Next button.
  *
- * Mixing is opportunistic: a beatmix where the tracks allow it, and otherwise an echo or a brake (or a fade).
+ * Mixing is opportunistic: a beatmix where the tracks allow it, and otherwise an echo or a brake
+ * (or a fade).
  */
 Continua.Player = (() => {
 
@@ -46,7 +51,16 @@ Continua.Player = (() => {
         incoming: describeDeck(State.incoming),
         isPlaying: !!State.current && !State.isPaused,
         isPaused: State.isPaused,
-        plan: State.plan && { type: State.plan.type, trackId: State.plan.trackId, beats: State.plan.beats, style: State.plan.style, at: State.plan.at, end: State.plan.end, committed: !!State.plan.committed, inSeconds: State.plan.at - now() },
+        plan: State.plan && {
+            type: State.plan.type,
+            trackId: State.plan.trackId,
+            beats: State.plan.beats,
+            style: State.plan.style,
+            at: State.plan.at,
+            end: State.plan.end,
+            committed: !!State.plan.committed,
+            inSeconds: State.plan.at - now()
+        },
         queue: State.queue.slice(),
         volume: State.volume,
         autoMix: State.autoMix,

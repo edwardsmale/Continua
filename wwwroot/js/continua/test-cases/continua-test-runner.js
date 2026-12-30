@@ -8,24 +8,24 @@ Continua.TestRunner = (() => {
     // Where the results are kept, in the settings.
     const RESULTS_SETTING = "testResults";
 
-    // The last result of each test case that's been run, by track id: { savedOn, result, error, found }, where
-    // savedOn is when the test case it was for was saved, and found the fresh analysis (or only its mix points,
-    // once the page has been reloaded).
+    // The last result of each test case that's been run, by track id: { savedOn, result, error,
+    // found }, where savedOn is when the test case it was for was saved, and found the fresh
+    // analysis (or only its mix points, once the page has been reloaded).
     const results = new Map();
 
-    // How many tests run at once, each on its own thread: one is left for the page, and there's a limit as
-    // each holds a whole track's audio.
+    // How many tests run at once, each on its own thread: one is left for the page, and there's a
+    // limit as each holds a whole track's audio.
     const MAX_RUNNING = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1));
 
-    // The tests not yet finished, in order, by track id: { promise, resolve }, and the track ids of those
-    // being run.
+    // The tests not yet finished, in order, by track id: { promise, resolve }, and the track ids of
+    // those being run.
     const waiting = new Map();
     const running = new Set();
 
     const resultsChanged = () => Continua.Events.continuaTestResultsChanged.notify();
 
-    // Gets copies of the track's channels for a worker.  The audio isn't kept, as the tests would push the
-    // player's tracks out of the decoder's cache.
+    // Gets copies of the track's channels for a worker.  The audio isn't kept, as the tests would
+    // push the player's tracks out of the decoder's cache.
     const getChannels = async (trackId) => {
 
         const buffer = await Continua.Decoder.decode(trackId, { keep: false });
@@ -37,10 +37,11 @@ Continua.TestRunner = (() => {
     };
 
     /**
-     * Runs a test: analyses the test case's track afresh (without storing the analysis) and compares it with
-     * what was expected.
+     * Runs a test: analyses the test case's track afresh (without storing the analysis) and
+     * compares it with what was expected.
      *
-     * @returns {Promise<{savedOn: number, result: object|null, error: string|null, found: object|null}>}
+     * @returns {Promise<{savedOn: number, result: object|null, error: string|null, found:
+     *   object|null}>}
      */
     const runTest = async (testCase) => {
 
@@ -83,10 +84,17 @@ Continua.TestRunner = (() => {
                     reject(new Error(event.message || "The analysis couldn't be run"));
                 };
 
-                worker.postMessage({ id: 1, left, right, tagBpm: track?.tagBpm || null }, right ? [left.buffer, right.buffer] : [left.buffer]);
+                worker.postMessage(
+                    { id: 1, left, right, tagBpm: track?.tagBpm || null },
+                    right ? [left.buffer, right.buffer] : [left.buffer]);
             });
 
-            return { savedOn, result: Continua.TestComparison.compare(testCase.expected, found), error: null, found };
+            return {
+                savedOn,
+                result: Continua.TestComparison.compare(testCase.expected, found),
+                error: null,
+                found
+            };
         }
         catch (error) {
 
@@ -95,14 +103,15 @@ Continua.TestRunner = (() => {
     };
 
     /**
-     * Keeps the results in the browser, without the whole of the fresh analyses, or the errors, which may
-     * only be that a folder isn't connected yet.
+     * Keeps the results in the browser, without the whole of the fresh analyses, or the errors,
+     * which may only be that a folder isn't connected yet.
      */
     const storeResults = () => Continua.Store.setSetting(RESULTS_SETTING, {
         version: Continua.Analyser.VERSION,
         results: Array.from(results)
             .filter(([, { result }]) => result)
-            .map(([trackId, { savedOn, result, found }]) => ({ trackId, savedOn, result, found: { mixIn: found.mixIn, mixOut: found.mixOut } }))
+            .map(([trackId, { savedOn, result, found }]) =>
+                ({ trackId, savedOn, result, found: { mixIn: found.mixIn, mixOut: found.mixOut } }))
     });
 
     /**
@@ -122,8 +131,8 @@ Continua.TestRunner = (() => {
     /**
      * Gets how a test case's test stands.
      *
-     * @returns {object|null} { isWaiting } or { isRunning }, its last result (see results), or null if it hasn't
-     * been run since the test case was saved.
+     * @returns {object|null} { isWaiting } or { isRunning }, its last result (see results), or null
+     * if it hasn't been run since the test case was saved.
      */
     const getResult = (testCase) => {
 
@@ -180,14 +189,16 @@ Continua.TestRunner = (() => {
      * Runs tests in the background, several at once, their results being kept (see getResult).  One
      * that's already waiting isn't run twice.
      *
-     * @param {string[]} [trackIds] - Only these tracks' test cases, ahead of any that are waiting; all of them if
-     * left out.
+     * @param {string[]} [trackIds] - Only these tracks' test cases, ahead of any that are waiting;
+     * all of them if left out.
      * @returns {Promise} Resolved once they've all been run.
      */
     const run = async (trackIds) => {
 
-        const wanted = trackIds || (await Continua.TestCases.getAll()).map(testCase => testCase.trackId);
-        const others = trackIds ? Array.from(waiting).filter(([trackId]) => !running.has(trackId) && !trackIds.includes(trackId)) : [];
+        const wanted = trackIds ||
+            (await Continua.TestCases.getAll()).map(testCase => testCase.trackId);
+        const others = trackIds ? Array.from(waiting).filter(([trackId]) => !running.has(trackId) &&
+            !trackIds.includes(trackId)) : [];
 
         for (const trackId of wanted) {
 

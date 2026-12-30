@@ -19,7 +19,8 @@ Continua.LibraryFolders = (() => {
         for (const folder of Contents.foldersNeedingPermission.slice()) {
 
             if (await folder.handle.requestPermission({ mode: "read" }) === "granted") {
-                Contents.foldersNeedingPermission = Contents.foldersNeedingPermission.filter(item => item !== folder);
+                Contents.foldersNeedingPermission = Contents.foldersNeedingPermission.filter(item =>
+                    item !== folder);
             }
         }
 
@@ -49,8 +50,8 @@ Continua.LibraryFolders = (() => {
     };
 
     /**
-     * Finds the imported folder (see Continua.LibraryImport) that a folder the user has chosen is, by
-     * whether it has at least half of a sample of its tracks, whatever its name.
+     * Finds the imported folder (see Continua.LibraryImport) that a folder the user has chosen is,
+     * by whether it has at least half of a sample of its tracks, whatever its name.
      */
     const findImportedFolder = async (handle) => {
 
@@ -60,7 +61,8 @@ Continua.LibraryFolders = (() => {
 
             if (folder.handle) continue;
 
-            const folderTracks = Continua.Library.getTracks().filter(track => track.folderId === folder.id);
+            const folderTracks = Continua.Library.getTracks()
+                .filter(track => track.folderId === folder.id);
             const step = Math.max(1, folderTracks.length / SAMPLE_SIZE);
 
             let checked = 0;
@@ -85,8 +87,8 @@ Continua.LibraryFolders = (() => {
     const isWaitingToBeChosen = (folder) => !folder.handle && canKeepFolders();
 
     /**
-     * Asks the user for a folder of music, and adds it to the library, or connects it to the imported
-     * folder it is.
+     * Asks the user for a folder of music, and adds it to the library, or connects it to the
+     * imported folder it is.
      */
     const addFolder = async () => {
 
@@ -156,7 +158,8 @@ Continua.LibraryFolders = (() => {
 
         input.addEventListener("change", async () => {
 
-            const files = Array.from(input.files).filter(file => Continua.LibraryScanning.isAudioFile(file.name));
+            const files = Array.from(input.files)
+                .filter(file => Continua.LibraryScanning.isAudioFile(file.name));
 
             if (files.length === 0) return;
 
@@ -175,9 +178,11 @@ Continua.LibraryFolders = (() => {
 
             for (const file of files) {
 
-                const path = (file.webkitRelativePath || file.name).split("/").slice(1).join("/") || file.name;
+                const path = (file.webkitRelativePath || file.name).split("/").slice(1).join("/") ||
+                    file.name;
 
-                await Continua.LibraryScanning.addFoundTrack(folder, path, file, file, found, changed);
+                await Continua.LibraryScanning.addFoundTrack(
+                    folder, path, file, file, found, changed);
             }
 
             await Continua.Store.putAll("tracks", changed);
@@ -196,9 +201,11 @@ Continua.LibraryFolders = (() => {
     const removeFolder = async (folderId) => {
 
         Contents.folders = Contents.folders.filter(folder => folder.id !== folderId);
-        Contents.foldersNeedingPermission = Contents.foldersNeedingPermission.filter(folder => folder.id !== folderId);
+        Contents.foldersNeedingPermission = Contents.foldersNeedingPermission.filter(folder =>
+            folder.id !== folderId);
 
-        const folderTracks = Continua.Library.getTracks().filter(track => track.folderId === folderId);
+        const folderTracks = Continua.Library.getTracks()
+            .filter(track => track.folderId === folderId);
         const ids = folderTracks.map(track => track.id);
 
         await Continua.Playlists.rememberTracks(folderTracks);

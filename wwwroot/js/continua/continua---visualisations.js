@@ -1,5 +1,6 @@
 /**
- * Registers the parts of the page as types of Ren visualisation, which Views/Home/Index.cshtml puts in their places.
+ * Registers the parts of the page as types of Ren visualisation, which Views/Home/Index.cshtml puts
+ * in their places.
  */
 Continua.Visualisations = (() => {
 
@@ -8,19 +9,20 @@ Continua.Visualisations = (() => {
     /**
      * @param {function} create - Creates the visualisation, returning { element }.
      */
-    const register = (visualisationTypeName, tagName, create) => Ren.Extensions.registerVisualisationType(
-        {
-            visualisationTypeName,
-            tagName,
-            renderImmediately: true,
-            availableOptions: {},
-            synchronisedOptions: {},
-            defaultOptions: {
-                suppressLoadingAnimation: true
+    const register = (visualisationTypeName, tagName, create) =>
+        Ren.Extensions.registerVisualisationType(
+            {
+                visualisationTypeName,
+                tagName,
+                renderImmediately: true,
+                availableOptions: {},
+                synchronisedOptions: {},
+                defaultOptions: {
+                    suppressLoadingAnimation: true
+                },
+                getCreateFunction: () => create
             },
-            getCreateFunction: () => create
-        },
-        { selfClosing: true });
+            { selfClosing: true });
 
     return { register };
 })();

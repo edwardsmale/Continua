@@ -6,7 +6,8 @@ Continua.AnalysisBeatsOnKicks = (() => {
     "use strict";
 
     /**
-     * Gets the beats moved onto their kicks, where they have them, with the others spaced evenly between.
+     * Gets the beats moved onto their kicks, where they have them, with the others spaced evenly
+     * between.
      */
     const getBeatsOnKicks = (a, envelopes) => {
 
@@ -14,7 +15,13 @@ Continua.AnalysisBeatsOnKicks = (() => {
 
         if (!best) return a.beats;
 
-        return Continua.AnalysisTempoCarrying.carrySteadyTempo(Continua.AnalysisKickFitting.fillUnfittedBeats(a.beats, Continua.AnalysisSteadySections.straightenSteadySections(best.fitted, a.beats), best.onsets, best.typicalOffset), envelopes);
+        return Continua.AnalysisTempoCarrying.carrySteadyTempo(
+            Continua.AnalysisKickFitting.fillUnfittedBeats(
+                a.beats,
+                Continua.AnalysisSteadySections.straightenSteadySections(best.fitted, a.beats),
+                best.onsets,
+                best.typicalOffset),
+            envelopes);
     };
 
     /**

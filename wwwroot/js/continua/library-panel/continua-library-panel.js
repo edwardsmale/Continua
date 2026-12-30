@@ -1,7 +1,8 @@
 /**
- * The music library: the folders and playlists down the side, and the tracks, searchable (by title, artist, album or
- * genre, or by BPM, as 120-128) and sortable, each with buttons to play it now, mix it in now, play it next, or add it to
- * the end of the queue.  Its parts are in the files beside this.
+ * The music library: the folders and playlists down the side, and the tracks, searchable (by title,
+ * artist, album or genre, or by BPM, as 120-128) and sortable, each with buttons to play it now,
+ * mix it in now, play it next, or add it to the end of the queue.  Its parts are in the files
+ * beside this.
  */
 Continua.LibraryPanel = () => {
 
@@ -40,21 +41,42 @@ Continua.LibraryPanel = () => {
         library.playlists.sources,
         h("div", { class: "continua-library__side-buttons" },
             h("button", {
-                type: "button", class: "continua-button continua-button--wide", html: icon("playlistAdd") + "<span>New playlist</span>",
+                type: "button",
+                class: "continua-button continua-button--wide",
+                html: icon("playlistAdd") + "<span>New playlist</span>",
                 onClick: () => library.playlists.newPlaylist([])
             }),
             h("button", {
-                type: "button", class: "continua-button continua-button--wide", html: icon("folder") + "<span>Add music folder</span>",
+                type: "button",
+                class: "continua-button continua-button--wide",
+                html: icon("folder") + "<span>Add music folder</span>",
                 onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
             })),
         library.folders.folderList,
-        h("div", { class: "continua-library__transfer" }, library.transfer.exportButton, library.transfer.importButton),
-        h("label", { class: "continua-background-toggle" }, library.folders.backgroundToggle, "Analyse in the background"),
+        h(
+            "div",
+            { class: "continua-library__transfer" },
+            library.transfer.exportButton,
+            library.transfer.importButton),
+        h(
+            "label",
+            { class: "continua-background-toggle" },
+            library.folders.backgroundToggle,
+            "Analyse in the background"),
         library.transfer.status);
 
     const main = h("div", { class: "continua-library__main" },
-        h("div", { class: "continua-library__top" }, library.header.heading, library.header.count, library.header.listActions),
-        h("div", { class: "continua-library__filters" }, library.filters.search, library.filters.genreSelect),
+        h(
+            "div",
+            { class: "continua-library__top" },
+            library.header.heading,
+            library.header.count,
+            library.header.listActions),
+        h(
+            "div",
+            { class: "continua-library__filters" },
+            library.filters.search,
+            library.filters.genreSelect),
         library.grid.rowStyles,
         h("div", { class: "continua-list" }, library.grid.gridElement, empty));
 
@@ -69,16 +91,26 @@ Continua.LibraryPanel = () => {
         if (!Continua.Library.getFolders().length) {
 
             empty.replaceChildren(
-                h("p", {}, "Continua plays the music on this computer.  Add a folder of music to begin."),
-                h("p", {}, "Its files stay here: they're read by your browser, analysed for their beats and phrases, and played, all on this computer."),
+                h(
+                    "p",
+                    {},
+                    "Continua plays the music on this computer.  Add a folder of music to begin."),
+                h(
+                    "p",
+                    {},
+                    "Its files stay here: they're read by your browser, analysed for their beats " +
+                    "and phrases, and played, all on this computer."),
                 h("button", {
-                    type: "button", class: "continua-button continua-button--primary", html: icon("folder") + "<span>Add music folder</span>",
+                    type: "button",
+                    class: "continua-button continua-button--primary",
+                    html: icon("folder") + "<span>Add music folder</span>",
                     onClick: () => Continua.LibraryFolders.addFolder().catch(showError)
                 }));
         }
         else if (!rows.length) {
 
-            empty.textContent = library.source === "all" || Continua.Playlists.get(library.source)?.trackIds.length ?
+            empty.textContent = library.source === "all" ||
+                Continua.Playlists.get(library.source)?.trackIds.length ?
                 "No tracks match." :
                 "This playlist is empty: drag tracks onto its name, or use their menus.";
         }
@@ -94,13 +126,21 @@ Continua.LibraryPanel = () => {
 
     library.refresh = refresh;
 
-    Continua.Events.continuaLibraryChanged.handle(() => { library.filters.renderGenres(); library.folders.renderFolders(); refresh(); });
+    Continua.Events.continuaLibraryChanged.handle(() => {
+
+        library.filters.renderGenres();
+        library.folders.renderFolders();
+        refresh();
+    });
     Continua.Events.continuaPlaylistsChanged.handle(() => refresh());
     Continua.Events.continuaPlayerChanged.handle(() => library.grid.showPlaying());
 
     Continua.Events.continuaAnalysisProgress.handle((progress) => {
 
-        library.transfer.status.textContent = progress?.text ? progress.text + (progress.fraction !== null && progress.fraction !== undefined ? " " + Math.round(progress.fraction * 100) + "%" : "") : "";
+        const hasFraction = progress?.fraction !== null && progress?.fraction !== undefined;
+        const percentage = hasFraction ? " " + Math.round(progress.fraction * 100) + "%" : "";
+
+        library.transfer.status.textContent = progress?.text ? progress.text + percentage : "";
     });
 
     library.filters.renderGenres();

@@ -1,11 +1,11 @@
 /**
  * Adds what's in a file written by Continua.LibraryExport to this library.
  *
- * The browser's access to a music folder can't be in the file, so its tracks wait, unplayable, until the
- * folder is chosen again (see Continua.LibraryFolders.addFolder), when those whose files haven't changed keep
- * their analyses.  Duplicates of tracks here aren't imported: what had them has the tracks here instead.
- * Nothing already here is lost: an analysis is only replaced by one that's newer or has been corrected by
- * hand, and a test case by one saved later.
+ * The browser's access to a music folder can't be in the file, so its tracks wait, unplayable,
+ * until the folder is chosen again (see Continua.LibraryFolders.addFolder), when those whose files
+ * haven't changed keep their analyses.  Duplicates of tracks here aren't imported: what had them
+ * has the tracks here instead.  Nothing already here is lost: an analysis is only replaced by one
+ * that's newer or has been corrected by hand, and a test case by one saved later.
  */
 Continua.LibraryImport = (() => {
 
@@ -23,13 +23,16 @@ Continua.LibraryImport = (() => {
         typeof item?.$bytes === "string" ? fromBase64(item.$bytes) : item);
 
     /**
-     * Reads the file's lines.  One that isn't gzipped is read too, as some browsers unzip downloads.
+     * Reads the file's lines.  One that isn't gzipped is read too, as some browsers unzip
+     * downloads.
      */
     const readLines = async function* (file) {
 
         const start = new Uint8Array(await file.slice(0, 2).arrayBuffer());
         const isZipped = start[0] === 0x1f && start[1] === 0x8b;
-        const bytes = isZipped ? file.stream().pipeThrough(new DecompressionStream("gzip")) : file.stream();
+        const bytes = isZipped
+            ? file.stream().pipeThrough(new DecompressionStream("gzip"))
+            : file.stream();
         const reader = bytes.pipeThrough(new TextDecoderStream()).getReader();
 
         let parts = [];
@@ -58,7 +61,14 @@ Continua.LibraryImport = (() => {
      */
     const readContents = async (file) => {
 
-        const contents = { folders: [], tracks: [], playlists: [], testCases: [], settings: [], analysisCount: 0 };
+        const contents = {
+            folders: [],
+            tracks: [],
+            playlists: [],
+            testCases: [],
+            settings: [],
+            analysisCount: 0
+        };
 
         let isStarted = false;
         let isWhole = false;
@@ -74,7 +84,9 @@ Continua.LibraryImport = (() => {
                     if (entry.format !== Continua.LibraryExport.FORMAT) break;
 
                     if (entry.version > Continua.LibraryExport.FORMAT_VERSION) {
-                        throw new RangeError("That file is from a later version of Continua.  Refresh the page, and try again.");
+                        throw new RangeError(
+                            "That file is from a later version of Continua.  Refresh the page, " +
+                            "and try again.");
                     }
 
                     isStarted = true;
@@ -100,7 +112,8 @@ Continua.LibraryImport = (() => {
         if (!isStarted) throw new Error("That isn't a file of a Continua library.");
 
         if (!isWhole) {
-            throw new Error("That file is damaged or incomplete, so nothing was imported.  Export it again.");
+            throw new Error(
+                "That file is damaged or incomplete, so nothing was imported.  Export it again.");
         }
 
         return contents;
@@ -111,15 +124,18 @@ Continua.LibraryImport = (() => {
      */
     const findSameFolder = (tracks) => Continua.Library.getFolders().find(folder => {
 
-        const isIn = (id) => Continua.Library.getTrack(id) || Continua.LibraryContents.duplicates.has(id);
+        const isIn = (id) => Continua.Library.getTrack(id) ||
+            Continua.LibraryContents.duplicates.has(id);
 
-        return tracks.filter(track => isIn(folder.id + ":" + track.path)).length * 2 >= tracks.length;
+        return tracks.filter(track => isIn(folder.id + ":" + track.path)).length * 2 >=
+            tracks.length;
     });
 
     /**
      * Imports the file.  The page should be loaded again afterwards, to show what's been imported.
      *
-     * @returns {object} The numbers of tracks, playlists and test cases imported, and of duplicate tracks left out.
+     * @returns {object} The numbers of tracks, playlists and test cases imported, and of duplicate
+     *   tracks left out.
      */
     const importFile = async (file, onProgress) => {
 
@@ -195,7 +211,8 @@ Continua.LibraryImport = (() => {
             const playlist = { name, trackIds: trackIds.map(toHere).filter(Boolean), createdOn };
 
             // The same file may be imported again.
-            const isHere = playlists.some(item => item.name === name && item.trackIds.join("\n") === playlist.trackIds.join("\n"));
+            const isHere = playlists.some(item => item.name === name &&
+                item.trackIds.join("\n") === playlist.trackIds.join("\n"));
 
             if (isHere) continue;
 
@@ -228,7 +245,8 @@ Continua.LibraryImport = (() => {
 
             if (current !== null && !(key === "queue" && !current.length)) continue;
 
-            await Continua.Store.setSetting(key, key === "queue" ? value.map(toHere).filter(Boolean) : value);
+            await Continua.Store.setSetting(
+                key, key === "queue" ? value.map(toHere).filter(Boolean) : value);
         }
 
         // ---- Analyses ----

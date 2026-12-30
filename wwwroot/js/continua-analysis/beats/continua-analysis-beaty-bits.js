@@ -1,5 +1,6 @@
 /**
- * The beaty bits: the parts of the track with a beat, each a run of beats with the lengths between them.
+ * The beaty bits: the parts of the track with a beat, each a run of beats with the lengths between
+ * them.
  */
 Continua.AnalysisBeatyBits = (() => {
 

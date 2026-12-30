@@ -1,6 +1,6 @@
 /**
- * BeatScoreCalculator and HasBeatScoreCalculator, how well beats fit the track's low-frequency peaks, and the scores
- * PosBpmTweaker compares.
+ * BeatScoreCalculator and HasBeatScoreCalculator, how well beats fit the track's low-frequency
+ * peaks, and the scores PosBpmTweaker compares.
  */
 Continua.AnalysisBeatScores = (() => {
 

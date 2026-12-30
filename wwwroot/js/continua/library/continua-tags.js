@@ -1,5 +1,6 @@
 /**
- * Reads the title, artist, album, genre, BPM and so on from MP3 (ID3), M4A (MP4), FLAC and Ogg files.
+ * Reads the title, artist, album, genre, BPM and so on from MP3 (ID3), M4A (MP4), FLAC and Ogg
+ * files.
  */
 Continua.Tags = (() => {
 
@@ -48,7 +49,9 @@ Continua.Tags = (() => {
             else if (extension === "ogg" || extension === "oga" || extension === "opus") {
                 await Continua.TagsVorbis.readOgg(file, tags);
             }
-            else if (["m4a", "mp4", "aac", "alac", "m4b"].includes(extension) && await Continua.TagsMp4.readMp4(file, tags)) {
+            else if (["m4a", "mp4", "aac", "alac", "m4b"].includes(extension) &&
+                await Continua.TagsMp4.readMp4(file, tags)) {
+
                 // It has been read.
             }
             else {
@@ -67,7 +70,8 @@ Continua.Tags = (() => {
 
         return {
             title: tags.title || fileName.replace(/^\d+[-. ]+/, ""),
-            artist: tags.artist || tags.albumArtist || (parts.length >= 3 ? parts[parts.length - 3] : ""),
+            artist: tags.artist || tags.albumArtist ||
+                (parts.length >= 3 ? parts[parts.length - 3] : ""),
             albumArtist: tags.albumArtist || "",
             album: tags.album || (parts.length >= 2 ? parts[parts.length - 2] : ""),
             genre: parseGenre(tags.genre),

@@ -16,11 +16,13 @@ Continua.AnalysisInitialBpm = (() => {
     // The share of a tempo's votes that twice it must have, across the track, to be taken instead.
     const DOUBLE_TEMPO_VOTES = 0.3;
 
-    // The fastest the beat is taken to be, unless the file's BPM tag says otherwise: anything faster is
-    // twice the real tempo, from a bass line or hi-hats on the off-beats.  (Drum and bass is about 175.)
+    // The fastest the beat is taken to be, unless the file's BPM tag says otherwise: anything
+    // faster is twice the real tempo, from a bass line or hi-hats on the off-beats.  (Drum and bass
+    // is about 175.)
     const MAX_LIKELY_BPM = 180;
 
-    // The slowest, likewise: anything slower is half the real tempo, from every other beat being stronger.
+    // The slowest, likewise: anything slower is half the real tempo, from every other beat being
+    // stronger.
     const MIN_LIKELY_BPM = 80;
 
     /**
@@ -77,7 +79,8 @@ Continua.AnalysisInitialBpm = (() => {
 
                 for (let off = 0; off < beatLength; off++) {
 
-                    const offScore = Continua.AnalysisBeatScores.getBeatScore32(a, pos + off, beatLength);
+                    const offScore = Continua.AnalysisBeatScores.getBeatScore32(
+                        a, pos + off, beatLength);
 
                     if (offScore > score) {
 
@@ -99,7 +102,8 @@ Continua.AnalysisInitialBpm = (() => {
             // A slow tempo is half the real one if twice it scores nearly as well, or its half
             // beats are as strong as its beats.  (BeatMap took the slowest of near equals.)
             while (bestBpm !== 0 && bestBpm * 2 <= MAX_LIKELY_BPM &&
-                ((scoreByBpm[bestBpm] > 0 && scoreByBpm[bestBpm * 2] >= scoreByBpm[bestBpm] * DOUBLE_TEMPO_RATIO) ||
+                ((scoreByBpm[bestBpm] > 0 &&
+                    scoreByBpm[bestBpm * 2] >= scoreByBpm[bestBpm] * DOUBLE_TEMPO_RATIO) ||
                     isReallyDoubleTempo(a, pos + bestOff, getBeatLength(bestBpm)))) {
 
                 bestBpm *= 2;

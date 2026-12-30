@@ -52,7 +52,8 @@ Continua.PlayerClicks = (() => {
         const phraseStarts = new Set(analysis.phraseStarts);
         const downbeats = new Set(Continua.Downbeats.getIndexes(analysis));
 
-        let index = Math.max(deck.clickedUpTo + 1, deck.beatIndexAtPosition(deck.positionAt(now())));
+        let index = Math.max(
+            deck.clickedUpTo + 1, deck.beatIndexAtPosition(deck.positionAt(now())));
 
         for (; index < analysis.beats.length; index++) {
 
@@ -128,12 +129,15 @@ Continua.PlayerClicks = (() => {
         State.changed();
     };
 
-    // A track playing that's analysed again uses its new analysis at once, not the one it was loaded with.
+    // A track playing that's analysed again uses its new analysis at once, not the one it was
+    // loaded with.
     Continua.Events.continuaTrackAnalysed.handle((trackId) => {
 
         const analysis = Continua.Analyser.getCachedAnalysis(trackId);
 
-        if (analysis && [State.current, State.incoming].some(deck => deck?.trackId === trackId && deck.analysis !== analysis)) {
+        if (analysis && [State.current, State.incoming].some(deck => deck?.trackId === trackId &&
+            deck.analysis !== analysis)) {
+
             useSavedAnalysis(trackId, analysis);
         }
     });

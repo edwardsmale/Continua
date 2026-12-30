@@ -12,14 +12,15 @@ Continua.AnalysisPhrasePlace = (() => {
     const GRID_PHRASE_SCORES = [8, 16];
 
     // What it counts for a phrase grid, in standard deviations of the music's evidence, that the
-    // sound starts on one of its phrases, or on one of its downbeats; and that BeatMap's downbeats are
-    // its downbeats.  Tracks nearly always start on a phrase, whether or not they start with a beat.
+    // sound starts on one of its phrases, or on one of its downbeats; and that BeatMap's downbeats
+    // are its downbeats.  Tracks nearly always start on a phrase, whether or not they start with a
+    // beat.
     const START_ON_PHRASE = 5;
     const START_ON_DOWNBEAT = 2;
     const BEATMAP_DOWNBEAT = 1;
 
-    // How much quieter than the track on the whole (in decibels) its sound may start, and how far (in
-    // beats) from a beat, for it to have started on that beat.
+    // How much quieter than the track on the whole (in decibels) its sound may start, and how far
+    // (in beats) from a beat, for it to have started on that beat.
     const START_LEVEL = -35;
     const START_TOLERANCE = 0.15;
 
@@ -40,14 +41,15 @@ Continua.AnalysisPhrasePlace = (() => {
 
         const means = totals.map((total, place) => total / (counts[place] || 1));
         const mean = means.reduce((sum, value) => sum + value, 0) / PHRASE_BEATS;
-        const deviation = Math.sqrt(means.reduce((sum, value) => sum + (value - mean) ** 2, 0) / PHRASE_BEATS) || 1;
+        const deviation = Math.sqrt(means.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
+            PHRASE_BEATS) || 1;
 
         return means.map(value => (value - mean) / deviation);
     };
 
     /**
-     * Gets the beat index (before beat 0, if it's negative) that the track's sound starts on, or null
-     * if it doesn't start on one.
+     * Gets the beat index (before beat 0, if it's negative) that the track's sound starts on, or
+     * null if it doesn't start on one.
      */
     const getStartBeat = (a, left, right) => {
 
@@ -68,7 +70,8 @@ Continua.AnalysisPhrasePlace = (() => {
             energies.push(energy);
         }
 
-        const threshold = energies.reduce((sum, energy) => sum + energy, 0) / energies.length * Math.pow(10, START_LEVEL / 10);
+        const threshold = energies.reduce((sum, energy) => sum + energy, 0) / energies.length *
+            Math.pow(10, START_LEVEL / 10);
         const first = energies.findIndex(energy => energy > threshold);
 
         if (first === -1) return null;
@@ -84,24 +87,27 @@ Continua.AnalysisPhrasePlace = (() => {
     };
 
     /**
-     * Gets which beat of the first 16 starts a phrase (and so which are downbeats too): the one with
-     * the most evidence for the phrases every 4 bars from it.  That's the section changes on their
-     * starts, and the phrase scores there; the sound starting on one; the kicks returning on one or halfway through
-     * one (see getKickReturns); and BeatMap's downbeat, beat 0.
-     * It's all from the whole track, as any one section change may be a bar or more from a phrase's
-     * start: a fill before it, or an instrument coming in part of the way through.
+     * Gets which beat of the first 16 starts a phrase (and so which are downbeats too): the one
+     * with the most evidence for the phrases every 4 bars from it.  That's the section changes on
+     * their starts, and the phrase scores there; the sound starting on one; the kicks returning on
+     * one or halfway through one (see getKickReturns); and BeatMap's downbeat, beat 0.  It's all
+     * from the whole track, as any one section change may be a bar or more from a phrase's start: a
+     * fill before it, or an instrument coming in part of the way through.
      */
     const choosePhrasePlace = (a, sounds, startBeat, kickReturns) => {
 
         const scores = new Array(PHRASE_BEATS).fill(0);
-        const add = (values) => getPhrasePlaceScores(values).forEach((score, place) => { scores[place] += score; });
+        const add = (values) => getPhrasePlaceScores(values).forEach((score, place) => {
+            scores[place] += score;
+        });
 
         for (const width of Continua.AnalysisSounds.SECTION_WIDTHS) {
             add(Continua.AnalysisSounds.getSectionChanges(sounds, width));
         }
 
         for (const numBeats of GRID_PHRASE_SCORES) {
-            add(a.beats.map(beat => Math.max(0, Continua.AnalysisPhraseScores.getPhraseScore(a, beat, Continua.AnalysisLocalBeatLengths.beatLengthAt(a, beat), numBeats))));
+            add(a.beats.map(beat => Math.max(0, Continua.AnalysisPhraseScores.getPhraseScore(
+                a, beat, Continua.AnalysisLocalBeatLengths.beatLengthAt(a, beat), numBeats))));
         }
 
         for (let place = 0; place < PHRASE_BEATS; place++) {
@@ -116,9 +122,12 @@ Continua.AnalysisPhrasePlace = (() => {
 
             if (place % 4 === 0) scores[place] += BEATMAP_DOWNBEAT;
 
-            // One return alone may be after the grid has slipped, so only those that agree with another count.
-            const numReturns = kickReturns.filter(half => mod(half * 2 - place, PHRASE_BEATS / 2) === 0).length;
-            scores[place] += Continua.AnalysisPhrasePhases.KICK_RETURN_ON_PLACE * Math.max(0, numReturns - 1);
+            // One return alone may be after the grid has slipped, so only those that agree with
+            // another count.
+            const numReturns = kickReturns.filter(half =>
+                mod(half * 2 - place, PHRASE_BEATS / 2) === 0).length;
+            scores[place] += Continua.AnalysisPhrasePhases.KICK_RETURN_ON_PLACE *
+                Math.max(0, numReturns - 1);
         }
 
         return scores.indexOf(maxOf(scores));

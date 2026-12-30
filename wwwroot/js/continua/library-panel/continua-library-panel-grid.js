@@ -1,6 +1,6 @@
 /**
- * The library's grid of tracks, a Ren data grid.  Ren sorts it, and draws only the rows in view, as a library can have
- * tens of thousands.
+ * The library's grid of tracks, a Ren data grid.  Ren sorts it, and draws only the rows in view, as
+ * a library can have tens of thousands.
  */
 Continua.LibraryPanelGrid = (library) => {
 
@@ -12,7 +12,13 @@ Continua.LibraryPanelGrid = (library) => {
     const DATA_SOURCE = "ContinuaLibrary";
 
     // What tells the grid's rows apart, which isn't shown.
-    const KEY_COLUMN = { name: "key", heading: "Key", type: "string", isHidden: true, getValue: ({ key }) => key };
+    const KEY_COLUMN = {
+        name: "key",
+        heading: "Key",
+        type: "string",
+        isHidden: true,
+        getValue: ({ key }) => key
+    };
 
     const DATA_COLUMNS = [
         ...COLUMNS.map(column => ({ ...column, getValue: ({ track }) => column.getValue(track) })),
@@ -22,15 +28,18 @@ Continua.LibraryPanelGrid = (library) => {
     // Ren's own column of counts comes before the grid's.
     const getColumnIndex = (name) => COLUMNS.findIndex(column => column.name === name) + 1;
 
-    const gridElement = h("div", { class: "continua-grid continua-library__grid", tabindex: "0", "aria-label": "Tracks" });
+    const gridElement = h(
+        "div",
+        { class: "continua-grid continua-library__grid", tabindex: "0", "aria-label": "Tracks" });
 
     let visualisation = null;
 
-    // Whether the grid has been drawn with its sorting.  Ren announces its settings before then, without any.
+    // Whether the grid has been drawn with its sorting.  Ren announces its settings before then,
+    // without any.
     let isReady = false;
 
-    // The rows, by key, in the order the grid's data has them in.  A row stays the same object while it's in the list, so
-    // that what was made from it can tell what it is now.
+    // The rows, by key, in the order the grid's data has them in.  A row stays the same object
+    // while it's in the list, so that what was made from it can tell what it is now.
     let rows = new Map();
 
     // The keys of the rows that the search keeps, or null for all of them.
@@ -39,7 +48,8 @@ Continua.LibraryPanelGrid = (library) => {
     // The grid is another one for a playlist, as it has its own sorting and columns' widths.
     let sourceKind = null;
 
-    // What each kind is sorted by: a playlist is in its own order until a column's heading is clicked.
+    // What each kind is sorted by: a playlist is in its own order until a column's heading is
+    // clicked.
     const sorts = { all: { name: "artist", isDescending: false }, playlist: null };
 
     const getDataGrid = () => visualisation?.instance?.dataGrids[0] ?? null;
@@ -60,7 +70,9 @@ Continua.LibraryPanelGrid = (library) => {
 
         const sort = Ren.DataGridSimpleHeadings.getSort(getSettings());
 
-        sorts[sourceKind] = sort && COLUMNS[sort.columnIndex - 1] ? { name: COLUMNS[sort.columnIndex - 1].name, isDescending: sort.isDescending } : null;
+        sorts[sourceKind] = sort && COLUMNS[sort.columnIndex - 1]
+            ? { name: COLUMNS[sort.columnIndex - 1].name, isDescending: sort.isDescending }
+            : null;
     };
 
     // ---- Searching ----
@@ -85,7 +97,9 @@ Continua.LibraryPanelGrid = (library) => {
         const predicates = settings.getRowFilterPredicates();
         const current = predicates.find(({ type }) => type === TYPE)?.rowKeys ?? null;
 
-        const isSame = current && includedKeys ? hasSameKeys(current, includedKeys) : current === includedKeys;
+        const isSame = current && includedKeys
+            ? hasSameKeys(current, includedKeys)
+            : current === includedKeys;
 
         if (isSame) return;
 
@@ -100,7 +114,9 @@ Continua.LibraryPanelGrid = (library) => {
 
         const isIncluded = library.query.getFilter();
 
-        includedKeys = isIncluded ? Array.from(rows.values()).filter(isIncluded).map(({ key }) => key) : null;
+        includedKeys = isIncluded
+            ? Array.from(rows.values()).filter(isIncluded).map(({ key }) => key)
+            : null;
     };
 
     const setSearch = () => {
@@ -116,7 +132,9 @@ Continua.LibraryPanelGrid = (library) => {
      */
     const getShownRows = () => {
 
-        const keys = isReady ? getDataGrid().getShownRowKeys() : includedKeys ?? Array.from(rows.keys());
+        const keys = isReady
+            ? getDataGrid().getShownRowKeys()
+            : includedKeys ?? Array.from(rows.keys());
 
         // The grid can still have a row that's just gone.
         return keys.map(key => rows.get(key)).filter(Boolean);
@@ -141,38 +159,44 @@ Continua.LibraryPanelGrid = (library) => {
 
     // ---- The rows' looks ----
 
-    // Ren's cells are in no element of their row's, but what's in each says which row and track it's for, so what a whole
-    // row looks like is said by style rules.
+    // Ren's cells are in no element of their row's, but what's in each says which row and track
+    // it's for, so what a whole row looks like is said by style rules.
     const rowStyles = h("style", {});
 
     let selectedKey = null;
     let hoveredKey = null;
 
-    // Gets a value indicating whether a range of cells is selected, to be copied, which is shown in place of the
-    // selected row.
+    // Gets a value indicating whether a range of cells is selected, to be copied, which is shown in
+    // place of the selected row.
     const isRangeSelected = () => !!getDataGrid()?.cellSelection.areMultipleCellsSelected();
 
     const updateRowStyles = () => {
 
         const state = Continua.Player.getState();
         const playingIds = [state.current?.trackId, state.incoming?.trackId].filter(Boolean);
-        const getSelector = (name, value) => ".continua-library__cell[data-" + name + "=\"" + CSS.escape(value) + "\"]";
+        const getSelector = (name, value) => ".continua-library__cell[data-" + name + "=\"" +
+            CSS.escape(value) + "\"]";
         const shownKey = isRangeSelected() ? null : selectedKey;
         const styles = [];
 
         if (shownKey !== null) {
-            styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell:has(> " + getSelector("key", shownKey) + ") { background-color: var(--continua-selected) !important; }");
+            styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell:has(> " +
+                getSelector("key", shownKey) +
+                ") { background-color: var(--continua-selected) !important; }");
         }
 
         for (const key of [shownKey, hoveredKey]) {
 
             if (key !== null) {
-                styles.push(".continua-library__grid " + getSelector("key", key) + " .continua-library__buttons { opacity: 1; }");
+                styles.push(".continua-library__grid " + getSelector("key", key) +
+                    " .continua-library__buttons { opacity: 1; }");
             }
         }
 
         for (const id of playingIds) {
-            styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell " + getSelector("track-id", id) + " { color: var(--continua-accent-text); font-weight: 600; }");
+            styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell " +
+                getSelector("track-id", id) +
+                " { color: var(--continua-accent-text); font-weight: 600; }");
         }
 
         const text = styles.join("\n");
@@ -201,7 +225,8 @@ Continua.LibraryPanelGrid = (library) => {
         cell.classList.toggle("continua-library__cell--unavailable", !isAvailable);
         cell.title = isAvailable ? "" : "This track's folder isn't connected";
 
-        // The buttons are always the same, and a click would be lost if they were replaced during it.
+        // The buttons are always the same, and a click would be lost if they were replaced during
+        // it.
         if (cell.dataset.column === "actions" && cell.firstChild) return;
 
         const filled = cell.cloneNode(false);
@@ -212,36 +237,47 @@ Continua.LibraryPanelGrid = (library) => {
         if (!filled.isEqualNode(cell)) cell.replaceChildren(...filled.childNodes);
     };
 
-    const fillCells = (selector) => gridElement.querySelectorAll(".continua-library__cell" + (selector || "")).forEach(fillCell);
+    const fillCells = (selector) =>
+        gridElement.querySelectorAll(".continua-library__cell" + (selector || ""))
+            .forEach(fillCell);
 
     for (const { name } of COLUMNS) {
 
-        Ren.Extensions.registerCellRenderer("continuaLibrary-" + name, ({ rowVals, isGroupRow }) => {
+        Ren.Extensions.registerCellRenderer(
+            "continuaLibrary-" + name,
+            ({ rowVals, isGroupRow }) => {
 
-            const row = isGroupRow ? null : rows.get(rowVals[KEY_COLUMN.heading]);
+                const row = isGroupRow ? null : rows.get(rowVals[KEY_COLUMN.heading]);
 
-            if (!row) return null;
+                if (!row) return null;
 
-            const cell = h("div", {
-                class: "continua-library__cell", "data-column": name, "data-key": row.key, "data-track-id": row.track.id, draggable: "true"
+                const cell = h("div", {
+                    class: "continua-library__cell",
+                    "data-column": name,
+                    "data-key": row.key,
+                    "data-track-id": row.track.id,
+                    draggable: "true"
+                });
+
+                fillCell(cell);
+
+                // The track's own menu, rather than Ren's for a cell.
+                Ren.IsolateContextMenu(cell);
+                Ren.AddContextMenuItems(cell, () => library.menu.getItems(row));
+
+                return cell;
             });
-
-            fillCell(cell);
-
-            // The track's own menu, rather than Ren's for a cell.
-            Ren.IsolateContextMenu(cell);
-            Ren.AddContextMenuItems(cell, () => library.menu.getItems(row));
-
-            return cell;
-        });
     }
 
-    // What's copied from the cells, as they show it rather than as the seconds, say, that they're sorted by.
+    // What's copied from the cells, as they show it rather than as the seconds, say, that they're
+    // sorted by.
     for (const { name, formatText } of COLUMNS) {
 
         if (!formatText) continue;
 
-        Ren.Extensions.registerFormatFunction("continua-library-" + name, "/** The text of a track's " + name + ". */\nreturn value;",
+        Ren.Extensions.registerFormatFunction(
+            "continua-library-" + name,
+            "/** The text of a track's " + name + ". */\nreturn value;",
             (value) => value ? formatText(value) : "");
     }
 
@@ -256,19 +292,29 @@ Continua.LibraryPanelGrid = (library) => {
 
         if (!gridState || !gridElement.clientWidth) return;
 
-        if (shownWidths && Array.from(shownWidths).some(([index, width]) => gridState.columnWidths[index] !== width)) {
+        if (shownWidths && Array.from(shownWidths).some(([index, width]) =>
+            gridState.columnWidths[index] !== width)) {
+
             return;
         }
 
-        const getMinWidth = ({ name, minWidth }) => name === "actions" && sourceKind === "playlist" ? minWidth + 28 : minWidth;
-        const fixedWidth = COLUMNS.filter(({ share }) => !share).reduce((total, column) => total + getMinWidth(column), 0);
+        const getMinWidth = ({ name, minWidth }) => name === "actions" && sourceKind === "playlist"
+            ? minWidth + 28
+            : minWidth;
+        const fixedWidth = COLUMNS.filter(({ share }) => !share)
+            .reduce((total, column) => total + getMinWidth(column), 0);
         const shares = COLUMNS.reduce((total, { share }) => total + (share || 0), 0);
 
         // Less the scroll bar's.
         const sharedWidth = gridElement.clientWidth - fixedWidth - 24;
 
         shownWidths = new Map(COLUMNS.map((column, index) =>
-            [index + 1, column.share ? Math.max(column.minWidth, Math.floor(sharedWidth * column.share / shares)) : getMinWidth(column)]));
+            [
+                index + 1,
+                column.share
+                    ? Math.max(column.minWidth, Math.floor(sharedWidth * column.share / shares))
+                    : getMinWidth(column)
+            ]));
 
         gridState.setColumnWidths(shownWidths);
     };
@@ -296,10 +342,12 @@ Continua.LibraryPanelGrid = (library) => {
         isReady = false;
         shownWidths = null;
 
-        Continua.Grid.setData(DATA_SOURCE, "Tracks", KEY_COLUMN.name, DATA_COLUMNS, Array.from(rows.values()));
+        Continua.Grid.setData(
+            DATA_SOURCE, "Tracks", KEY_COLUMN.name, DATA_COLUMNS, Array.from(rows.values()));
 
         visualisation = Ren.VisualisationCreator.createVisualisation({
-            // The selected row is shown by this file's own style rules, so that the arrow keys can move it.
+            // The selected row is shown by this file's own style rules, so that the arrow keys can
+            // move it.
             ...Continua.Grid.getOptions(false),
             dataSourceUri: DATA_SOURCE,
             targetElement: gridElement,
@@ -307,17 +355,23 @@ Continua.LibraryPanelGrid = (library) => {
             gridStateGroup: settingsGroup
         });
 
-        Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(settingsGroup, visualisation.visualisationGuid, (settings) => {
+        Ren.DataGroupingSettingsCollection.waitForDataGroupingSettings(
+            settingsGroup,
+            visualisation.visualisationGuid,
+            (settings) => {
 
-            for (const { name, formatText } of COLUMNS) {
+                for (const { name, formatText } of COLUMNS) {
 
-                const column = settings.dataRows.columns[name] ??= {};
+                    const column = settings.dataRows.columns[name] ??= {};
 
-                column.cellRenderer = "continuaLibrary-" + name;
+                    column.cellRenderer = "continuaLibrary-" + name;
 
-                if (formatText) column.valueFormatFunction = [{ name: "continua-library-" + name }];
-            }
-        });
+
+                    if (formatText) {
+                        column.valueFormatFunction = [{ name: "continua-library-" + name }];
+                    }
+                }
+            });
 
         Continua.Grid.whenRendered(() => visualisation, onRendered);
     };
@@ -339,7 +393,8 @@ Continua.LibraryPanelGrid = (library) => {
         const newRows = library.query.getRows();
         const kind = library.source === "all" ? "all" : "playlist";
 
-        rows = new Map(newRows.map(row => [row.key, Object.assign(oldRows.get(row.key) ?? {}, row)]));
+        rows =
+            new Map(newRows.map(row => [row.key, Object.assign(oldRows.get(row.key) ?? {}, row)]));
 
         if (!rows.has(selectedKey)) selectedKey = null;
         if (!rows.has(hoveredKey)) hoveredKey = null;
@@ -355,12 +410,14 @@ Continua.LibraryPanelGrid = (library) => {
         }
         else if (rows.size) {
 
-            // The search is applied once the grid has any changes, as it may be waiting for the mouse button to be let go.
+            // The search is applied once the grid has any changes, as it may be waiting for the
+            // mouse button to be let go.
             if (!Continua.Grid.updateData(DATA_SOURCE, DATA_COLUMNS, Array.from(rows.values()))) {
                 applySearch();
             }
 
-            // What some cells show isn't in the data, such as whether the track's folder is connected.
+            // What some cells show isn't in the data, such as whether the track's folder is
+            // connected.
             fillCells();
         }
 
@@ -373,7 +430,8 @@ Continua.LibraryPanelGrid = (library) => {
     // Gets the row an element's in, or null if it's in none, such as a heading.
     const getRow = (element) => rows.get(getDataGrid()?.getRowKey(element)) ?? null;
 
-    // Tells Ren that a cell was clicked, which is where a range starts, and ends any range there was.
+    // Tells Ren that a cell was clicked, which is where a range starts, and ends any range there
+    // was.
     const clickRenCell = (element) => {
 
         for (const type of ["mousedown", "mouseup"]) {
@@ -381,9 +439,10 @@ Continua.LibraryPanelGrid = (library) => {
         }
     };
 
-    // Shift+click selects the range of cells from the one last clicked, and Ctrl+click adds a cell, both by Ren,
-    // which also copies them on Ctrl+C.  Any other press is kept from Ren, which would select cells as the mouse
-    // is dragged, rather than drag the track, so it's only told of a click.
+    // Shift+click selects the range of cells from the one last clicked, and Ctrl+click adds a cell,
+    // both by Ren, which also copies them on Ctrl+C.  Any other press is kept from Ren, which would
+    // select cells as the mouse is dragged, rather than drag the track, so it's only told of a
+    // click.
     gridElement.addEventListener("mousedown", (event) => {
 
         if (!event.isTrusted || event.button !== 0 || !getRow(event.target)) return;
@@ -442,7 +501,8 @@ Continua.LibraryPanelGrid = (library) => {
         updateRowStyles();
     };
 
-    gridElement.addEventListener("mouseover", (event) => setHovered(getRow(event.target)?.key ?? null));
+    gridElement.addEventListener(
+        "mouseover", (event) => setHovered(getRow(event.target)?.key ?? null));
     gridElement.addEventListener("mouseleave", () => setHovered(null));
 
     const scrollToRow = (position) => {
@@ -478,11 +538,14 @@ Continua.LibraryPanelGrid = (library) => {
 
             if (!shownRows.length) return;
 
-            const position = shownRows.findIndex(({ key }) => key === selectedKey) + (event.key === "ArrowDown" ? 1 : -1);
+            const position = shownRows.findIndex(({ key }) => key === selectedKey) +
+                (event.key === "ArrowDown" ? 1 : -1);
             const next = Math.max(0, Math.min(shownRows.length - 1, position));
 
             selectedKey = shownRows[next].key;
-            clickRenCell(gridElement.querySelector(".continua-library__cell[data-key=\"" + CSS.escape(selectedKey) + "\"]") ?? gridElement.querySelector(".continua-library__cell"));
+            clickRenCell(gridElement.querySelector(".continua-library__cell[data-key=\"" +
+                CSS.escape(selectedKey) +
+                "\"]") ?? gridElement.querySelector(".continua-library__cell"));
             updateRowStyles();
             scrollToRow(next);
         }

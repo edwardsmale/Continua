@@ -1,9 +1,10 @@
 /**
- * Keeps duplicates out of the library: tracks with the same title, artist, album and duration as another.
+ * Keeps duplicates out of the library: tracks with the same title, artist, album and duration as
+ * another.
  *
- * Few MP3s say how long they are, so a file that's otherwise the same as another track is held back until the folders
- * have been read, and then measured.  By then a file that's been moved has gone from where it was, so it isn't taken for
- * a duplicate of itself.
+ * Few MP3s say how long they are, so a file that's otherwise the same as another track is held back
+ * until the folders have been read, and then measured.  By then a file that's been moved has gone
+ * from where it was, so it isn't taken for a duplicate of itself.
  */
 Continua.LibraryDuplicates = (() => {
 
@@ -11,13 +12,17 @@ Continua.LibraryDuplicates = (() => {
 
     const Contents = Continua.LibraryContents;
 
-    // The most seconds that the durations of duplicates differ by, as the same recording's vary a little by format.
+    // The most seconds that the durations of duplicates differ by, as the same recording's vary a
+    // little by format.
     const DURATION_TOLERANCE = 1;
 
     const SETTING = "duplicateTracks";
 
     // What a track's file says of it.
-    const TAG_FIELDS = ["title", "artist", "albumArtist", "album", "genre", "year", "trackNumber", "tagBpm", "duration"];
+    const TAG_FIELDS = [
+        "title", "artist", "albumArtist", "album", "genre", "year", "trackNumber", "tagBpm",
+        "duration"
+    ];
 
     // What a track's analysis says of it.
     const ANALYSIS_FIELDS = ["analysedVersion", "bpm", "duration", "canMix", "analysisFailed"];
@@ -25,15 +30,19 @@ Continua.LibraryDuplicates = (() => {
     // The tracks held back, by id, each with where its file is.
     const held = new Map();
 
-    // The files that couldn't be measured, by id and stamp, so that they aren't tried again this visit.
+    // The files that couldn't be measured, by id and stamp, so that they aren't tried again this
+    // visit.
     const unmeasurable = new Set();
 
     // The keys of the tracks found so far, while folders are being read.
     let knownKeys = null;
 
-    const getKey = (track) => [track.title, track.artist, track.album].map(text => (text || "").normalize("NFC").trim()).join("\n");
+    const getKey = (track) => [track.title, track.artist, track.album]
+        .map(text => (text || "").normalize("NFC").trim())
+        .join("\n");
 
-    const hasSameDuration = (a, b) => !!a.duration && !!b.duration && Math.abs(a.duration - b.duration) <= DURATION_TOLERANCE;
+    const hasSameDuration = (a, b) => !!a.duration && !!b.duration &&
+        Math.abs(a.duration - b.duration) <= DURATION_TOLERANCE;
 
     const groupByKey = (tracks) => {
 
@@ -55,15 +64,16 @@ Continua.LibraryDuplicates = (() => {
     };
 
     /**
-     * Makes a function that finds the track that another is a duplicate of, or null, among those here and those since
-     * given to its add function.
+     * Makes a function that finds the track that another is a duplicate of, or null, among those
+     * here and those since given to its add function.
      */
     const createFinder = () => {
 
         const groups = groupByKey(Contents.tracks.values());
 
         return {
-            find: (track) => groups.get(getKey(track))?.find(other => hasSameDuration(other, track)) || null,
+            find: (track) =>
+                groups.get(getKey(track))?.find(other => hasSameDuration(other, track)) || null,
             add: (track) => {
 
                 const key = getKey(track);
@@ -79,7 +89,8 @@ Continua.LibraryDuplicates = (() => {
     };
 
     /**
-     * Holds back a track that's new to the library if it could be a duplicate.  Returns whether it was.
+     * Holds back a track that's new to the library if it could be a duplicate.  Returns whether it
+     * was.
      */
     const hold = (track, source) => {
 
@@ -100,7 +111,8 @@ Continua.LibraryDuplicates = (() => {
     };
 
     /**
-     * Gets how long an audio file is, in seconds, as the browser reads it without decoding it, or null if it can't.
+     * Gets how long an audio file is, in seconds, as the browser reads it without decoding it, or
+     * null if it can't.
      */
     const measure = (file) => new Promise(resolve => {
 
@@ -125,7 +137,8 @@ Continua.LibraryDuplicates = (() => {
         audio.src = url;
     });
 
-    // Gives a track its duration, if it hasn't one and its file can be read.  Returns whether it did.
+    // Gives a track its duration, if it hasn't one and its file can be read.  Returns whether it
+    // did.
     const measureTrack = async (track) => {
 
         const source = held.get(track.id)?.source || Contents.fileSources.get(track.id);
@@ -135,7 +148,9 @@ Continua.LibraryDuplicates = (() => {
 
         try {
 
-            const duration = await measure(source instanceof File ? source : await source.getFile());
+            const duration = await measure(source instanceof File
+                ? source
+                : await source.getFile());
 
             // It may have been analysed meanwhile, which is more exact.
             track.duration ||= duration;
@@ -151,8 +166,9 @@ Continua.LibraryDuplicates = (() => {
     };
 
     /**
-     * Puts tracks in the order to keep them in: those with files here first, then those already in the library, then
-     * those with a test case, corrections made by hand, or an analysis, and then the first added.
+     * Puts tracks in the order to keep them in: those with files here first, then those already in
+     * the library, then those with a test case, corrections made by hand, or an analysis, and then
+     * the first added.
      */
     const rank = async (tracks, testCaseIds) => {
 
@@ -179,18 +195,22 @@ Continua.LibraryDuplicates = (() => {
 
             const index = a.scores.findIndex((score, i) => score !== b.scores[i]);
 
-            return index === -1 ? a.track.addedOn - b.track.addedOn : b.scores[index] - a.scores[index];
+            return index === -1
+                ? a.track.addedOn - b.track.addedOn
+                : b.scores[index] - a.scores[index];
         };
 
         return ranked.sort(compare).map(({ track }) => track);
     };
 
     /**
-     * Finds the duplicates among tracks with the same key.  Returns each with the track to keep, as { track, kept }.
+     * Finds the duplicates among tracks with the same key.  Returns each with the track to keep, as
+     * { track, kept }.
      */
     const findDuplicates = async (tracks, testCaseIds) => {
 
-        const isAny = tracks.some((track, i) => tracks.some((other, j) => j > i && hasSameDuration(track, other)));
+        const isAny = tracks.some((track, i) =>
+            tracks.some((other, j) => j > i && hasSameDuration(track, other)));
 
         if (!isAny) return [];
 
@@ -212,7 +232,8 @@ Continua.LibraryDuplicates = (() => {
         return duplicates;
     };
 
-    // Gives the kept track the duplicate's analysis, if they're the same file and it hasn't its own.
+    // Gives the kept track the duplicate's analysis, if they're the same file and it hasn't its
+    // own.
     const passOnAnalysis = async (track, kept) => {
 
         if (!track.analysedVersion || kept.analysedVersion || track.stamp !== kept.stamp) return;
@@ -242,9 +263,13 @@ Continua.LibraryDuplicates = (() => {
         }
 
         const heldTracks = Array.from(held.values(), ({ track }) => track);
-        const groups = Array.from(groupByKey(Array.from(Contents.tracks.values()).concat(heldTracks)).values()).filter(({ length }) => length > 1);
+        const groups =
+            Array.from(groupByKey(Array.from(Contents.tracks.values()).concat(heldTracks)).values())
+                .filter(({ length }) => length > 1);
 
-        const testCaseIds = new Set(groups.length ? await Continua.Store.getAllKeys("testCases") : []);
+        const testCaseIds = new Set(groups.length
+            ? await Continua.Store.getAllKeys("testCases")
+            : []);
         const measured = [];
         const duplicates = [];
 
@@ -301,7 +326,8 @@ Continua.LibraryDuplicates = (() => {
             Contents.fileSources.delete(id);
         }
 
-        const changed = new Set(measured.concat(added.map(({ track }) => track)).filter(track => Contents.tracks.get(track.id) === track));
+        const changed = new Set(measured.concat(added.map(({ track }) => track))
+            .filter(track => Contents.tracks.get(track.id) === track));
 
         if (changed.size) await Continua.Store.putAll("tracks", Array.from(changed));
 
@@ -326,8 +352,8 @@ Continua.LibraryDuplicates = (() => {
     let settling = Promise.resolve();
 
     /**
-     * Adds the tracks held back that aren't duplicates, and takes out of the library any that are.  What had those in it
-     * has the tracks they're duplicates of instead.
+     * Adds the tracks held back that aren't duplicates, and takes out of the library any that are.
+     * What had those in it has the tracks they're duplicates of instead.
      */
     const settle = () => {
 
@@ -356,7 +382,8 @@ Continua.LibraryDuplicates = (() => {
     };
 
     /**
-     * Gets a value indicating whether any duplicates left out could take the place of tracks that have been removed.
+     * Gets a value indicating whether any duplicates left out could take the place of tracks that
+     * have been removed.
      */
     const canReplace = (tracks) => {
 
@@ -368,7 +395,8 @@ Continua.LibraryDuplicates = (() => {
     /**
      * Gets how many of a folder's tracks were left out.
      */
-    const getCount = (folderId) => Array.from(Contents.duplicates.keys()).filter(id => id.startsWith(folderId + ":")).length;
+    const getCount = (folderId) => Array.from(Contents.duplicates.keys())
+        .filter(id => id.startsWith(folderId + ":")).length;
 
     // An analysis measures a track exactly, which may show it to be a duplicate.
     Continua.Events.continuaTrackAnalysed.handle((trackId) => {
@@ -379,7 +407,9 @@ Continua.LibraryDuplicates = (() => {
 
         const key = getKey(track);
 
-        if (Continua.Library.getTracks().some(other => other !== track && hasSameDuration(other, track) && getKey(other) === key)) {
+        if (Continua.Library.getTracks().some(other => other !== track &&
+            hasSameDuration(other, track) && getKey(other) === key)) {
+
             settle().catch(error => console.error(error));
         }
     });

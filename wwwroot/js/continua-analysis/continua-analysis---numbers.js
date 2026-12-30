@@ -1,6 +1,6 @@
 /**
- * Arithmetic for the analysis: BeatMap's extension methods, and conversions between beats per minute, slices and
- * seconds.
+ * Arithmetic for the analysis: BeatMap's extension methods, and conversions between beats per
+ * minute, slices and seconds.
  */
 Continua.AnalysisNumbers = (() => {
 
@@ -30,8 +30,9 @@ Continua.AnalysisNumbers = (() => {
     };
 
     /**
-     * Gets the smallest of some values, from an array or any other iterable, or Infinity if there are none.  Unlike
-     * Math.min(...values), it's fast for a long list, and can't overflow the stack.
+     * Gets the smallest of some values, from an array or any other iterable, or Infinity if there
+     * are none.  Unlike Math.min(...values), it's fast for a long list, and can't overflow the
+     * stack.
      */
     const minOf = (values) => {
 

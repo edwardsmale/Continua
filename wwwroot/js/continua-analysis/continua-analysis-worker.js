@@ -1,6 +1,7 @@
 /**
- * Runs Continua's analysis off the page.  The worker is sent { id, left, right, tagBpm }, the channels as Float32Arrays
- * at 44.1 kHz, and posts back { id, progress } as it goes, and then { id, result } or { id, error }.
+ * Runs Continua's analysis off the page.  The worker is sent { id, left, right, tagBpm }, the
+ * channels as Float32Arrays at 44.1 kHz, and posts back { id, progress } as it goes, and then { id,
+ * result } or { id, error }.
  */
 Continua.AnalysisWorker = (() => {
 

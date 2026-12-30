@@ -1,9 +1,11 @@
 /**
- * How long a beatmix is, and where in each track it starts, by how regular the tracks' phrases are there.
+ * How long a beatmix is, and where in each track it starts, by how regular the tracks' phrases are
+ * there.
  *
- * A mix is as long as the tracks' mix-out and mix-in, 8 or 16 bars, where the phrases of both are regular: 4 bars each, at
- * a steady tempo.  Where they stay so for longer, it's twice that length; and where they don't, it's cut to a stretch of
- * 8 or 4 bars that is regular, if there is one, so that the tracks' phrases don't fall out of step.
+ * A mix is as long as the tracks' mix-out and mix-in, 8 or 16 bars, where the phrases of both are
+ * regular: 4 bars each, at a steady tempo.  Where they stay so for longer, it's twice that length;
+ * and where they don't, it's cut to a stretch of 8 or 4 bars that is regular, if there is one, so
+ * that the tracks' phrases don't fall out of step.
  */
 Continua.PlayerMixLengths = (() => {
 
@@ -16,8 +18,8 @@ Continua.PlayerMixLengths = (() => {
     // The longest mix: 32 bars.
     const MAX_BEATS = 128;
 
-    // How far (as a share of the usual beat) a beat's length may be from the usual one, and the share of the
-    // beats that may be further, for the tempo to be steady.
+    // How far (as a share of the usual beat) a beat's length may be from the usual one, and the
+    // share of the beats that may be further, for the tempo to be steady.
     const BEAT_TOLERANCE = 0.06;
     const MAX_UNSTEADY = 0.1;
 
@@ -33,13 +35,14 @@ Continua.PlayerMixLengths = (() => {
 
         const usual = lengths.slice().sort((x, y) => x - y)[lengths.length >> 1];
 
-        return lengths.filter(length => Math.abs(length / usual - 1) > BEAT_TOLERANCE).length <= lengths.length * MAX_UNSTEADY;
+        return lengths.filter(length => Math.abs(length / usual - 1) > BEAT_TOLERANCE).length <=
+            lengths.length * MAX_UNSTEADY;
     };
 
     /**
-     * Gets a value indicating whether a stretch of a track, from a beat index and for a number of beats, is regular: its
-     * tempo steady, and a phrase starting on its first beat and every 16 beats after, and nowhere between.  Any of it
-     * beyond the track's beats is ignored.
+     * Gets a value indicating whether a stretch of a track, from a beat index and for a number of
+     * beats, is regular: its tempo steady, and a phrase starting on its first beat and every 16
+     * beats after, and nowhere between.  Any of it beyond the track's beats is ignored.
      */
     const isRegular = (analysis, from, count) => {
 
@@ -52,26 +55,33 @@ Continua.PlayerMixLengths = (() => {
             if (index >= first) expected.push(index);
         }
 
-        return starts.length === expected.length && starts.every((index, i) => index === expected[i]) &&
+        return starts.length === expected.length &&
+            starts.every((index, i) => index === expected[i]) &&
             isSteady(analysis.beats, first, Math.min(end, analysis.beats.length - 1));
     };
 
     // A whole number of bars: of 2 bars, for a mix of 4 or more.
-    const wholeBars = (beats) => beats >= PHRASE ? Math.floor(beats / 8) * 8 : Math.floor(beats / 4) * 4;
+    const wholeBars = (beats) => beats >= PHRASE
+        ? Math.floor(beats / 8) * 8
+        : Math.floor(beats / 4) * 4;
 
-    // The last phrase start that a regular stretch of a number of beats starts on, between two beat indexes, or null.
+    // The last phrase start that a regular stretch of a number of beats starts on, between two beat
+    // indexes, or null.
     const lastRegularStart = (analysis, from, to, count) => {
 
-        const starts = analysis.phraseStarts.filter(index => index >= from && index <= to && isRegular(analysis, index, count));
+        const starts = analysis.phraseStarts.filter(index => index >= from && index <= to &&
+            isRegular(analysis, index, count));
 
         return starts.length ? starts[starts.length - 1] : null;
     };
 
     /**
-     * Gets the spans two tracks could be mixed over, the best first: each has its beats (the outgoing track's), and the beat indexes and
-     * times (seconds into each track) that it starts at in each: outIndex and outTime, inIndex and inTime.
+     * Gets the spans two tracks could be mixed over, the best first: each has its beats (the
+     * outgoing track's), and the beat indexes and times (seconds into each track) that it starts at
+     * in each: outIndex and outTime, inIndex and inTime.
      *
-     * The incoming track has a beat for each of the outgoing one's, or half or twice as many, by the multiple.
+     * The incoming track has a beat for each of the outgoing one's, or half or twice as many, by
+     * the multiple.
      */
     const getSpans = (outgoing, incoming, multiple) => {
 
@@ -90,14 +100,18 @@ Continua.PlayerMixLengths = (() => {
             inTime: inIndex === inStart ? mixIn.time : beatPosition(incoming.beats, inIndex)
         });
 
-        const isRegularIn = (outIndex, inIndex, beats) => isRegular(outgoing, outIndex, beats) && isRegular(incoming, inIndex, beats / multiple);
+        const isRegularIn = (outIndex, inIndex, beats) => isRegular(outgoing, outIndex, beats) &&
+            isRegular(incoming, inIndex, beats / multiple);
 
-        // Twice as long, started earlier in both tracks as far as there's room, and otherwise ended later.
+        // Twice as long, started earlier in both tracks as far as there's room, and otherwise ended
+        // later.
         const long = usual * 2;
 
         if (multiple === 1 && usual >= 32 && usual % PHRASE === 0 && long <= MAX_BEATS) {
 
-            const earliestOut = outgoing.mixIn ? outgoing.mixIn.beatIndex + outgoing.mixIn.beats : 0;
+            const earliestOut = outgoing.mixIn
+                ? outgoing.mixIn.beatIndex + outgoing.mixIn.beats
+                : 0;
 
             for (let before = usual; before >= 0; before -= PHRASE) {
 
@@ -106,7 +120,9 @@ Continua.PlayerMixLengths = (() => {
 
                 if (outIndex < earliestOut || inIndex < 0) continue;
 
-                if (outIndex + long >= outgoing.beats.length || inIndex + long >= incoming.beats.length) {
+                if (outIndex + long >= outgoing.beats.length ||
+                    inIndex + long >= incoming.beats.length) {
+
                     continue;
                 }
 
@@ -122,7 +138,8 @@ Continua.PlayerMixLengths = (() => {
             if (beats >= usual) continue;
 
             const outIndex = lastRegularStart(outgoing, outStart, outStart + usual - beats, beats);
-            const inIndex = lastRegularStart(incoming, inStart, inStart + (usual - beats) / multiple, beats / multiple);
+            const inIndex = lastRegularStart(
+                incoming, inStart, inStart + (usual - beats) / multiple, beats / multiple);
 
             if (outIndex !== null && inIndex !== null) add(beats, outIndex, inIndex);
         }
@@ -134,8 +151,9 @@ Continua.PlayerMixLengths = (() => {
     };
 
     /**
-     * Gets the beats, and the incoming track's start, of a mix from a phrase start (or a bar) in the outgoing track that
-     * isn't its mix-out, up to a number of beats, or null if there's no room for one.
+     * Gets the beats, and the incoming track's start, of a mix from a phrase start (or a bar) in
+     * the outgoing track that isn't its mix-out, up to a number of beats, or null if there's no
+     * room for one.
      */
     const getSpanFrom = (outgoing, incoming, multiple, outIndex, maxBeats) => {
 
@@ -144,7 +162,8 @@ Continua.PlayerMixLengths = (() => {
 
         if (usual < 8) return null;
 
-        const isUsualRegular = isRegular(outgoing, outIndex, usual) && isRegular(incoming, mixIn.beatIndex, usual / multiple);
+        const isUsualRegular = isRegular(outgoing, outIndex, usual) &&
+            isRegular(incoming, mixIn.beatIndex, usual / multiple);
 
         return { beats: isUsualRegular ? usual : Math.min(usual, PHRASE), inTime: mixIn.time };
     };

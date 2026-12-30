@@ -1,6 +1,7 @@
 /**
- * The Analysis window: a track's waveform close up, with its beats, downbeats, phrases and mix points, to hear (as clicks
- * over the track) and correct, and to save as a test case.  Its parts are in the files beside this.
+ * The Analysis window: a track's waveform close up, with its beats, downbeats, phrases and mix
+ * points, to hear (as clicks over the track) and correct, and to save as a test case.  Its parts
+ * are in the files beside this.
  */
 Continua.AnalysisWindow = (() => {
 
@@ -12,7 +13,8 @@ Continua.AnalysisWindow = (() => {
     // closes, or null when it isn't open.
     let wasClicking = null;
 
-    // Gets the track's analysis, analysing it first if need be, or null, having said so, if it can't be.
+    // Gets the track's analysis, analysing it first if need be, or null, having said so, if it
+    // can't be.
     const getAnalysis = async (track) => {
 
         try {
@@ -21,7 +23,9 @@ Continua.AnalysisWindow = (() => {
 
             if (analysis) return analysis;
 
-            Ren.PopupSuccessMessage("Analysing " + Ren.HtmlUtils.escapeHtml(track.title) + "…", { closeWhenFocusLost: true });
+            Ren.PopupSuccessMessage(
+                "Analysing " + Ren.HtmlUtils.escapeHtml(track.title) + "…",
+                { closeWhenFocusLost: true });
 
             return await Continua.AnalysisQueue.ensure(track.id);
         }
@@ -36,7 +40,10 @@ Continua.AnalysisWindow = (() => {
     /**
      * Gets a copy of an analysis to make corrections to, until they're saved.
      */
-    const copyAnalysis = (analysis) => ({ ...JSON.parse(JSON.stringify({ ...analysis, overview: null })), overview: analysis.overview });
+    const copyAnalysis = (analysis) => ({
+        ...JSON.parse(JSON.stringify({ ...analysis, overview: null })),
+        overview: analysis.overview
+    });
 
     const open = async (trackId) => {
 
@@ -70,8 +77,8 @@ Continua.AnalysisWindow = (() => {
             fromCursor: null
         };
 
-        // The clicks are on when the window opens (but not when it's open already, showing another track, so as
-        // to keep what was chosen in it).
+        // The clicks are on when the window opens (but not when it's open already, showing another
+        // track, so as to keep what was chosen in it).
         if (wasClicking === null) {
 
             wasClicking = Continua.Player.getState().isClicking;

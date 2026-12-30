@@ -20,8 +20,8 @@ Continua.AnalysisRightPhrase = (() => {
         const numBeats = a.beats.length;
         let scores = new Map();
 
-        // On a phrase start in the second half of the track, so that most of it is played; or else (if
-        // there's no mix-out there) on any phrase start, or on any bar.
+        // On a phrase start in the second half of the track, so that most of it is played; or else
+        // (if there's no mix-out there) on any phrase start, or on any bar.
         for (const [onPhrases, earliest] of [[true, numBeats / 2], [true, 0], [false, 0]]) {
 
             scores = getRightPhraseScores(a, numBeats, onPhrases, earliest);
@@ -32,7 +32,12 @@ Continua.AnalysisRightPhrase = (() => {
         if (scores.size === 0) throw Continua.AnalysisFailure.create("No mix-out found");
 
         const phraseBeatIndex = entryWithMaxValue(scores);
-        const startIndex = Continua.AnalysisMixPhrases.chooseMixStart(a, phraseBeatIndex, Continua.AnalysisMixPhrases.SHORTER_MIX_OUT_MARGIN, index => a.extendedBeats.has(index) && a.extendedBeats.get(index) > a.leftPhrase.stopPos);
+        const startIndex = Continua.AnalysisMixPhrases.chooseMixStart(
+            a,
+            phraseBeatIndex,
+            Continua.AnalysisMixPhrases.SHORTER_MIX_OUT_MARGIN,
+            index => a.extendedBeats.has(index) &&
+                a.extendedBeats.get(index) > a.leftPhrase.stopPos);
         let fitBeats = phraseBeatIndex - startIndex;
 
         if (phraseBeatIndex >= a.extendedLast) fitBeats -= (phraseBeatIndex - a.extendedLast) + 1;
@@ -41,7 +46,8 @@ Continua.AnalysisRightPhrase = (() => {
             throw Continua.AnalysisFailure.create("No mix-out found");
         }
 
-        a.rightPhrase = Continua.AnalysisMixPhrases.makePhrase(a, startIndex, phraseBeatIndex, fitBeats);
+        a.rightPhrase = Continua.AnalysisMixPhrases.makePhrase(
+            a, startIndex, phraseBeatIndex, fitBeats);
     };
 
     // The bars that could end the right phrase, with their scores: only phrase starts if onPhrases,
@@ -57,7 +63,9 @@ Continua.AnalysisRightPhrase = (() => {
             if (key - MIX_BEATS < earliest) continue;
 
             // With room for its start (16 beats at least) after the left phrase.
-            if (!a.extendedBeats.has(key - 16) || a.extendedBeats.get(key - 16) <= a.leftPhrase.stopPos) {
+            if (!a.extendedBeats.has(key - 16) ||
+                a.extendedBeats.get(key - 16) <= a.leftPhrase.stopPos) {
+
                 continue;
             }
 

@@ -21,8 +21,8 @@ Continua.NowPlayingResizing = (nowPlaying) => {
     const MIN_DETAIL_HEIGHT = 60;
     const DEFAULT_DETAIL_HEIGHT = 88;
 
-    // Where the height is kept: in localStorage, not Continua's store, as that can only be read after the
-    // page is first drawn, and the page would then move as the height changed.
+    // Where the height is kept: in localStorage, not Continua's store, as that can only be read
+    // after the page is first drawn, and the page would then move as the height changed.
     const DETAIL_HEIGHT_KEY = "continua-waveform-height";
 
     let detailHeight = DEFAULT_DETAIL_HEIGHT;
@@ -34,7 +34,8 @@ Continua.NowPlayingResizing = (nowPlaying) => {
 
         detailHeight = Math.round(Math.max(MIN_DETAIL_HEIGHT, Math.min(maxHeight, height)));
         nowPlaying.waveforms.detail.style.height = detailHeight + "px";
-        nowPlaying.waveforms.overview.style.height = Math.round(Math.max(40, detailHeight * 0.55)) + "px";
+        nowPlaying.waveforms.overview.style.height = Math.round(Math.max(40, detailHeight * 0.55)) +
+            "px";
 
         if (save) localStorage.setItem(DETAIL_HEIGHT_KEY, detailHeight);
 
@@ -50,7 +51,8 @@ Continua.NowPlayingResizing = (nowPlaying) => {
         const startY = event.clientY;
         const startHeight = detailHeight;
 
-        const move = (moveEvent) => setDetailHeight(startHeight + (moveEvent.clientY - startY) / 1.55, false);
+        const move = (moveEvent) =>
+            setDetailHeight(startHeight + (moveEvent.clientY - startY) / 1.55, false);
 
         const up = () => {
 

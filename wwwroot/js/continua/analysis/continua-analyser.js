@@ -1,6 +1,6 @@
 /**
- * Analyses the tracks, and stores their analyses.  One isn't redone unless the file changes, the analysis is improved
- * (its VERSION goes up) or it's asked to be.
+ * Analyses the tracks, and stores their analyses.  One isn't redone unless the file changes, the
+ * analysis is improved (its VERSION goes up) or it's asked to be.
  */
 Continua.Analyser = (() => {
 
@@ -23,7 +23,9 @@ Continua.Analyser = (() => {
         const track = Continua.Library.getTrack(trackId);
         const analysis = await Continua.Store.get("analyses", trackId);
 
-        if (!analysis || !track || analysis.stamp !== track.stamp || (analysis.version !== VERSION && !analysis.corrected)) {
+        if (!analysis || !track || analysis.stamp !== track.stamp ||
+            (analysis.version !== VERSION && !analysis.corrected)) {
+
             return null;
         }
 
@@ -68,7 +70,8 @@ Continua.Analyser = (() => {
 
         onProgress?.(0);
 
-        const analysis = await Continua.AnalysisWorker.runOnWorker(buffer, track?.tagBpm || null, onProgress);
+        const analysis = await Continua.AnalysisWorker.runOnWorker(
+            buffer, track?.tagBpm || null, onProgress);
 
         await store(trackId, analysis);
 

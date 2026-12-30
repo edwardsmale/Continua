@@ -1,5 +1,6 @@
 /**
- * Chooses how far to move all the beats to look for the kicks, where they may have been found early or late throughout.
+ * Chooses how far to move all the beats to look for the kicks, where they may have been found early
+ * or late throughout.
  */
 Continua.AnalysisKickChoosing = (() => {
 
@@ -20,27 +21,28 @@ Continua.AnalysisKickChoosing = (() => {
     const KICK_SHIFT_MARGIN = 1.5;
     const KICK_SHIFT_SHARE = 0.25;
 
-    // How sharp the attacks must be at the distance for it to be taken, against those where the beats
-    // are: a bass line's notes may be more regular than the kicks, but they start more softly.
+    // How sharp the attacks must be at the distance for it to be taken, against those where the
+    // beats are: a bass line's notes may be more regular than the kicks, but they start more
+    // softly.
     const KICK_SHIFT_SHARPNESS = 0.95;
 
-    // And how much of a thump (see getThump) there must be at the distance, against that where the beats are: with
-    // much less, what's there is something after the kick, such as a clap.
+    // And how much of a thump (see getThump) there must be at the distance, against that where the
+    // beats are: with much less, what's there is something after the kick, such as a clap.
     const KICK_SHIFT_THUMP = 0.5;
 
-    // And how one distance is chosen over another: the one with kicks for more beats, unless the other has
-    // nearly as many (KICK_SHARPER_COUNT times) and its attacks are clearly sharper (KICK_SHARPER times),
-    // with at least as much of a thump, as a bass line's rises may be a little more regular than the kicks (and
-    // a clap or hat just after them sharper).
+    // And how one distance is chosen over another: the one with kicks for more beats, unless the
+    // other has nearly as many (KICK_SHARPER_COUNT times) and its attacks are clearly sharper
+    // (KICK_SHARPER times), with at least as much of a thump, as a bass line's rises may be a
+    // little more regular than the kicks (and a clap or hat just after them sharper).
     const KICK_SHARPER_COUNT = 0.8;
     const KICK_SHARPER = 1.15;
 
     /**
      * Gets how far (in slices) the kicks may be from the beats on the whole, beyond the close
-     * search's reach, for beats early or late throughout: the distances, within KICK_WIDE_SEARCH_MS,
-     * of the most of the low band's clear rises, give or take 3 milliseconds, the commonest first.
-     * Every clear rise counts, not just the steepest, as a bass note between the kicks may rise
-     * more steeply than they do.
+     * search's reach, for beats early or late throughout: the distances, within
+     * KICK_WIDE_SEARCH_MS, of the most of the low band's clear rises, give or take 3 milliseconds,
+     * the commonest first.  Every clear rise counts, not just the steepest, as a bass note between
+     * the kicks may rise more steeply than they do.
      */
     const getKickShifts = (envelopes, beats) => {
 
@@ -50,7 +52,9 @@ Continua.AnalysisKickChoosing = (() => {
         for (const beat of beats) {
 
             const centre = Math.round(toSeconds(beat) * 1000);
-            const riseAt = (ms) => ms >= 2 && ms + 2 < envelope.length ? envelope[ms + 2] - envelope[ms - 2] : -Infinity;
+            const riseAt = (ms) => ms >= 2 && ms + 2 < envelope.length
+                ? envelope[ms + 2] - envelope[ms - 2]
+                : -Infinity;
 
             for (let ms = centre - KICK_WIDE_SEARCH_MS; ms <= centre + KICK_WIDE_SEARCH_MS; ms++) {
 
@@ -80,7 +84,8 @@ Continua.AnalysisKickChoosing = (() => {
         if (!rises.length) return [];
 
         // Only those about as loud as the track's typical kick, counted by the millisecond.
-        const quietest = getMedian(rises.map(rise => rise.level)) - Continua.AnalysisKickFitting.KICK_LEVEL_RANGE;
+        const quietest = getMedian(rises.map(rise => rise.level)) -
+            Continua.AnalysisKickFitting.KICK_LEVEL_RANGE;
         const counts = new Array(2 * KICK_WIDE_SEARCH_MS + 1).fill(0);
         let total = 0;
 
@@ -128,11 +133,13 @@ Continua.AnalysisKickChoosing = (() => {
     };
 
     /**
-     * Gets a value indicating whether a fit of the beats to kicks is better than another (see KICK_SHARPER).
+     * Gets a value indicating whether a fit of the beats to kicks is better than another (see
+     * KICK_SHARPER).
      */
     const isBetterKickFit = (fit, other) => {
 
-        const isClearlySharper = (x, y) => x.count >= y.count * KICK_SHARPER_COUNT && x.sharpness >= y.sharpness * KICK_SHARPER && x.thump >= y.thump;
+        const isClearlySharper = (x, y) => x.count >= y.count * KICK_SHARPER_COUNT &&
+            x.sharpness >= y.sharpness * KICK_SHARPER && x.thump >= y.thump;
 
         if (isClearlySharper(fit, other)) return true;
         if (isClearlySharper(other, fit)) return false;
@@ -141,12 +148,13 @@ Continua.AnalysisKickChoosing = (() => {
     };
 
     /**
-     * Gets the beats' kicks (see fitKicks), and how far off they were looked for, or null if there are none.
+     * Gets the beats' kicks (see fitKicks), and how far off they were looked for, or null if there
+     * are none.
      */
     const chooseKickFit = (a, envelopes) => {
 
-        // The kicks where the beats are, or, if few are found there, a little further off where many
-        // more are.
+        // The kicks where the beats are, or, if few are found there, a little further off where
+        // many more are.
         const near = Continua.AnalysisKickFitting.fitKicks(a, envelopes, 0);
         const nearCount = near?.count || 0;
         let best = near && { ...near, shift: 0 };
@@ -156,7 +164,8 @@ Continua.AnalysisKickChoosing = (() => {
             for (const shift of getKickShifts(envelopes, a.beats)) {
 
                 const fit = Continua.AnalysisKickFitting.fitKicks(a, envelopes, shift);
-                const isEnough = fit && fit.count >= nearCount * KICK_SHIFT_MARGIN && fit.count >= a.beats.length * KICK_SHIFT_SHARE &&
+                const isEnough = fit && fit.count >= nearCount * KICK_SHIFT_MARGIN &&
+                    fit.count >= a.beats.length * KICK_SHIFT_SHARE &&
                     fit.sharpness >= (near?.sharpness || 0) * KICK_SHIFT_SHARPNESS &&
                     (!near || fit.thump >= near.thump * (near.thump > 0 ? KICK_SHIFT_THUMP : 1));
 

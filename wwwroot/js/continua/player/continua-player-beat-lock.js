@@ -1,5 +1,6 @@
 /**
- * Keeps the incoming track's beats on the outgoing one's through a mix, however their tempos change.
+ * Keeps the incoming track's beats on the outgoing one's through a mix, however their tempos
+ * change.
  */
 Continua.PlayerBeatLock = (() => {
 
@@ -8,8 +9,9 @@ Continua.PlayerBeatLock = (() => {
     const { MAX_RATE_CHANGE } = Continua.PlayerTempo;
 
     /**
-     * Gets where (seconds into the track) a beat is, by a beat index that may be fractional (between
-     * beats, in step) or beyond the track's beats (carried on at the nearest 8 beats' length).
+     * Gets where (seconds into the track) a beat is, by a beat index that may be fractional
+     * (between beats, in step) or beyond the track's beats (carried on at the nearest 8 beats'
+     * length).
      */
     const beatPosition = (beats, index) => {
 
@@ -20,12 +22,15 @@ Continua.PlayerBeatLock = (() => {
         }
 
         if (index > last) {
-            return beats[last] + (index - last) * (beats[last] - beats[Math.max(0, last - 8)]) / Math.min(8, last);
+            return beats[last] +
+                (index - last) * (beats[last] - beats[Math.max(0, last - 8)]) / Math.min(8, last);
         }
 
         const below = Math.floor(index);
 
-        return below === index ? beats[below] : beats[below] + (index - below) * (beats[below + 1] - beats[below]);
+        return below === index
+            ? beats[below]
+            : beats[below] + (index - below) * (beats[below + 1] - beats[below]);
     };
 
     // The beat index (fractional) of a position in the track, between the beats either side.

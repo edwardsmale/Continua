@@ -2,8 +2,9 @@
  * How tall the waveforms are drawn, and the colour, opacity, thickness and height of
  * each type of line over them, chosen from the waveforms' context menu.
  *
- * The lines are SVG, over the waveforms' canvases (see Continua.WaveformLines), styled by a Ren dynamic
- * stylesheet, so that they change at once, as a colour's being picked, without being drawn again.
+ * The lines are SVG, over the waveforms' canvases (see Continua.WaveformLines), styled by a Ren
+ * dynamic stylesheet, so that they change at once, as a colour's being picked, without being drawn
+ * again.
  */
 Continua.WaveformStyle = (() => {
 
@@ -11,21 +12,69 @@ Continua.WaveformStyle = (() => {
 
     const SETTING = "waveformStyle";
 
-    // How much of the height the waveform takes at its loudest, leaving room above and below it for the lines
-    // to be seen.
+    // How much of the height the waveform takes at its loudest, leaving room above and below it for
+    // the lines to be seen.
     const WAVE_HEIGHT = 0.6;
 
-    // The types of line, as they are until changed: thickness in pixels, height as a fraction of the waveform's
-    // canvas, and light and dark mode's colours and opacities.
+    // The types of line, as they are until changed: thickness in pixels, height as a fraction of
+    // the waveform's canvas, and light and dark mode's colours and opacities.
     const LINES = {
-        beat: { text: "Beat lines", thickness: 1, height: 0.8, light: { colour: "#1e2846", opacity: 0.22 }, dark: { colour: "#dce4ff", opacity: 0.18 } },
-        downbeat: { text: "Downbeat lines", thickness: 1, height: 1, light: { colour: "#1e2846", opacity: 0.55 }, dark: { colour: "#dce4ff", opacity: 0.45 } },
-        phrase: { text: "Phrase lines", thickness: 1.5, height: 1, light: { colour: "#4d68c4", opacity: 1 }, dark: { colour: "#5d78d6", opacity: 1 } },
-        "eight-bar": { text: "8-bar phrase lines", thickness: 2, height: 1, light: { colour: "#1d3fa8", opacity: 1 }, dark: { colour: "#8fa9ff", opacity: 1 } },
-        "mix-in": { text: "Mix-in line", thickness: 2, height: 1, light: { colour: "#23874b", opacity: 1 }, dark: { colour: "#5cc98a", opacity: 1 } },
-        "mix-out": { text: "Mix-out line", thickness: 2, height: 1, light: { colour: "#c0601a", opacity: 1 }, dark: { colour: "#e59a52", opacity: 1 } },
-        playhead: { text: "Playhead", thickness: 2, height: 1, light: { colour: "#d62828", opacity: 1 }, dark: { colour: "#ff5c5c", opacity: 1 } },
-        cursor: { text: "Analysis cursor", thickness: 1, height: 1, light: { colour: "#8a2be2", opacity: 1 }, dark: { colour: "#c38bff", opacity: 1 } }
+        beat: {
+            text: "Beat lines",
+            thickness: 1,
+            height: 0.8,
+            light: { colour: "#1e2846", opacity: 0.22 },
+            dark: { colour: "#dce4ff", opacity: 0.18 }
+        },
+        downbeat: {
+            text: "Downbeat lines",
+            thickness: 1,
+            height: 1,
+            light: { colour: "#1e2846", opacity: 0.55 },
+            dark: { colour: "#dce4ff", opacity: 0.45 }
+        },
+        phrase: {
+            text: "Phrase lines",
+            thickness: 1.5,
+            height: 1,
+            light: { colour: "#4d68c4", opacity: 1 },
+            dark: { colour: "#5d78d6", opacity: 1 }
+        },
+        "eight-bar": {
+            text: "8-bar phrase lines",
+            thickness: 2,
+            height: 1,
+            light: { colour: "#1d3fa8", opacity: 1 },
+            dark: { colour: "#8fa9ff", opacity: 1 }
+        },
+        "mix-in": {
+            text: "Mix-in line",
+            thickness: 2,
+            height: 1,
+            light: { colour: "#23874b", opacity: 1 },
+            dark: { colour: "#5cc98a", opacity: 1 }
+        },
+        "mix-out": {
+            text: "Mix-out line",
+            thickness: 2,
+            height: 1,
+            light: { colour: "#c0601a", opacity: 1 },
+            dark: { colour: "#e59a52", opacity: 1 }
+        },
+        playhead: {
+            text: "Playhead",
+            thickness: 2,
+            height: 1,
+            light: { colour: "#d62828", opacity: 1 },
+            dark: { colour: "#ff5c5c", opacity: 1 }
+        },
+        cursor: {
+            text: "Analysis cursor",
+            thickness: 1,
+            height: 1,
+            light: { colour: "#8a2be2", opacity: 1 },
+            dark: { colour: "#c38bff", opacity: 1 }
+        }
     };
 
     const THEMES = ["light", "dark"];
@@ -38,14 +87,16 @@ Continua.WaveformStyle = (() => {
 
     const COLOUR_PICKER_GROUP = "continua-waveform-";
 
-    // What's been changed, by name, such as wave-height, beat-thickness or beat-colour-dark.  The rest are standard.
+    // What's been changed, by name, such as wave-height, beat-thickness or beat-colour-dark.  The
+    // rest are standard.
     let changes = {};
 
     const getStandard = (name) => {
 
         if (name === "wave-height") return WAVE_HEIGHT;
 
-        const [, key, property, theme] = name.match(/^(.+)-(thickness|height|colour|opacity)(?:-(light|dark))?$/);
+        const [, key, property, theme] =
+            name.match(/^(.+)-(thickness|height|colour|opacity)(?:-(light|dark))?$/);
 
         return theme ? LINES[key][theme][property] : LINES[key][property];
     };
@@ -69,14 +120,15 @@ Continua.WaveformStyle = (() => {
         return 0.299 * red + 0.587 * green + 0.114 * blue > 150 ? "#0f1117" : "#fff";
     };
 
-    // Each line is a rect, its x where it's centred.  Where the lines of a type are close together, they're no
-    // thicker than --continua-<type>-room.
+    // Each line is a rect, its x where it's centred.  Where the lines of a type are close together,
+    // they're no thicker than --continua-<type>-room.
     const getShapeRule = (key) => {
 
         const thickness = getValue(`${key}-thickness`);
         const height = getValue(`${key}-height`) * 100;
 
-        return `.continua-line--${key} { width: min(${thickness}px, var(--continua-${key}-room, 100px)); height: ${height}%; ` +
+        return `.continua-line--${key} { ` +
+            `width: min(${thickness}px, var(--continua-${key}-room, 100px)); height: ${height}%; ` +
             `y: ${(100 - height) / 2}%; transform: translateX(-${Math.floor(thickness / 2)}px); }`;
     };
 
@@ -86,7 +138,8 @@ Continua.WaveformStyle = (() => {
         const colour = getValue(`${key}-colour-${theme}`);
 
         return [
-            `${body} .continua-line--${key} { fill: ${colour}; fill-opacity: ${getValue(`${key}-opacity-${theme}`)}; }`,
+            `${body} .continua-line--${key} { fill: ${colour}; ` +
+                `fill-opacity: ${getValue(`${key}-opacity-${theme}`)}; }`,
             `${body} .continua-flag--${key} { fill: ${colour}; }`,
             `${body} .continua-flag--${key} text { fill: ${getTextColour(colour)}; }`
         ];
@@ -138,7 +191,8 @@ Continua.WaveformStyle = (() => {
         for (const key of Object.keys(LINES)) {
 
             for (const theme of THEMES) {
-                Ren.Messages.Requests.closeColourPickerWindow.notify(`${COLOUR_PICKER_GROUP}${key}-colour-${theme}`);
+                Ren.Messages.Requests.closeColourPickerWindow.notify(
+                    `${COLOUR_PICKER_GROUP}${key}-colour-${theme}`);
             }
         }
     };
@@ -212,12 +266,21 @@ Continua.WaveformStyle = (() => {
                     id: `continua-${key}-colour`,
                     title: `The colour in ${theme} mode`,
                     // Below the player, so as not to cover its waveforms.
-                    action: () => Ren.Messages.Requests.colourPickerWindow.notify(COLOUR_PICKER_GROUP + colourName, `${text}: colour (${theme} mode)`,
+                    action: () => Ren.Messages.Requests.colourPickerWindow.notify(
+                        COLOUR_PICKER_GROUP + colourName,
+                        `${text}: colour (${theme} mode)`,
                         getValue(colourName), document.querySelector(".continua-now-playing"))
                 },
-                { text: "Opacity", id: `continua-${key}-opacity`, title: `The opacity in ${theme} mode`, submenu: choices(`${key}-opacity-${theme}`, OPACITIES, formatPercent) },
-                { text: "Thickness", id: `continua-${key}-thickness`, submenu: choices(`${key}-thickness`, THICKNESSES, formatPixels) },
-                { text: "Height", id: `continua-${key}-height`, submenu: choices(`${key}-height`, LINE_HEIGHTS, formatPercent) }
+                {
+                    text: "Opacity",
+                    id: `continua-${key}-opacity`,
+                    title: `The opacity in ${theme} mode`,
+                    submenu: choices(`${key}-opacity-${theme}`, OPACITIES, formatPercent)
+                },
+                { text: "Thickness", id: `continua-${key}-thickness`, submenu: choices(
+                    `${key}-thickness`, THICKNESSES, formatPixels) },
+                { text: "Height", id: `continua-${key}-height`, submenu: choices(
+                    `${key}-height`, LINE_HEIGHTS, formatPercent) }
             ]
         };
     };
@@ -226,7 +289,12 @@ Continua.WaveformStyle = (() => {
      * Gets the waveforms' context menu items.
      */
     const getMenuItems = () => [
-        { section: "Waveform", text: "Waveform height", id: "continua-wave-height", submenu: choices("wave-height", WAVE_HEIGHTS, formatPercent) },
+        {
+            section: "Waveform",
+            text: "Waveform height",
+            id: "continua-wave-height",
+            submenu: choices("wave-height", WAVE_HEIGHTS, formatPercent)
+        },
         ...Object.keys(LINES).map(lineMenuItem),
         {
             section: "Waveform",

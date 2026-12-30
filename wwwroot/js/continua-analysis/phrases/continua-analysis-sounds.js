@@ -105,7 +105,8 @@ Continua.AnalysisSounds = (() => {
             return Math.min(SECTION_CHANGE_LIMIT, Math.sqrt(change / typical - 1));
         });
 
-        return peaks.map((peak, index) => Math.max(peak, SECTION_CHANGE_SPREAD * Math.max(peaks[index - 1] || 0, peaks[index + 1] || 0)));
+        return peaks.map((peak, index) => Math.max(
+            peak, SECTION_CHANGE_SPREAD * Math.max(peaks[index - 1] || 0, peaks[index + 1] || 0)));
     };
 
     return {

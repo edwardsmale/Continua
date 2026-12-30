@@ -1,9 +1,10 @@
 /**
- * The music library: the folders on this computer, and the tracks found in them.  It reads them with the File
- * System Access API (or, where the browser hasn't got it, from folders chosen each visit).
+ * The music library: the folders on this computer, and the tracks found in them.  It reads them
+ * with the File System Access API (or, where the browser hasn't got it, from folders chosen each
+ * visit).
  *
- * The audio files never leave this computer: they're read by the browser, from the folders the user chooses, and
- * analysed on a worker.
+ * The audio files never leave this computer: they're read by the browser, from the folders the user
+ * chooses, and analysed on a worker.
  */
 Continua.Library = (() => {
 
@@ -29,7 +30,8 @@ Continua.Library = (() => {
         const source = Contents.fileSources.get(trackId);
 
         if (!source) {
-            throw new Error("This track's folder isn't connected.  Add the folder again to play it.");
+            throw new Error(
+                "This track's folder isn't connected.  Add the folder again to play it.");
         }
 
         return source instanceof File ? source : source.getFile();
@@ -48,8 +50,8 @@ Continua.Library = (() => {
         })();
 
     /**
-     * Gets a value indicating whether a track is gone from the library, or is in an imported folder that
-     * hasn't been chosen here.
+     * Gets a value indicating whether a track is gone from the library, or is in an imported folder
+     * that hasn't been chosen here.
      */
     const isLost = (trackId) => {
 
@@ -92,7 +94,9 @@ Continua.Library = (() => {
 
         for (const folder of Contents.folders) {
 
-            if (folder.handle && await folder.handle.queryPermission({ mode: "read" }) !== "granted") {
+            if (folder.handle &&
+                await folder.handle.queryPermission({ mode: "read" }) !== "granted") {
+
                 Contents.foldersNeedingPermission.push(folder);
             }
         }

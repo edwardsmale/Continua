@@ -1,9 +1,12 @@
 /**
- * Which way a long beatmix goes from one track to the other, by what the two sound like there.  They are:
+ * Which way a long beatmix goes from one track to the other, by what the two sound like there.
+ * They are:
  *
  * - blend: a crossfade, with the bass swapped half way.
- * - filter: the incoming track comes in through a high-pass filter, which drops where the track itself lifts.
- * - stabs: only the incoming track's stabs (of a voice, or an instrument) are heard, until half way.
+ * - filter: the incoming track comes in through a high-pass filter, which drops where the track
+ *   itself lifts.
+ * - stabs: only the incoming track's stabs (of a voice, or an instrument) are heard, until half
+ *   way.
  * - cuts: hard cuts from one track to the other and back, more and more of them the incoming one's.
  *
  * What the tracks sound like is from their waveforms' overviews, so nothing more is stored for it.
@@ -17,14 +20,16 @@ Continua.PlayerMixStyles = (() => {
     const BAR = 4;
     const PHRASE = 16;
 
-    // How many times louder than usual, in the middle and treble, a stab is; how long (in half beats) one may be, as
-    // more is a change in the music; how many there must be; and the most of the time they may take.
+    // How many times louder than usual, in the middle and treble, a stab is; how long (in half
+    // beats) one may be, as more is a change in the music; how many there must be; and the most of
+    // the time they may take.
     const STAB_LOUDNESS = 1.6;
     const MAX_STAB_HALVES = 8;
     const MIN_STABS = 3;
     const MAX_STAB_SHARE = 0.4;
 
-    // How loud the incoming track must be, to the outgoing one, to cut to: in a typical bar, and in every bar.
+    // How loud the incoming track must be, to the outgoing one, to cut to: in a typical bar, and in
+    // every bar.
     const CUT_LEVEL = 0.6;
     const CUT_MIN_LEVEL = 0.35;
 
@@ -36,8 +41,8 @@ Continua.PlayerMixStyles = (() => {
     const mean = (values) => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
 
     /**
-     * Gets a track's loudness in each of a number of steps, of a number of beats each, from a beat index: all of it, its
-     * bass, and the rest of it.
+     * Gets a track's loudness in each of a number of steps, of a number of beats each, from a beat
+     * index: all of it, its bass, and the rest of it.
      */
     const getLevels = (analysis, first, count, stepBeats) => {
 
@@ -47,8 +52,11 @@ Continua.PlayerMixStyles = (() => {
 
         for (let i = 0; i < count; i++) {
 
-            const from = Math.max(0, Math.round(beatPosition(beats, first + i * stepBeats) * overviewRate));
-            const to = Math.min(columns, Math.max(from + 1, Math.round(beatPosition(beats, first + (i + 1) * stepBeats) * overviewRate)));
+            const from = Math.max(
+                0, Math.round(beatPosition(beats, first + i * stepBeats) * overviewRate));
+            const to = Math.min(columns, Math.max(
+                from + 1,
+                Math.round(beatPosition(beats, first + (i + 1) * stepBeats) * overviewRate)));
             const level = { all: 0, bass: 0, rest: 0 };
 
             for (let c = from; c < to; c++) {
@@ -69,18 +77,20 @@ Continua.PlayerMixStyles = (() => {
     };
 
     /**
-     * Gets the incoming track's stabs in the first half of a mix, each { from, to } in beats from its start, or null if
-     * there aren't some that stand out.
+     * Gets the incoming track's stabs in the first half of a mix, each { from, to } in beats from
+     * its start, or null if there aren't some that stand out.
      */
     const findStabs = (incoming, inIndex, beats) => {
 
         const count = beats;
         const levels = getLevels(incoming, inIndex, count, 0.5).map(level => level.rest);
 
-        // What's usual on the beat and off it are measured separately, as hi-hats are often only off it.
+        // What's usual on the beat and off it are measured separately, as hi-hats are often only
+        // off it.
         const usual = [0, 1].map(parity => median(levels.filter((_, i) => i % 2 === parity)));
         const loudest = Ren.ArrayUtils.maxValue(levels);
-        const isLoud = levels.map((level, i) => level > usual[i % 2] * STAB_LOUDNESS && level > loudest * 0.3);
+        const isLoud = levels.map((level, i) => level > usual[i % 2] * STAB_LOUDNESS &&
+            level > loudest * 0.3);
         const stabs = [];
 
         for (let i = 0; i < count; i++) {
@@ -122,8 +132,8 @@ Continua.PlayerMixStyles = (() => {
         return joined.length >= MIN_STABS && share <= MAX_STAB_SHARE ? joined : null;
     };
 
-    // The beat of the mix, a phrase start from half to three quarters of the way through, at which the incoming track
-    // lifts the most, its bass above all.
+    // The beat of the mix, a phrase start from half to three quarters of the way through, at which
+    // the incoming track lifts the most, its bass above all.
     const findDrop = (incoming, inIndex, beats) => {
 
         const levels = getLevels(incoming, inIndex, beats, 1).map(level => level.all + level.bass);
@@ -144,7 +154,8 @@ Continua.PlayerMixStyles = (() => {
         return drop;
     };
 
-    // Gets a value indicating whether the incoming track is as full as the outgoing one, for cutting between them.
+    // Gets a value indicating whether the incoming track is as full as the outgoing one, for
+    // cutting between them.
     const canCut = (outgoing, outIndex, incoming, inIndex, beats) => {
 
         const outLevels = getLevels(outgoing, outIndex, beats / BAR, BAR);
@@ -159,7 +170,8 @@ Continua.PlayerMixStyles = (() => {
         });
     };
 
-    // Which track's heard in each bar of a phrase (1 is the incoming one), in each quarter of the mix.
+    // Which track's heard in each bar of a phrase (1 is the incoming one), in each quarter of the
+    // mix.
     const CUT_BARS = [
         [0, 0, 0, 1],
         [0, 1, 0, 1],
@@ -167,7 +179,8 @@ Continua.PlayerMixStyles = (() => {
         [1, 1, 1, 0]
     ];
 
-    // The beats at which a mix of cuts goes from one track to the other: to the incoming one first, and then by turns.
+    // The beats at which a mix of cuts goes from one track to the other: to the incoming one first,
+    // and then by turns.
     const getCuts = (beats) => {
 
         const cuts = [];
@@ -176,7 +189,9 @@ Continua.PlayerMixStyles = (() => {
         for (let beat = 0; beat < beats; beat += BAR) {
 
             // The incoming track's own from the last phrase on.
-            const heard = beat >= beats - PHRASE ? 1 : CUT_BARS[Math.floor(beat / beats * 4)][beat % PHRASE / BAR];
+            const heard = beat >= beats - PHRASE
+                ? 1
+                : CUT_BARS[Math.floor(beat / beats * 4)][beat % PHRASE / BAR];
 
             if (heard !== isIncoming) cuts.push(beat);
 
@@ -187,8 +202,9 @@ Continua.PlayerMixStyles = (() => {
     };
 
     /**
-     * Chooses the style of a mix over a span (see Continua.PlayerMixLengths), with its stabs, drop or cuts, in beats from
-     * the mix's start: of those that suit the tracks, the least recently used.
+     * Chooses the style of a mix over a span (see Continua.PlayerMixLengths), with its stabs, drop
+     * or cuts, in beats from the mix's start: of those that suit the tracks, the least recently
+     * used.
      */
     const choose = (outgoing, incoming, span) => {
 

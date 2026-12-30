@@ -7,8 +7,8 @@ Continua.TestCasesWindowContents = (container) => {
 
     const { h, showError, textButton } = Continua.Elements;
 
-    // What the window's parts share: the test cases shown, by track id, which of them the grid's data
-    // was last given, and the grid itself, once there is one.
+    // What the window's parts share: the test cases shown, by track id, which of them the grid's
+    // data was last given, and the grid itself, once there is one.
     const view = { shown: new Map(), shownCases: null, visualisation: null };
     const listening = Continua.TestListening;
 
@@ -28,8 +28,13 @@ Continua.TestCasesWindowContents = (container) => {
             view.rendering.summary),
         view.listening.listenBar,
         h("p", { class: "continua-tests__help" },
-            "Each test analyses the track afresh and compares it with the analysis checked by ear.  A beat counts as found within " +
-            Math.round(Continua.TestComparison.BEAT_TOLERANCE * 1000) + " ms.  A test passes with the BPM within " + Continua.TestComparison.BPM_TOLERANCE + ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix points: those expected, or others that are valid too, which are shown with their times."),
+            "Each test analyses the track afresh and compares it with the analysis checked by " +
+            "ear.  A beat counts as found within " +
+            Math.round(Continua.TestComparison.BEAT_TOLERANCE * 1000) +
+                " ms.  A test passes with the BPM within " + Continua.TestComparison.BPM_TOLERANCE +
+                ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix " +
+                "points: those expected, or others that are valid too, which are shown with " +
+                "their times."),
         view.rendering.none,
         view.grid.gridElement));
 
@@ -45,7 +50,9 @@ Continua.TestCasesWindowContents = (container) => {
 
         // The one being listened to, if it's been run again: its fresh beats are these now.
         const { testCase } = listening;
-        const found = testCase && !listening.isAnalysing ? Continua.TestRunner.getResult(testCase)?.found : null;
+        const found = testCase && !listening.isAnalysing
+            ? Continua.TestRunner.getResult(testCase)?.found
+            : null;
 
         if (!found?.beats || found === listening.found) return;
 

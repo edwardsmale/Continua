@@ -30,13 +30,15 @@ Continua.AnalysisLeftPhrase = (() => {
         if (scores.size === 0) throw Continua.AnalysisFailure.create("No mix-in found");
 
         const phraseBeatIndex = entryWithMaxValue(scores);
-        const startIndex = Continua.AnalysisMixPhrases.chooseMixStart(a, phraseBeatIndex, Continua.AnalysisMixPhrases.SHORTER_MIX_IN_MARGIN, () => true);
+        const startIndex = Continua.AnalysisMixPhrases.chooseMixStart(
+            a, phraseBeatIndex, Continua.AnalysisMixPhrases.SHORTER_MIX_IN_MARGIN, () => true);
 
-        a.leftPhrase = Continua.AnalysisMixPhrases.makePhrase(a, startIndex, phraseBeatIndex, phraseBeatIndex - startIndex);
+        a.leftPhrase = Continua.AnalysisMixPhrases.makePhrase(
+            a, startIndex, phraseBeatIndex, phraseBeatIndex - startIndex);
     };
 
-    // How much the left phrase's end is favoured for being near the start of the track: its score is
-    // divided by the beats before it to this power.
+    // How much the left phrase's end is favoured for being near the start of the track: its score
+    // is divided by the beats before it to this power.
     const LEFT_PHRASE_NEARNESS = 0.25;
 
     // The bars that could end the left phrase, with their scores: only phrase starts if onPhrases.

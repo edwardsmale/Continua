@@ -10,7 +10,8 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed."
 }
 
-# Publishing leaves behind the scripts that are no longer in the project, which would be bundled with the rest.
+# Publishing leaves behind the scripts that are no longer in the project, which would be bundled
+# with the rest.
 Get-ChildItem "$site\wwwroot\js" -Recurse -File -Filter *.js |
     Where-Object { -not (Test-Path ($_.FullName.Replace($site, $source))) } |
     Remove-Item

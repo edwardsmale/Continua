@@ -10,13 +10,15 @@ Continua.TestCasesWindowRendering = (view) => {
     const summary = h("div", { class: "continua-tests__summary" });
 
     const none = h("p", { class: "continua-tests__none", hidden: true },
-        "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need be), and add it to the test cases.");
+        "No test cases yet.  Open a track's analysis, check it by ear (correcting it if need " +
+        "be), and add it to the test cases.");
 
     const getTest = (testCase) => {
 
         const entry = Continua.TestRunner.getResult(testCase);
 
-        return { testCase, entry, result: entry?.result, isPending: !!(entry?.isRunning || entry?.isWaiting) };
+        return { testCase, entry, result: entry?.result, isPending: !!(entry?.isRunning ||
+            entry?.isWaiting) };
     };
 
     const render = async () => {
@@ -30,10 +32,11 @@ Continua.TestCasesWindowRendering = (view) => {
 
         const tests = testCases.map(getTest);
 
-        // While tests are running, only the cells are redrawn, so that the rows stay where they are.  The
-        // grid's data, which it sorts and filters by, follows once they've finished.
+        // While tests are running, only the cells are redrawn, so that the rows stay where they
+        // are.  The grid's data, which it sorts and filters by, follows once they've finished.
         const isRunning = tests.some(({ isPending }) => isPending);
-        const shownCases = JSON.stringify(testCases.map(({ trackId, savedOn, verifiedOn }) => [trackId, savedOn, verifiedOn]));
+        const shownCases = JSON.stringify(
+            testCases.map(({ trackId, savedOn, verifiedOn }) => [trackId, savedOn, verifiedOn]));
 
         none.hidden = testCases.length > 0;
 
@@ -59,7 +62,9 @@ Continua.TestCasesWindowRendering = (view) => {
         const passed = done.filter(({ result }) => result.passed).length;
         const verified = testCases.filter(testCase => testCase.verifiedOn).length;
 
-        summary.textContent = (done.length ? passed + " of " + done.length + " passed" : testCases.length + " test cases") +
+        summary.textContent = (done.length
+            ? passed + " of " + done.length + " passed"
+            : testCases.length + " test cases") +
             (testCases.length ? ", " + verified + " of " + testCases.length + " verified" : "");
     };
 

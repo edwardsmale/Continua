@@ -8,26 +8,32 @@ Continua.TestCasesWindowColumns = (view) => {
     const { h, iconButton, showError } = Continua.Elements;
     const { formatBpm, formatTime, trackLabel } = Continua.Formatting;
 
-    const percent = (fraction) => fraction === undefined || fraction === null ? "" : Math.round(fraction * 100) + "%";
+    const percent = (fraction) => fraction === undefined || fraction === null
+        ? ""
+        : Math.round(fraction * 100) + "%";
 
     // The tick box marking a test case as verified.
     const verifiedBox = (testCase, text) => h("label", {
         class: "continua-tests__choice",
         title: testCase.verifiedOn ?
             "Verified on " + new Date(testCase.verifiedOn).toLocaleString() :
-            "Tick once you've listened to the whole track with its corrected beats, and they're right"
+            "Tick once you've listened to the whole track with its corrected beats, and they're " +
+            "right"
     },
         h("input", {
             type: "checkbox",
             "aria-label": "Verified",
             checked: !!testCase.verifiedOn,
-            onChange: (event) => Continua.TestCases.setVerified(testCase.trackId, event.target.checked).catch(showError)
+            onChange: (event) =>
+                Continua.TestCases.setVerified(testCase.trackId, event.target.checked)
+                    .catch(showError)
         }),
         text);
 
     // The columns of the grid of test cases.  Each has its value, which the grid sorts, filters and
-    // exports by, and show, which draws its cell (see Ren.Extensions.registerCellRenderer) from the test
-    // case and how its test stands, so that it can be redrawn while the tests run without redrawing the grid.
+    // exports by, and show, which draws its cell (see Ren.Extensions.registerCellRenderer) from the
+    // test case and how its test stands, so that it can be redrawn while the tests run without
+    // redrawing the grid.
     const percentageColumn = (name, heading, tooltip) => ({
         name,
         heading,
@@ -45,7 +51,8 @@ Continua.TestCasesWindowColumns = (view) => {
 
             if (!result) return "";
 
-            return (result[name] ? "✓" : "✗") + (result[name] === "same" ? "" : " " + describeMixPoint(entry.found?.[name]));
+            return (result[name] ? "✓" : "✗") +
+                (result[name] === "same" ? "" : " " + describeMixPoint(entry.found?.[name]));
         };
 
         return {
@@ -60,11 +67,14 @@ Continua.TestCasesWindowColumns = (view) => {
 
                 const verdict = {
                     same: "As expected",
-                    valid: "Not the one expected, but a valid place to mix: on one of the test case's phrase starts, in the right part of the track"
+                    valid: "Not the one expected, but a valid place to mix: on one of the test " +
+                        "case's phrase starts, in the right part of the track"
                 }[test.result[name]] || "Not the one expected, nor another valid place to mix";
 
                 return h("span", {
-                    title: verdict + ".  Expected: " + describeMixPoint(test.testCase.expected[name]) + ", found: " + describeMixPoint(test.entry.found?.[name])
+                    title: verdict + ".  Expected: " +
+                        describeMixPoint(test.testCase.expected[name]) + ", found: " +
+                        describeMixPoint(test.entry.found?.[name])
                 }, getText(test));
             }
         };
@@ -74,24 +84,51 @@ Continua.TestCasesWindowColumns = (view) => {
 
     const showButtons = ({ testCase, isPending }) => {
 
-        const testButton = iconButton("tests", "Test this track", () => Continua.TestRunner.run([testCase.trackId]).catch(showError), "continua-icon-button--small");
+        const testButton = iconButton(
+            "tests",
+            "Test this track",
+            () => Continua.TestRunner.run([testCase.trackId]).catch(showError),
+            "continua-icon-button--small");
 
         testButton.disabled = isPending;
 
         return h("span", { class: "continua-tests__buttons" },
             testButton,
-            iconButton("play", "Listen: the track with its corrected beats, or those the analysis finds", () => view.listening.listen(testCase).catch(showError), "continua-icon-button--small"),
-            iconButton("analysis", "Analysis", () => Continua.Requests.continuaAnalysisWindow.notify(testCase.trackId), "continua-icon-button--small"),
+            iconButton(
+                "play",
+                "Listen: the track with its corrected beats, or those the analysis finds",
+                () => view.listening.listen(testCase).catch(showError),
+                "continua-icon-button--small"),
+            iconButton(
+                "analysis",
+                "Analysis",
+                () => Continua.Requests.continuaAnalysisWindow.notify(testCase.trackId),
+                "continua-icon-button--small"),
             iconButton("remove", "Remove this test case", () => {
 
-                Ren.PopupConfirm("Remove the test case for " + trackLabel(testCase) + "?", "Remove test case", () => Continua.TestCases.remove(testCase.trackId));
+                Ren.PopupConfirm(
+                    "Remove the test case for " + trackLabel(testCase) + "?",
+                    "Remove test case",
+                    () => Continua.TestCases.remove(testCase.trackId));
             }, "continua-icon-button--small"));
     };
 
-    const getOutcome = ({ entry, result }) => !entry ? "" : entry.isRunning ? "Running…" : entry.isWaiting ? "Waiting…" : entry.error || (result.passed ? "Passed" : "Failed");
+    const getOutcome = ({ entry, result }) => !entry
+        ? ""
+        : entry.isRunning
+        ? "Running…"
+        : entry.isWaiting
+        ? "Waiting…"
+        : entry.error || (result.passed ? "Passed" : "Failed");
 
     const COLUMNS = [
-        { name: "trackId", heading: "Track ID", type: "string", isHidden: true, getValue: ({ testCase }) => testCase.trackId },
+        {
+            name: "trackId",
+            heading: "Track ID",
+            type: "string",
+            isHidden: true,
+            getValue: ({ testCase }) => testCase.trackId
+        },
         // Shown by a renderer as its text, as Ren would show any HTML in a title as HTML.
         {
             name: "track",
@@ -144,11 +181,20 @@ Continua.TestCasesWindowColumns = (view) => {
             minWidth: 90,
             getValue: getOutcome,
             show: (test) => h("span", {
-                class: test.result ? (test.result.passed ? "continua-tests__passed" : "continua-tests__failed") : null,
+                class: test.result
+                    ? (test.result.passed ? "continua-tests__passed" : "continua-tests__failed")
+                    : null,
                 title: test.entry?.error
             }, getOutcome(test))
         },
-        { name: "actions", heading: "Actions", type: "string", minWidth: 125, getValue: () => "", show: showButtons }
+        {
+            name: "actions",
+            heading: "Actions",
+            type: "string",
+            minWidth: 125,
+            getValue: () => "",
+            show: showButtons
+        }
     ];
 
     return { verifiedBox, COLUMNS };

@@ -66,9 +66,9 @@ Continua.PlayerControls = (() => {
     };
 
     /**
-     * Goes to a position (seconds) in the playing track, abandoning any transition not yet finished.  With keepBeat, it goes instead to the bar
-     * nearest the position, as far into it as the track has got into the bar it's in, so that
-     * the beat goes on as before.
+     * Goes to a position (seconds) in the playing track, abandoning any transition not yet
+     * finished.  With keepBeat, it goes instead to the bar nearest the position, as far into it as
+     * the track has got into the bar it's in, so that the beat goes on as before.
      */
     const seek = async (position, { keepBeat = false } = {}) => {
 
@@ -88,14 +88,18 @@ Continua.PlayerControls = (() => {
 
             if (playingBar && targetBar) {
 
-                const fraction = (deck.positionAt(when) - playingBar.start) / (playingBar.end - playingBar.start);
+                const fraction = (deck.positionAt(when) - playingBar.start) /
+                    (playingBar.end - playingBar.start);
                 const barLength = targetBar.end - targetBar.start;
 
                 // The nearer of the bar the position is in and the one after it.
-                const barStart = position - targetBar.start > barLength / 2 ? targetBar.end : targetBar.start;
+                const barStart = position - targetBar.start > barLength / 2
+                    ? targetBar.end
+                    : targetBar.start;
                 const nextBar = barAround(deck.analysis, barStart + barLength / 2);
 
-                position = barStart + Math.max(0, Math.min(1, fraction)) * (nextBar.end - nextBar.start);
+                position = barStart +
+                    Math.max(0, Math.min(1, fraction)) * (nextBar.end - nextBar.start);
             }
         }
 

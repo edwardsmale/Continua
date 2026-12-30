@@ -38,7 +38,8 @@ Continua.PlayerQueue = (() => {
     };
 
     /**
-     * Puts a track in the queue before the one at an index, or plays it if there's nothing playing or queued.
+     * Puts a track in the queue before the one at an index, or plays it if there's nothing playing
+     * or queued.
      */
     const insertInQueue = (trackId, index) => {
 

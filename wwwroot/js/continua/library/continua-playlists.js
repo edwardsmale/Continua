@@ -83,8 +83,8 @@ Continua.Playlists = (() => {
     };
 
     /**
-     * Keeps what tracks being taken out of the library are with the playlists they're in (as lostTracks, by
-     * id), to find them by if they're added again.
+     * Keeps what tracks being taken out of the library are with the playlists they're in (as
+     * lostTracks, by id), to find them by if they're added again.
      */
     const rememberTracks = async (tracks) => {
 
@@ -154,7 +154,8 @@ Continua.Playlists = (() => {
 
                 find ??= Continua.LibraryTrackFinder.createTrackFinder();
 
-                const track = find(trackId, playlist.lostTracks?.[trackId] || Continua.Library.getTrack(trackId));
+                const track = find(
+                    trackId, playlist.lostTracks?.[trackId] || Continua.Library.getTrack(trackId));
 
                 if (track) moved.set(trackId, track.id);
             }
@@ -179,5 +180,17 @@ Continua.Playlists = (() => {
 
     Continua.Events.continuaFoldersRead.handle(() => relink().catch(error => console.error(error)));
 
-    return { load, getAll, get, create, rename, addTracks, removeTrackAt, moveTrack, remove, rememberTracks, replaceTracks };
+    return {
+        load,
+        getAll,
+        get,
+        create,
+        rename,
+        addTracks,
+        removeTrackAt,
+        moveTrack,
+        remove,
+        rememberTracks,
+        replaceTracks
+    };
 })();

@@ -1,13 +1,14 @@
 /**
- * Finds the test cases' tracks when they've been added to the library again, and restores their corrections.
+ * Finds the test cases' tracks when they've been added to the library again, and restores their
+ * corrections.
  */
 Continua.TestCasesRelinking = (() => {
 
     "use strict";
 
     /**
-     * Moves test cases that have lost their tracks to where those are now, if they've been added to the
-     * library again, and restores their corrections.
+     * Moves test cases that have lost their tracks to where those are now, if they've been added to
+     * the library again, and restores their corrections.
      */
     const relink = async () => {
 
@@ -42,17 +43,19 @@ Continua.TestCasesRelinking = (() => {
     };
 
     /**
-     * Puts a test case's beats, phrases and mix points back in its track's analysis, if the track has been
-     * taken out of the library, which loses its analysis, and added again since the test case was saved.
-     * It's only done once for a track (its id is kept as restoredTo), so that analysing it again still
-     * throws its corrections away.
+     * Puts a test case's beats, phrases and mix points back in its track's analysis, if the track
+     * has been taken out of the library, which loses its analysis, and added again since the test
+     * case was saved.  It's only done once for a track (its id is kept as restoredTo), so that
+     * analysing it again still throws its corrections away.
      */
     const restoreCorrections = async (trackId) => {
 
         const testCase = await Continua.Store.get("testCases", trackId);
         const track = Continua.Library.getTrack(trackId);
 
-        if (!testCase?.expected?.beats?.length || !track || testCase.restoredTo === trackId || !(testCase.savedOn < track.addedOn)) {
+        if (!testCase?.expected?.beats?.length || !track || testCase.restoredTo === trackId ||
+            !(testCase.savedOn < track.addedOn)) {
+
             return;
         }
 
@@ -73,10 +76,13 @@ Continua.TestCasesRelinking = (() => {
 
         const mixPoint = (key) => expected[key] && { ...analysis[key], ...expected[key] };
 
-        // The test case doesn't have which phrases start 8 bars, so they're those the analysis found.
-        const eightBarTimes = Continua.TestComparison.timesOf(analysis.beats, analysis.eightBarStarts || []);
+        // The test case doesn't have which phrases start 8 bars, so they're those the analysis
+        // found.
+        const eightBarTimes = Continua.TestComparison.timesOf(
+            analysis.beats, analysis.eightBarStarts || []);
 
-        const isEightBarStart = (index) => eightBarTimes.some(time => Math.abs(time - expected.beats[index]) <= Continua.TestComparison.BEAT_TOLERANCE);
+        const isEightBarStart = (index) => eightBarTimes.some(time =>
+            Math.abs(time - expected.beats[index]) <= Continua.TestComparison.BEAT_TOLERANCE);
 
         await Continua.Analyser.saveCorrected(trackId, {
             ...analysis,

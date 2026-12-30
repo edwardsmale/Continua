@@ -10,7 +10,10 @@ Continua.TestCasesFiles = (() => {
     // What files exported before the player was called Continua say.
     const EARLIER_TEST_CASES_FORMAT = "TemperTestCases";
 
-    const exportJson = async () => JSON.stringify({ format: TEST_CASES_FORMAT, version: 1, testCases: await Continua.TestCases.getAll() }, null, 1);
+    const exportJson = async () => JSON.stringify(
+        { format: TEST_CASES_FORMAT, version: 1, testCases: await Continua.TestCases.getAll() },
+        null,
+        1);
 
     /**
      * Imports test cases exported from here or another computer, matching each to a track in
@@ -35,7 +38,8 @@ Continua.TestCasesFiles = (() => {
 
             track ??= Continua.Library.getTracks().find(item =>
                 item.title === testCase.title && item.artist === testCase.artist &&
-                (!item.duration || !testCase.duration || Math.abs(item.duration - testCase.duration) < 2));
+                (!item.duration || !testCase.duration ||
+                    Math.abs(item.duration - testCase.duration) < 2));
 
             if (!track) {
 
@@ -44,7 +48,8 @@ Continua.TestCasesFiles = (() => {
             }
 
             // Its corrections are for testing against, and not for this track's own analysis.
-            await Continua.Store.put("testCases", { ...testCase, trackId: track.id, restoredTo: track.id });
+            await Continua.Store.put(
+                "testCases", { ...testCase, trackId: track.id, restoredTo: track.id });
             imported++;
         }
 

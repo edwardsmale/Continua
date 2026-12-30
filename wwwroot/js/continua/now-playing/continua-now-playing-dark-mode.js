@@ -42,7 +42,9 @@ Continua.NowPlayingDarkMode = () => {
         darkModeSwitch.element);
 
     Continua.Store.getSetting("darkMode", null).then(dark =>
-        setDarkMode(dark === null ? window.matchMedia("(prefers-color-scheme: dark)").matches : dark, false));
+        setDarkMode(
+            dark === null ? window.matchMedia("(prefers-color-scheme: dark)").matches : dark,
+            false));
 
     return { darkModeControl };
 };

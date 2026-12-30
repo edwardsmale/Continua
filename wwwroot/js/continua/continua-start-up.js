@@ -8,7 +8,8 @@ Continua.StartUp = (() => {
     let hasStarted = false;
 
     /**
-     * Loads everything stored, then reads the music folders for changes, and starts the background analysis.
+     * Loads everything stored, then reads the music folders for changes, and starts the background
+     * analysis.
      */
     const start = async () => {
 
@@ -27,7 +28,9 @@ Continua.StartUp = (() => {
         catch (error) {
 
             console.error(error);
-            Ren.PopupErrorMessage("Continua couldn't load its library.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Continua" });
+            Ren.PopupErrorMessage(
+                "Continua couldn't load its library.\n\n" + Ren.HtmlUtils.escapeHtml(error.message),
+                { title: "Continua" });
         }
     };
 

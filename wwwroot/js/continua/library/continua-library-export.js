@@ -1,11 +1,11 @@
 /**
- * Writes everything Continua keeps in the browser, apart from the music itself
- * and the browser's access to its folders, to a file, for Continua.LibraryImport to read on another site,
- * browser or computer.
+ * Writes everything Continua keeps in the browser, apart from the music itself and the browser's
+ * access to its folders, to a file, for Continua.LibraryImport to read on another site, browser or
+ * computer.
  *
- * The file is gzipped text, a JSON value to a line: a header, then { store, value } for each thing stored,
- * with the analyses last as they're nearly all of it, and then { end: true }, without which a file isn't
- * whole.  A Uint8Array is written as { $bytes: base64 }.
+ * The file is gzipped text, a JSON value to a line: a header, then { store, value } for each thing
+ * stored, with the analyses last as they're nearly all of it, and then { end: true }, without which
+ * a file isn't whole.  A Uint8Array is written as { $bytes: base64 }.
  */
 Continua.LibraryExport = (() => {
 
@@ -15,7 +15,10 @@ Continua.LibraryExport = (() => {
     const FORMAT_VERSION = 1;
 
     // The settings that are the listener's choices.
-    const SETTINGS = ["volume", "autoMix", "returnToOwnTempo", "darkMode", "backgroundAnalysis", "queue", "waveformHeight", "waveformStyle"];
+    const SETTINGS = [
+        "volume", "autoMix", "returnToOwnTempo", "darkMode", "backgroundAnalysis", "queue",
+        "waveformHeight", "waveformStyle"
+    ];
 
     // The waveform's height is in localStorage (see Continua.NowPlayingResizing).
     const WAVEFORM_HEIGHT_KEY = "continua-waveform-height";
@@ -52,7 +55,8 @@ Continua.LibraryExport = (() => {
 
         for (const key of SETTINGS) {
 
-            const value = key === "waveformHeight" && Number(localStorage.getItem(WAVEFORM_HEIGHT_KEY)) ||
+            const value = key === "waveformHeight" &&
+                Number(localStorage.getItem(WAVEFORM_HEIGHT_KEY)) ||
                 await Continua.Store.getSetting(key, null);
 
             if (value !== null) yield toLine({ store: "settings", value: { key, value } });
@@ -94,7 +98,8 @@ Continua.LibraryExport = (() => {
             }
         });
 
-        return new Response(stream.pipeThrough(new TextEncoderStream()).pipeThrough(new CompressionStream("gzip"))).blob();
+        return new Response(stream.pipeThrough(new TextEncoderStream())
+            .pipeThrough(new CompressionStream("gzip"))).blob();
     };
 
     /**
@@ -105,7 +110,8 @@ Continua.LibraryExport = (() => {
         const link = document.createElement("a");
 
         link.href = URL.createObjectURL(await createFile(onProgress));
-        link.download = "continua-library-" + new Date().toISOString().substring(0, 10) + ".json.gz";
+        link.download = "continua-library-" + new Date().toISOString().substring(0, 10) +
+            ".json.gz";
 
         document.body.append(link);
         link.click();

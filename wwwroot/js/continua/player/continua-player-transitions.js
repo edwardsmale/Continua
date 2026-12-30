@@ -24,7 +24,8 @@ Continua.PlayerTransitions = (() => {
 
             const below = Math.min(Math.floor(beat), transition.beats - 1);
 
-            return locked.times[below] + (beat - below) * (locked.times[below + 1] - locked.times[below]);
+            return locked.times[below] +
+                (beat - below) * (locked.times[below + 1] - locked.times[below]);
         };
 
         const start = timeAt(0);
@@ -39,7 +40,8 @@ Continua.PlayerTransitions = (() => {
         if (locked) {
 
             deck.start(start, locked.offset, locked.steps[0].rate);
-            deck.setRates(locked.steps.concat({ t: end, rate: locked.steps[locked.steps.length - 1].rate }));
+            deck.setRates(
+                locked.steps.concat({ t: end, rate: locked.steps[locked.steps.length - 1].rate }));
         }
         else {
             deck.start(start, transition.offset, transition.rate);

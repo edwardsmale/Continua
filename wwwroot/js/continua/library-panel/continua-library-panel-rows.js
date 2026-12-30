@@ -1,6 +1,6 @@
 /**
- * The library's rows: the tracks of what's shown (all of them, or a playlist's), and which of them the search box and
- * the choice of genre keep.
+ * The library's rows: the tracks of what's shown (all of them, or a playlist's), and which of them
+ * the search box and the choice of genre keep.
  */
 Continua.LibraryPanelRows = (library) => {
 
@@ -18,19 +18,23 @@ Continua.LibraryPanelRows = (library) => {
         const low = parseFloat(match[1]);
         const high = match[2] ? parseFloat(match[2]) : null;
 
-        return high === null ? { low: low - 1, high: low + 1 } : { low: Math.min(low, high), high: Math.max(low, high) };
+        return high === null
+            ? { low: low - 1, high: low + 1 }
+            : { low: Math.min(low, high), high: Math.max(low, high) };
     };
 
     /**
-     * Gets the rows before the grid sorts them, which is the order it leaves rows in that sort the same: a
-     * playlist's own order, or by artist, then album and then track number.  Each has a key, which no other row has.
+     * Gets the rows before the grid sorts them, which is the order it leaves rows in that sort the
+     * same: a playlist's own order, or by artist, then album and then track number.  Each has a
+     * key, which no other row has.
      */
     const getRows = () => {
 
         if (library.source === "all") {
 
             return Continua.Library.getTracks()
-                .sort((a, b) => compare(a.artist || "", b.artist || "") || compare(a.album || "", b.album || "") ||
+                .sort((a, b) => compare(a.artist || "", b.artist || "") ||
+                    compare(a.album || "", b.album || "") ||
                     (a.trackNumber || 0) - (b.trackNumber || 0))
                 .map(track => ({ key: track.id, track }));
         }
@@ -55,12 +59,14 @@ Continua.LibraryPanelRows = (library) => {
         };
 
         return playlist.trackIds
-            .map((id, index) => ({ key: getKey(id), track: Continua.Library.getTrack(id), playlistIndex: index }))
+            .map((id, index) =>
+                ({ key: getKey(id), track: Continua.Library.getTrack(id), playlistIndex: index }))
             .filter(row => row.track);
     };
 
     /**
-     * Gets a function that says whether a row is kept by the search and the genre, or null if they keep them all.
+     * Gets a function that says whether a row is kept by the search and the genre, or null if they
+     * keep them all.
      */
     const getFilter = () => {
 
@@ -82,7 +88,9 @@ Continua.LibraryPanelRows = (library) => {
 
             if (!terms.length) return true;
 
-            const text = [track.title, track.artist, track.albumArtist, track.album, track.genre, track.year].join(" ").toLowerCase();
+            const text = [
+                track.title, track.artist, track.albumArtist, track.album, track.genre, track.year
+            ].join(" ").toLowerCase();
 
             return terms.every(term => text.includes(term));
         };

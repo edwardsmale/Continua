@@ -29,7 +29,9 @@ Continua.PlayerTempo = (() => {
 
             const rate = tempo / (incomingBpm * multiple);
 
-            if (Math.abs(rate - 1) <= MAX_RATE_CHANGE && (!best || Math.abs(rate - 1) < Math.abs(best.rate - 1))) {
+            if (Math.abs(rate - 1) <= MAX_RATE_CHANGE &&
+                (!best || Math.abs(rate - 1) < Math.abs(best.rate - 1))) {
+
                 best = { rate, multiple };
             }
         }
@@ -45,7 +47,8 @@ Continua.PlayerTempo = (() => {
 
         if (!fromAnalysis?.mixOut || !toAnalysis?.mixIn) return false;
 
-        return !!matchRate(fromAnalysis.mixOut.bpm || fromAnalysis.bpm, toAnalysis.mixIn.bpm || toAnalysis.bpm);
+        return !!matchRate(
+            fromAnalysis.mixOut.bpm || fromAnalysis.bpm, toAnalysis.mixIn.bpm || toAnalysis.bpm);
     };
 
     return {

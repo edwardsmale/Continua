@@ -20,8 +20,8 @@ Continua.WaveformLines = (() => {
         if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value);
     };
 
-    // Adds or removes elements at the end of a parent, for it to have as many as there are items, and updates
-    // each from its item.
+    // Adds or removes elements at the end of a parent, for it to have as many as there are items,
+    // and updates each from its item.
     const syncChildren = (parent, items, create, update) => {
 
         while (parent.childElementCount > items.length) {
@@ -42,9 +42,10 @@ Continua.WaveformLines = (() => {
     };
 
     /**
-     * Creates the SVG that goes over a waveform's canvas, with its lines and the mix points' flags, which
-     * Continua.WaveformStyle's stylesheet styles.  The waveform itself is too much to redraw as SVG on every
-     * frame.  Its show function takes the lanes' lines, as drawWaveform returns them.
+     * Creates the SVG that goes over a waveform's canvas, with its lines and the mix points' flags,
+     * which Continua.WaveformStyle's stylesheet styles.  The waveform itself is too much to redraw
+     * as SVG on every frame.  Its show function takes the lanes' lines, as drawWaveform returns
+     * them.
      */
     const createLineLayer = () => {
 
@@ -75,28 +76,40 @@ Continua.WaveformLines = (() => {
 
             setAttribute(lane, "y", top);
             setAttribute(lane, "height", height);
-            setAttribute(lane, "style", `--continua-beat-room: ${(beatSpacing / 2).toFixed(1)}px; --continua-downbeat-room: ${(beatSpacing * 2).toFixed(1)}px`);
+            setAttribute(
+                lane,
+                "style",
+                `--continua-beat-room: ${(beatSpacing / 2).toFixed(1)}px; ` +
+                `--continua-downbeat-room: ${(beatSpacing * 2).toFixed(1)}px`);
 
-            syncChildren(lane.firstElementChild, lines, () => createSvgElement("rect"), (line, { type, x }) => {
+            syncChildren(
+                lane.firstElementChild,
+                lines,
+                () => createSvgElement("rect"),
+                (line, { type, x }) => {
 
-                setAttribute(line, "class", "continua-line--" + type);
-                setAttribute(line, "x", Math.round(x));
-            });
+                    setAttribute(line, "class", "continua-line--" + type);
+                    setAttribute(line, "x", Math.round(x));
+                });
 
-            syncChildren(lane.lastElementChild, flags, createFlag, (flag, { type, text, x, width }) => {
+            syncChildren(
+                lane.lastElementChild,
+                flags,
+                createFlag,
+                (flag, { type, text, x, width }) => {
 
-                const [box, label] = flag.children;
+                    const [box, label] = flag.children;
 
-                setAttribute(flag, "class", "continua-flag--" + type);
-                setAttribute(box, "x", x);
-                setAttribute(box, "y", height - 14);
-                setAttribute(box, "width", width);
-                setAttribute(box, "height", 14);
-                setAttribute(label, "x", x + 3);
-                setAttribute(label, "y", height - 4);
+                    setAttribute(flag, "class", "continua-flag--" + type);
+                    setAttribute(box, "x", x);
+                    setAttribute(box, "y", height - 14);
+                    setAttribute(box, "width", width);
+                    setAttribute(box, "height", 14);
+                    setAttribute(label, "x", x + 3);
+                    setAttribute(label, "y", height - 4);
 
-                if (label.textContent !== text) label.textContent = text;
-            });
+                    if (label.textContent !== text) label.textContent = text;
+                });
         };
 
         return { element, show: (lanes) => syncChildren(element, lanes, createLane, updateLane) };

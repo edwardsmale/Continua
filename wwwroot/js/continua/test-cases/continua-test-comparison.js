@@ -13,8 +13,8 @@ Continua.TestComparison = (() => {
     // from the tempo of their own beats.
     const BPM_TOLERANCE = 0.02;
 
-    // Where a mix point other than the expected one is still valid (see checkMixPoint), in beats: the
-    // least a mix lasts, one phrase, and how far into the track a mix-in may end, 48 bars.
+    // Where a mix point other than the expected one is still valid (see checkMixPoint), in beats:
+    // the least a mix lasts, one phrase, and how far into the track a mix-in may end, 48 bars.
     const SHORTEST_MIX = 16;
     const LATEST_MIX_IN_END = 192;
 
@@ -32,7 +32,8 @@ Continua.TestComparison = (() => {
                 j++;
             }
 
-            const near = [actual[j], actual[j + 1]].some(value => value !== undefined && Math.abs(value - time) <= BEAT_TOLERANCE);
+            const near = [actual[j], actual[j + 1]]
+                .some(value => value !== undefined && Math.abs(value - time) <= BEAT_TOLERANCE);
 
             if (near) matched++;
         }
@@ -40,17 +41,19 @@ Continua.TestComparison = (() => {
         return matched / expected.length;
     };
 
-    const timesOf = (beats, indexes) => indexes.map(index => beats[index]).filter(time => time !== undefined);
+    const timesOf = (beats, indexes) => indexes.map(index => beats[index])
+        .filter(time => time !== undefined);
 
     /**
      * Checks a mix point an analysis found.  A track has several places it can be mixed at, so one
      * that differs from the test case's is still valid if, by the test case's own beats and phrases
      * (not the analysis's, which may be wrong), it starts on a phrase start, lasts a phrase or more
-     * within the track, and is in a sensible part of it: a mix-in ends within the first 48 bars, and a
-     * mix-out starts in the second half, after the mix-in has ended.
+     * within the track, and is in a sensible part of it: a mix-in ends within the first 48 bars,
+     * and a mix-out starts in the second half, after the mix-in has ended.
      *
      * @param {string} key - "mixIn" or "mixOut".
-     * @returns {string|null} "same" as the test case's, "valid" though it differs, or null if it's wrong.
+     * @returns {string|null} "same" as the test case's, "valid" though it differs, or null if it's
+     *   wrong.
      */
     const checkMixPoint = (expected, actual, key) => {
 
@@ -63,7 +66,8 @@ Continua.TestComparison = (() => {
 
         if (isNear(expected[key].time)) return "same";
 
-        const start = expected.phraseStarts.find(index => expected.beats[index] !== undefined && isNear(expected.beats[index]));
+        const start = expected.phraseStarts.find(index => expected.beats[index] !== undefined &&
+            isNear(expected.beats[index]));
 
         if (start === undefined) return null;
 
@@ -73,7 +77,8 @@ Continua.TestComparison = (() => {
 
         const isWellPlaced = key === "mixIn"
             ? end <= LATEST_MIX_IN_END
-            : start >= expected.beats.length / 2 && (!actual.mixIn || point.beatIndex >= actual.mixIn.beatIndex + actual.mixIn.beats);
+            : start >= expected.beats.length / 2 &&
+                (!actual.mixIn || point.beatIndex >= actual.mixIn.beatIndex + actual.mixIn.beats);
 
         return isWellPlaced ? "valid" : null;
     };
@@ -85,8 +90,11 @@ Continua.TestComparison = (() => {
 
         const beatsFound = matchedFraction(expected.beats, actual.beats);
         const extraBeats = 1 - matchedFraction(actual.beats, expected.beats);
-        const downbeats = matchedFraction(Continua.Downbeats.getTimes(expected), Continua.Downbeats.getTimes(actual));
-        const phrases = matchedFraction(timesOf(expected.beats, expected.phraseStarts), timesOf(actual.beats, actual.phraseStarts));
+        const downbeats = matchedFraction(
+            Continua.Downbeats.getTimes(expected), Continua.Downbeats.getTimes(actual));
+        const phrases = matchedFraction(
+            timesOf(expected.beats, expected.phraseStarts),
+            timesOf(actual.beats, actual.phraseStarts));
 
         const result = {
             bpmError: expected.bpm && actual.bpm ? actual.bpm - expected.bpm : null,

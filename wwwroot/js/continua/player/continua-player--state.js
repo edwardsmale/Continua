@@ -24,13 +24,14 @@ Continua.PlayerState = (() => {
         autoMix: true,
 
         // What holds the queue for now (such as "tests" while test cases are listened to): while
-        // anything does, the player moves on to nothing by itself, mixing or otherwise, but stops at
-        // the end of the track.
+        // anything does, the player moves on to nothing by itself, mixing or otherwise, but stops
+        // at the end of the track.
         queueHolders: new Set(),
 
         returnToOwnTempo: true,
 
-        // Whether to click on the playing tracks' beats, with different clicks for downbeats and phrase starts.
+        // Whether to click on the playing tracks' beats, with different clicks for downbeats and
+        // phrase starts.
         isClicking: false,
 
         lastError: null

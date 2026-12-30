@@ -1,5 +1,6 @@
 /**
- * How well the track repeats itself from phrase to phrase, to find where a phrase is longer or shorter.
+ * How well the track repeats itself from phrase to phrase, to find where a phrase is longer or
+ * shorter.
  */
 Continua.AnalysisPhrasePatterns = (() => {
 
@@ -12,10 +13,10 @@ Continua.AnalysisPhrasePatterns = (() => {
     const SLIP_MATCH_REACH = 96;
     const SLIP_MATCHES = 4;
 
-    // For a steady pattern of changes to give way to another (see getPatternChange): how many bars apart the changes
-    // are, how many of them to look at on each side, how many of those must have some evidence, and how much; how
-    // far each pattern must outweigh the other on its own side, from 0 to 1; how many bars from there the
-    // grid may slip; and what it costs to.
+    // For a steady pattern of changes to give way to another (see getPatternChange): how many bars
+    // apart the changes are, how many of them to look at on each side, how many of those must have
+    // some evidence, and how much; how far each pattern must outweigh the other on its own side,
+    // from 0 to 1; how many bars from there the grid may slip; and what it costs to.
     const PATTERN_BARS = 8;
     const PATTERN_CHANGES = 8;
     const MIN_PATTERN_CHANGES = 5;
@@ -25,7 +26,8 @@ Continua.AnalysisPhrasePatterns = (() => {
     const PATTERN_SLIP_COST = 1;
 
     /**
-     * Gets the beats' patterns, how each one's sound differs from those around it, with what's needed to compare them.
+     * Gets the beats' patterns, how each one's sound differs from those around it, with what's
+     * needed to compare them.
      */
     const getSoundPatterns = (sounds) => {
 
@@ -33,7 +35,8 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             const around = sounds.slice(Math.max(0, i - PHRASE_BEATS / 2), i + PHRASE_BEATS / 2);
 
-            return sound.map((value, band) => value - around.reduce((sum, other) => sum + other[band], 0) / around.length);
+            return sound.map((value, band) =>
+                value - around.reduce((sum, other) => sum + other[band], 0) / around.length);
         });
 
         const runningTotal = (values) => {
@@ -53,9 +56,10 @@ Continua.AnalysisPhrasePatterns = (() => {
     };
 
     /**
-     * Gets, for each bar, how much better the music after it matches the music before it with the phrases
-     * slipped there by 1, 2 or 3 bars than without (as a list by bars), from 0 to 1: the similarity of the
-     * most alike 4-bar stretches either side of it, by how their beats' sounds differ from those around them.
+     * Gets, for each bar, how much better the music after it matches the music before it with the
+     * phrases slipped there by 1, 2 or 3 bars than without (as a list by bars), from 0 to 1: the
+     * similarity of the most alike 4-bar stretches either side of it, by how their beats' sounds
+     * differ from those around them.
      */
     const getSlipMatches = (sounds, numBars) => {
 
@@ -64,17 +68,22 @@ Continua.AnalysisPhrasePatterns = (() => {
         const { patterns, runningTotal, product } = getSoundPatterns(sounds);
         const energies = runningTotal(patterns.map(pattern => product(pattern, pattern)));
 
-        // By how many beats apart they are, a whole number of bars, how alike the stretches from each beat and
-        // from that many beats before it are.
+        // By how many beats apart they are, a whole number of bars, how alike the stretches from
+        // each beat and from that many beats before it are.
         const similarities = new Map();
 
         for (let lag = width; lag <= SLIP_MATCH_REACH * 2 - width; lag += 4) {
 
-            const products = runningTotal(patterns.map((pattern, i) => i >= lag ? product(pattern, patterns[i - lag]) : 0));
+            const products = runningTotal(
+                patterns.map((pattern, i) => i >= lag ? product(pattern, patterns[i - lag]) : 0));
             const values = new Float32Array(count);
 
             for (let i = lag; i + width <= count; i++) {
-                values[i] = (products[i + width] - products[i]) / Math.sqrt((energies[i + width] - energies[i]) * (energies[i - lag + width] - energies[i - lag]) || 1);
+
+                const energy = (energies[i + width] - energies[i]) *
+                    (energies[i - lag + width] - energies[i - lag]);
+
+                values[i] = (products[i + width] - products[i]) / Math.sqrt(energy || 1);
             }
 
             similarities.set(lag, values);
@@ -100,23 +109,27 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             // The mean of the best few, or 0 with too few.
             const means = found.map(values => values.length < SLIP_MATCHES ? 0 :
-                values.sort((x, y) => y - x).slice(0, SLIP_MATCHES).reduce((sum, value) => sum + value, 0) / SLIP_MATCHES);
+                values.sort((x, y) => y - x)
+                    .slice(0, SLIP_MATCHES)
+                    .reduce((sum, value) => sum + value, 0) / SLIP_MATCHES);
 
             const isEnough = found[0].length >= SLIP_MATCHES;
 
-            matches.push(means.map((mean, slip) => slip && isEnough ? Math.max(0, mean - means[0]) : 0));
+            matches.push(
+                means.map((mean, slip) => slip && isEnough ? Math.max(0, mean - means[0]) : 0));
         }
 
         return matches;
     };
 
     /**
-     * Gets where a steady pattern of changes, one every 8 bars, most clearly gives way to another that's 1 to 3 bars
-     * off its phrases, if it does.  In a quiet track no one change is clear enough for the grid to slip, but
-     * such a pattern before and after is.
+     * Gets where a steady pattern of changes, one every 8 bars, most clearly gives way to another
+     * that's 1 to 3 bars off its phrases, if it does.  In a quiet track no one change is clear
+     * enough for the grid to slip, but such a pattern before and after is.
      *
      * @param {number[]} evidence - Each half bar's evidence of starting a phrase.
-     * @returns {{half: number, from: number, to: number}|null} The half bar, and the phases before and after it.
+     * @returns {{half: number, from: number, to: number}|null} The half bar, and the phases before
+     *   and after it.
      */
     const getPatternChange = (evidence) => {
 
@@ -130,21 +143,26 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             const values = [];
 
-            for (let bar = Math.max(0, start) + mod(offset - Math.max(0, start), PATTERN_BARS); bar < Math.min(end, bars.length); bar += PATTERN_BARS) {
+            for (let bar = Math.max(0, start) + mod(offset - Math.max(0, start), PATTERN_BARS);
+                bar < Math.min(end, bars.length); bar += PATTERN_BARS) {
+
                 values.push(bars[bar]);
             }
 
             return {
                 total: values.reduce((sum, value) => sum + value, 0),
-                isSteady: values.filter(value => value > MIN_PATTERN_EVIDENCE).length >= MIN_PATTERN_CHANGES
+                isSteady: values.filter(value => value > MIN_PATTERN_EVIDENCE).length >=
+                    MIN_PATTERN_CHANGES
             };
         });
 
-        // How far a pattern outweighs those of another grid, which could be on either of its phrases.
+        // How far a pattern outweighs those of another grid, which could be on either of its
+        // phrases.
         const getContrast = (patterns, own, other) => {
 
             const total = patterns[own].total;
-            const otherTotal = Math.max(patterns[other].total, patterns[mod(other + PHRASE_BARS, PATTERN_BARS)].total);
+            const otherTotal = Math.max(
+                patterns[other].total, patterns[mod(other + PHRASE_BARS, PATTERN_BARS)].total);
 
             return (total - otherTotal) / (total + otherTotal);
         };
@@ -158,12 +176,19 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             for (const from of offsets.filter(offset => before[offset].isSteady)) {
 
-                for (const to of offsets.filter(offset => after[offset].isSteady && mod(offset - from, PHRASE_BARS) !== 0)) {
+                for (const to of offsets.filter(offset => after[offset].isSteady &&
+                    mod(offset - from, PHRASE_BARS) !== 0)) {
 
-                    const contrast = Math.min(getContrast(before, from, to), getContrast(after, to, from));
+                    const contrast = Math.min(
+                        getContrast(before, from, to), getContrast(after, to, from));
 
                     if (contrast >= MIN_PATTERN_CONTRAST && contrast > (best?.contrast ?? 0)) {
-                        best = { half: bar * 2, from: (from % PHRASE_BARS) * 2, to: (to % PHRASE_BARS) * 2, contrast };
+                        best = {
+                            half: bar * 2,
+                            from: (from % PHRASE_BARS) * 2,
+                            to: (to % PHRASE_BARS) * 2,
+                            contrast
+                        };
                     }
                 }
             }

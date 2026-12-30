@@ -23,7 +23,8 @@ Continua.AnalysisKickOnsets = (() => {
 
     /**
      * Gets the log energy every millisecond of the low band (below about 120 Hz, the kick and
-     * bass), averaged over five, and of the whole band, averaged over three, for the kicks' attacks.
+     * bass), averaged over five, and of the whole band, averaged over three, for the kicks'
+     * attacks.
      */
     const getKickEnvelopes = (left, right) => {
 
@@ -69,7 +70,8 @@ Continua.AnalysisKickOnsets = (() => {
             const fullFrom = Math.max(0, f - 1);
             const fullTo = Math.min(frames, f + 2);
 
-            full[f] = Math.log(1e-9 + (fullSums[fullTo] - fullSums[fullFrom]) / (fullTo - fullFrom));
+            full[f] = Math.log(1e-9 +
+                (fullSums[fullTo] - fullSums[fullFrom]) / (fullTo - fullFrom));
         }
 
         return { low, full };
@@ -111,7 +113,8 @@ Continua.AnalysisKickOnsets = (() => {
             level = Math.max(level, envelope[ms]);
         }
 
-        // The attack: the whole band's steepest rise from a little before the low band's to just after.
+        // The attack: the whole band's steepest rise from a little before the low band's to just
+        // after.
         const full = envelopes.full;
         let attackRise = -Infinity;
         let attackMs = bestMs;
@@ -131,7 +134,11 @@ Continua.AnalysisKickOnsets = (() => {
 
         const toSlices = (ms) => ms / 1000 * SAMPLE_RATE / SLICE_LENGTH;
 
-        return { position: toSlices(bestMs), attack: attackRise >= KICK_ATTACK_RISE ? toSlices(attackMs) : null, level };
+        return {
+            position: toSlices(bestMs),
+            attack: attackRise >= KICK_ATTACK_RISE ? toSlices(attackMs) : null,
+            level
+        };
     };
 
     return {

@@ -106,7 +106,14 @@ Continua.TagsMp4 = (() => {
 
         if (!ilst) return true;
 
-        const names = { "\u00A9nam": "title", "\u00A9ART": "artist", "aART": "albumArtist", "\u00A9alb": "album", "\u00A9gen": "genre", "\u00A9day": "year" };
+        const names = {
+            "\u00A9nam": "title",
+            "\u00A9ART": "artist",
+            "aART": "albumArtist",
+            "\u00A9alb": "album",
+            "\u00A9gen": "genre",
+            "\u00A9day": "year"
+        };
 
         for (const item of atoms(moov, ilst.start, ilst.stop)) {
 

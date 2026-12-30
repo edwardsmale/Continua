@@ -26,8 +26,8 @@ Continua.AnalysisWindowPlayback = (view) => {
         }
     };
 
-    // Pauses this track, or plays it on from where it was paused, or, if it's not in the player, from
-    // the cursor.
+    // Pauses this track, or plays it on from where it was paused, or, if it's not in the player,
+    // from the cursor.
     const playPauseButton = iconButton("play", "Play", () => {
 
         if (isThisTrackPlaying()) {
@@ -38,7 +38,8 @@ Continua.AnalysisWindowPlayback = (view) => {
         }
     }, "continua-icon-button--filled");
 
-    const updatePlayPauseButton = () => showPlayOrPause(playPauseButton, isThisTrackPlaying() && Continua.Player.getState().isPlaying);
+    const updatePlayPauseButton = () => showPlayOrPause(
+        playPauseButton, isThisTrackPlaying() && Continua.Player.getState().isPlaying);
 
     updatePlayPauseButton();
     Continua.Events.continuaPlayerChanged.handle(updatePlayPauseButton);
@@ -50,7 +51,9 @@ Continua.AnalysisWindowPlayback = (view) => {
     });
 
     // It can be changed from the player's menu too.
-    Continua.Events.continuaPlayerChanged.handle(() => { clicksBox.checked = Continua.Player.getState().isClicking; });
+    Continua.Events.continuaPlayerChanged.handle(() => {
+        clicksBox.checked = Continua.Player.getState().isClicking;
+    });
 
     return {
         isThisTrackPlaying,

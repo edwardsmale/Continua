@@ -49,7 +49,10 @@ Continua.PlayerScheduler = (() => {
 
         // A beatmix too late to start on the beat becomes a transition that needn't be.
         if (transition.type === "beatmix" && transition.at < now() + 0.05) {
-            Object.assign(transition, Continua.PlayerPlanning.planFallback(outgoing, trackId, deck.analysis, true), { committed: true });
+            Object.assign(
+                transition,
+                Continua.PlayerPlanning.planFallback(outgoing, trackId, deck.analysis, true),
+                { committed: true });
         }
 
         const at = Math.max(transition.at, now() + 0.05);
@@ -100,7 +103,9 @@ Continua.PlayerScheduler = (() => {
             Continua.PlayerPlanning.planNext();
         }
 
-        if (State.current && State.plan && !State.plan.committed && State.plan.type !== "preparing" && State.plan.at - now() <= SCHEDULE_AHEAD) {
+        if (State.current && State.plan && !State.plan.committed &&
+            State.plan.type !== "preparing" && State.plan.at - now() <= SCHEDULE_AHEAD) {
+
             commit();
         }
 

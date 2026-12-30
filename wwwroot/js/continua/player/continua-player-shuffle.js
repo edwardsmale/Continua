@@ -35,7 +35,8 @@ Continua.PlayerShuffle = (() => {
         const reach = Math.log(1 + MAX_RATE_CHANGE);
 
         // Each track's neighbours: those it could be beat matched with.
-        const neighbours = mixable.map(track => mixable.flatMap((other, j) => other !== track && tempoDistance(track.bpm, other.bpm) <= reach ? [j] : []));
+        const neighbours = mixable.map(track => mixable.flatMap((other, j) =>
+            other !== track && tempoDistance(track.bpm, other.bpm) <= reach ? [j] : []));
 
         const makeOrder = () => {
 
@@ -67,9 +68,12 @@ Continua.PlayerShuffle = (() => {
 
                     const track = mixable[index];
                     const distance = tempoDistance(last.bpm, track.bpm);
-                    const artist = track.artist && track.artist === last.artist ? 1 : SHUFFLE_OTHER_ARTIST;
+                    const artist = track.artist && track.artist === last.artist
+                        ? 1
+                        : SHUFFLE_OTHER_ARTIST;
 
-                    return Math.exp(-distance / SHUFFLE_TEMPO_SCALE) * artist * (distance <= reach ? 1 : 1e-6) / Math.sqrt(1 + nearby[index]);
+                    return Math.exp(-distance / SHUFFLE_TEMPO_SCALE) * artist *
+                        (distance <= reach ? 1 : 1e-6) / Math.sqrt(1 + nearby[index]);
                 });
 
                 let pick = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);

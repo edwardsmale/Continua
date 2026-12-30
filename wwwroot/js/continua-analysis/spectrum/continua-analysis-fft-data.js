@@ -73,7 +73,8 @@ Continua.AnalysisFftData = (() => {
             }
 
             scores[0] = Math.max(scores[1], scores[2]);
-            scores[numSlices - 1] = values[numSlices - 1] * postFactor - Math.max(values[numSlices - 3], values[numSlices - 2]);
+            scores[numSlices - 1] = values[numSlices - 1] * postFactor -
+                Math.max(values[numSlices - 3], values[numSlices - 2]);
 
             return max;
         };

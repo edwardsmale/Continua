@@ -1,6 +1,7 @@
 /**
- * How well a phrase grid lines up the parts of a track that are alike, as they're nearly always at the same place in
- * their phrases: where a phrase is longer or shorter, a grid that doesn't allow for it puts them at different ones.
+ * How well a phrase grid lines up the parts of a track that are alike, as they're nearly always at
+ * the same place in their phrases: where a phrase is longer or shorter, a grid that doesn't allow
+ * for it puts them at different ones.
  */
 Continua.AnalysisPhraseMatches = (() => {
 
@@ -12,21 +13,22 @@ Continua.AnalysisPhraseMatches = (() => {
     // The half bars in a phrase.
     const PHASES = PHRASE_BEATS / 2;
 
-    // How far apart (in half bars) the stretches of music matched may be, how many of the best matches of each
-    // count, and the fewest there must be to choose them from.
+    // How far apart (in half bars) the stretches of music matched may be, how many of the best
+    // matches of each count, and the fewest there must be to choose them from.
     const MATCH_REACH = 96;
     const BEST_MATCHES = 2;
     const MIN_MATCHES = 4;
 
     /**
-     * Gets the 4-bar stretches of a track most like the one around each half bar, a whole number of bars from it, the
-     * most alike first, as lists of { others, likenesses }: the half bars they're around, and how alike they are,
-     * up to 1.  Each is around its half bar, not from it, so that where it crosses a slip it counts as on the
-     * side that most of it's on.
+     * Gets the 4-bar stretches of a track most like the one around each half bar, a whole number of
+     * bars from it, the most alike first, as lists of { others, likenesses }: the half bars they're
+     * around, and how alike they are, up to 1.  Each is around its half bar, not from it, so that
+     * where it crosses a slip it counts as on the side that most of it's on.
      */
     const getMatches = (sounds, count) => {
 
-        const { patterns, product, runningTotal } = Continua.AnalysisPhrasePatterns.getSoundPatterns(sounds);
+        const { patterns, product, runningTotal } =
+            Continua.AnalysisPhrasePatterns.getSoundPatterns(sounds);
         const energies = runningTotal(patterns.map(pattern => product(pattern, pattern)));
         const middle = PHRASE_BEATS / 4;
         const found = Array.from({ length: count }, () => []);
@@ -34,13 +36,15 @@ Continua.AnalysisPhraseMatches = (() => {
         for (let lag = PHASES; lag <= MATCH_REACH; lag += 2) {
 
             const beats = lag * 2;
-            const products = runningTotal(patterns.map((pattern, i) => i >= beats ? product(pattern, patterns[i - beats]) : 0));
+            const products = runningTotal(patterns.map((pattern, i) =>
+                i >= beats ? product(pattern, patterns[i - beats]) : 0));
 
             for (let half = lag; half * 2 + PHRASE_BEATS <= sounds.length; half++) {
 
                 const from = half * 2;
                 const to = from + PHRASE_BEATS;
-                const energy = (energies[to] - energies[from]) * (energies[to - beats] - energies[from - beats]);
+                const energy = (energies[to] - energies[from]) *
+                    (energies[to - beats] - energies[from - beats]);
                 const likeness = (products[to] - products[from]) / Math.sqrt(energy || 1);
                 const later = half + middle;
 
@@ -53,26 +57,34 @@ Continua.AnalysisPhraseMatches = (() => {
 
             matches.sort((x, y) => y.likeness - x.likeness);
 
-            return { others: matches.map(match => match.other), likenesses: matches.map(match => match.likeness) };
+            return {
+                others: matches.map(match => match.other),
+                likenesses: matches.map(match => match.likeness)
+            };
         });
     };
 
     /**
-     * Creates what scores phrase grids, each given as its phase at each half bar (see getPhrasePhases).
+     * Creates what scores phrase grids, each given as its phase at each half bar (see
+     * getPhrasePhases).
      */
     const createMatcher = (sounds, count) => {
 
         const matches = getMatches(sounds, count);
 
-        // How alike each half bar's best matches are, wherever they are in their phrases, or null with too few.
+        // How alike each half bar's best matches are, wherever they are in their phrases, or null
+        // with too few.
         const best = matches.map(({ likenesses }) => likenesses.length < MIN_MATCHES ? null :
-            likenesses.slice(0, BEST_MATCHES).reduce((sum, likeness) => sum + likeness, 0) / BEST_MATCHES);
+            likenesses.slice(0, BEST_MATCHES).reduce((sum, likeness) => sum + likeness, 0) /
+                BEST_MATCHES);
 
-        const getPlaces = (phases) => Int8Array.from(phases, (phase, half) => mod(half - phase, PHASES));
+        const getPlaces = (phases) =>
+            Int8Array.from(phases, (phase, half) => mod(half - phase, PHASES));
 
         /**
-         * Gets how well a grid matches: the total, over the half bars, of how much less alike the best matches at the
-         * same place in their phrases are than the best anywhere.  So it's 0 at the most, and less the worse it is.
+         * Gets how well a grid matches: the total, over the half bars, of how much less alike the
+         * best matches at the same place in their phrases are than the best anywhere.  So it's 0 at
+         * the most, and less the worse it is.
          */
         const getMatch = (phases) => {
 
@@ -102,8 +114,8 @@ Continua.AnalysisPhraseMatches = (() => {
         };
 
         /**
-         * Gets what each half bar would add to a grid's match in each phase, if the rest stayed as they are, as a
-         * list by half bars of lists by phases.
+         * Gets what each half bar would add to a grid's match in each phase, if the rest stayed as
+         * they are, as a list by half bars of lists by phases.
          */
         const getGains = (phases) => {
 
@@ -132,7 +144,9 @@ Continua.AnalysisPhraseMatches = (() => {
 
                     const place = mod(half - phase, PHASES);
 
-                    return found[place] === BEST_MATCHES ? sums[place] / BEST_MATCHES - best[half] : 0;
+                    return found[place] === BEST_MATCHES
+                        ? sums[place] / BEST_MATCHES - best[half]
+                        : 0;
                 });
             });
         };

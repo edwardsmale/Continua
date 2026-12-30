@@ -1,5 +1,6 @@
 /**
- * StartOfBeatyBitDetector and the first stage of BeatDetector: finds the beaty bits, 4 beats at a time.
+ * StartOfBeatyBitDetector and the first stage of BeatDetector: finds the beaty bits, 4 beats at a
+ * time.
  */
 Continua.AnalysisBeatyBitsFinding = (() => {
 
@@ -16,7 +17,10 @@ Continua.AnalysisBeatyBitsFinding = (() => {
             if (vlfScores[pos] >= a.beatyBitThreshold) {
 
                 const beatLength = a.initialBeatLength;
-                const posBpm = Continua.AnalysisPosBpmTweaker.tweakPosBpm(a, Continua.AnalysisPosBpm.create(beatLength, pos, pos + beatLength * 128), beatLength * 0.25);
+                const posBpm = Continua.AnalysisPosBpmTweaker.tweakPosBpm(
+                    a,
+                    Continua.AnalysisPosBpm.create(beatLength, pos, pos + beatLength * 128),
+                    beatLength * 0.25);
 
                 if (posBpm !== null) return toInt(posBpm.startPos);
             }
@@ -37,7 +41,10 @@ Continua.AnalysisBeatyBitsFinding = (() => {
         if (first === null) throw Continua.AnalysisFailure.create("No beat found");
 
         let beatLength = a.initialBeatLength;
-        let posBpm = Continua.AnalysisPosBpmTweaker.tweakPosBpm(a, Continua.AnalysisPosBpm.create(beatLength, first, first + beatLength * 128), beatLength * 0.25);
+        let posBpm = Continua.AnalysisPosBpmTweaker.tweakPosBpm(
+            a,
+            Continua.AnalysisPosBpm.create(beatLength, first, first + beatLength * 128),
+            beatLength * 0.25);
 
         if (posBpm === null) throw Continua.AnalysisFailure.create("No beat found");
 
@@ -71,7 +78,8 @@ Continua.AnalysisBeatyBitsFinding = (() => {
             let overlapStop = OVERLAP_STOP;
             let shiftAmount = 0;
 
-            posBpm = Continua.AnalysisPosBpm.create(beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+            posBpm = Continua.AnalysisPosBpm.create(
+                beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
 
             while (posBpm.startPos < 0) {
 
@@ -79,7 +87,8 @@ Continua.AnalysisBeatyBitsFinding = (() => {
                 overlapStop++;
                 shiftAmount++;
 
-                posBpm = Continua.AnalysisPosBpm.create(beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+                posBpm = Continua.AnalysisPosBpm.create(
+                    beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
             }
 
             while (posBpm.stopPos >= a.trackLength) {
@@ -88,7 +97,8 @@ Continua.AnalysisBeatyBitsFinding = (() => {
                 overlapStop--;
                 shiftAmount--;
 
-                posBpm = Continua.AnalysisPosBpm.create(beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
+                posBpm = Continua.AnalysisPosBpm.create(
+                    beatLength, pos - beatLength * overlapStart, pos + beatLength * overlapStop);
             }
 
             const tweaked = Continua.AnalysisPosBpmTweaker.tweakPosBpm(a, posBpm, beatLength * 0.1);
@@ -98,7 +108,11 @@ Continua.AnalysisBeatyBitsFinding = (() => {
             if (!isUncertainTweak) {
 
                 const startPos = tweaked.startPos - shiftAmount * tweaked.beatLength;
-                const score = Continua.AnalysisBeatScores.getTweakScore(a, Continua.AnalysisPosBpm.getLengthInBeats(tweaked), tweaked.beatLength, startPos);
+                const score = Continua.AnalysisBeatScores.getTweakScore(
+                    a,
+                    Continua.AnalysisPosBpm.getLengthInBeats(tweaked),
+                    tweaked.beatLength,
+                    startPos);
 
                 if (score < 0.049) isUncertainTweak = true;
             }

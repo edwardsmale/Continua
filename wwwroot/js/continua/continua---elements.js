@@ -35,7 +35,9 @@ Continua.Elements = (() => {
 
             if (child === null || child === undefined || child === false) continue;
 
-            element.appendChild(typeof child === "string" || typeof child === "number" ? document.createTextNode(String(child)) : child);
+            element.appendChild(typeof child === "string" || typeof child === "number"
+                ? document.createTextNode(String(child))
+                : child);
         }
 
         return element;
@@ -76,7 +78,13 @@ Continua.Elements = (() => {
 
         const filled = FILLED_ICONS.includes(name);
 
-        return `<svg class="continua-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}" ${filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}/></svg>`;
+        const style = filled
+            ? 'fill="currentColor"'
+            : 'fill="none" stroke="currentColor" stroke-width="2" ' +
+                'stroke-linecap="round" stroke-linejoin="round"';
+
+        return '<svg class="continua-icon" viewBox="0 0 24 24" aria-hidden="true">' +
+            `<path d="${ICONS[name]}" ${style}/></svg>`;
     };
 
     /**
@@ -96,9 +104,9 @@ Continua.Elements = (() => {
     });
 
     /**
-     * Makes an icon button a pause button while playing, or else a play button.  Only when it changes, as
-     * this may be called several times a second: replacing the icon between the mouse going down on it and
-     * coming up would lose the click.
+     * Makes an icon button a pause button while playing, or else a play button.  Only when it
+     * changes, as this may be called several times a second: replacing the icon between the mouse
+     * going down on it and coming up would lose the click.
      */
     const showPlayOrPause = (button, isPlaying) => {
 
@@ -118,7 +126,8 @@ Continua.Elements = (() => {
         onClick
     }, text);
 
-    const showError = (error) => Ren.PopupErrorMessage(Ren.HtmlUtils.escapeHtml(error?.message || String(error)), { title: "Continua" });
+    const showError = (error) => Ren.PopupErrorMessage(
+        Ren.HtmlUtils.escapeHtml(error?.message || String(error)), { title: "Continua" });
 
     return {
         h,

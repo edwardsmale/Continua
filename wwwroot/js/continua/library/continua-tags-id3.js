@@ -38,7 +38,9 @@ Continua.TagsId3 = (() => {
 
             for (let i = start; i + 1 < body.length; i += 2) {
 
-                const code = littleEndian ? body[i] | (body[i + 1] << 8) : (body[i] << 8) | body[i + 1];
+                const code = littleEndian
+                    ? body[i] | (body[i + 1] << 8)
+                    : (body[i] << 8) | body[i + 1];
 
                 // A BOM in the middle starts another string of a multi-valued frame.
                 if (code === 0xFEFF) continue;
@@ -53,7 +55,8 @@ Continua.TagsId3 = (() => {
     };
 
     const synchsafe = (bytes, offset) =>
-        (bytes[offset] << 21) | (bytes[offset + 1] << 14) | (bytes[offset + 2] << 7) | bytes[offset + 3];
+        (bytes[offset] << 21) | (bytes[offset + 1] << 14) |
+            (bytes[offset + 2] << 7) | bytes[offset + 3];
 
     const readId3v2 = async (file, tags) => {
 
@@ -66,8 +69,27 @@ Continua.TagsId3 = (() => {
         const bytes = await readBytes(file, 10, Math.min(size, 4 * 1024 * 1024));
 
         const frameNames = version === 2
-            ? { TT2: "title", TP1: "artist", TP2: "albumArtist", TAL: "album", TCO: "genre", TBP: "bpm", TRK: "trackNumber", TYE: "year" }
-            : { TIT2: "title", TPE1: "artist", TPE2: "albumArtist", TALB: "album", TCON: "genre", TBPM: "bpm", TRCK: "trackNumber", TYER: "year", TDRC: "year" };
+            ? {
+                TT2: "title",
+                TP1: "artist",
+                TP2: "albumArtist",
+                TAL: "album",
+                TCO: "genre",
+                TBP: "bpm",
+                TRK: "trackNumber",
+                TYE: "year"
+            }
+            : {
+                TIT2: "title",
+                TPE1: "artist",
+                TPE2: "albumArtist",
+                TALB: "album",
+                TCON: "genre",
+                TBPM: "bpm",
+                TRCK: "trackNumber",
+                TYER: "year",
+                TDRC: "year"
+            };
 
         const idLength = version === 2 ? 3 : 4;
         const headerLength = version === 2 ? 6 : 10;
@@ -76,7 +98,9 @@ Continua.TagsId3 = (() => {
 
         // An extended header is skipped.
         if (version >= 3 && (header[5] & 0x40)) {
-            offset = version === 4 ? synchsafe(bytes, 0) : ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) + 4;
+            offset = version === 4
+                ? synchsafe(bytes, 0)
+                : ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) + 4;
         }
 
         while (offset + headerLength <= bytes.length) {
@@ -89,7 +113,8 @@ Continua.TagsId3 = (() => {
                 ? (bytes[offset + 3] << 16) | (bytes[offset + 4] << 8) | bytes[offset + 5]
                 : version === 4
                     ? synchsafe(bytes, offset + 4)
-                    : ((bytes[offset + 4] << 24) | (bytes[offset + 5] << 16) | (bytes[offset + 6] << 8) | bytes[offset + 7]) >>> 0;
+                    : ((bytes[offset + 4] << 24) | (bytes[offset + 5] << 16) |
+                        (bytes[offset + 6] << 8) | bytes[offset + 7]) >>> 0;
 
             const start = offset + headerLength;
 

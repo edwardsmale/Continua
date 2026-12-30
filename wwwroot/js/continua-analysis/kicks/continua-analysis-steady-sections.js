@@ -7,11 +7,11 @@ Continua.AnalysisSteadySections = (() => {
 
     const { getMedian } = Continua.AnalysisNumbers;
 
-    // The tempo is taken to be the same throughout a part of a track (see getSteadySections) with at least
-    // STEADY_SECTION_BEATS beats fitted to kicks, when STEADY_CLOSE_SHARE of them are within STEADY_TOLERANCE
-    // (in slices: about 6 ms) of one line.  It's extended STEADY_STEP_BEATS at a time, and to the
-    // track's start or end over beats without kicks only if, as first found, they're within
-    // STEADY_BEATS_TOLERANCE (about 60 ms) of the line.
+    // The tempo is taken to be the same throughout a part of a track (see getSteadySections) with
+    // at least STEADY_SECTION_BEATS beats fitted to kicks, when STEADY_CLOSE_SHARE of them are
+    // within STEADY_TOLERANCE (in slices: about 6 ms) of one line.  It's extended STEADY_STEP_BEATS
+    // at a time, and to the track's start or end over beats without kicks only if, as first found,
+    // they're within STEADY_BEATS_TOLERANCE (about 60 ms) of the line.
     const STEADY_SECTION_BEATS = 32;
     const STEADY_STEP_BEATS = 8;
     const STEADY_CLOSE_SHARE = 0.95;
@@ -26,12 +26,14 @@ Continua.AnalysisSteadySections = (() => {
 
         // Roughly, from points half of them apart, then from those close to that line.
         const half = points.length >> 1;
-        let slope = getMedian(points.slice(half).map((point, i) => (point.y - points[i].y) / (point.x - points[i].x)));
+        let slope = getMedian(points.slice(half)
+            .map((point, i) => (point.y - points[i].y) / (point.x - points[i].x)));
         let value = getMedian(points.map(point => point.y - slope * point.x));
 
         for (let round = 0; round < 3; round++) {
 
-            const close = points.filter(point => Math.abs(point.y - value - slope * point.x) <= STEADY_TOLERANCE);
+            const close = points.filter(point => Math.abs(point.y - value - slope * point.x) <=
+                STEADY_TOLERANCE);
 
             if (close.length < points.length * STEADY_CLOSE_SHARE) return null;
 
@@ -39,7 +41,8 @@ Continua.AnalysisSteadySections = (() => {
             const meanY = close.reduce((sum, point) => sum + point.y, 0) / close.length;
             const spreadX = close.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0);
 
-            slope = close.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0) / spreadX;
+            slope = close.reduce((sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0) /
+                spreadX;
             value = meanY - slope * meanX;
         }
 
@@ -47,22 +50,25 @@ Continua.AnalysisSteadySections = (() => {
     };
 
     /**
-     * Gets two parts' points as one steady section, with the line through them all, or null if one line
-     * doesn't do for both.
+     * Gets two parts' points as one steady section, with the line through them all, or null if one
+     * line doesn't do for both.
      */
     const joinSections = (points, laterPoints) => {
 
         const joined = points.concat(laterPoints);
         const line = getSteadyLine(joined);
-        const isOnLine = (part) => part.filter(point => Math.abs(point.y - line.at(point.x)) <= STEADY_TOLERANCE).length >= part.length * STEADY_CLOSE_SHARE;
+        const isOnLine = (part) =>
+            part.filter(point => Math.abs(point.y - line.at(point.x)) <= STEADY_TOLERANCE).length >=
+                part.length * STEADY_CLOSE_SHARE;
 
         return line && isOnLine(points) && isOnLine(laterPoints) ? { points: joined, line } : null;
     };
 
     /**
-     * Gets the parts of a track throughout each of which the tempo is the same (whatever it is), as their
-     * points (the beats fitted to kicks) and the line through them.  A track may have one, as most
-     * electronic music does; several, where its tempo changes; or none, where it's never steady.
+     * Gets the parts of a track throughout each of which the tempo is the same (whatever it is), as
+     * their points (the beats fitted to kicks) and the line through them.  A track may have one, as
+     * most electronic music does; several, where its tempo changes; or none, where it's never
+     * steady.
      */
     const getSteadySections = (fitted) => {
 
@@ -92,7 +98,9 @@ Continua.AnalysisSteadySections = (() => {
 
                 const next = points.slice(stop, stop + STEADY_STEP_BEATS);
 
-                if (next.filter(point => isClose(line, point)).length < next.length * Continua.AnalysisKickFitting.MIN_CLOSE_SHARE) {
+                if (next.filter(point => isClose(line, point)).length <
+                    next.length * Continua.AnalysisKickFitting.MIN_CLOSE_SHARE) {
+
                     break;
                 }
 
@@ -104,7 +112,8 @@ Continua.AnalysisSteadySections = (() => {
                 stop += next.length;
             }
 
-            // Without any at its ends that are well off its line, as where the tempo has just changed.
+            // Without any at its ends that are well off its line, as where the tempo has just
+            // changed.
             const isFar = (point) => Math.abs(point.y - line.at(point.x)) > 2 * STEADY_TOLERANCE;
             let first = start;
             let end = stop;
@@ -119,8 +128,9 @@ Continua.AnalysisSteadySections = (() => {
 
             const own = points.slice(first, end);
 
-            // Part of the section before, if one line does for both: the kicks then carry on just where they would
-            // have, so the tempo was the same between them, whatever the beats first found there.
+            // Part of the section before, if one line does for both: the kicks then carry on just
+            // where they would have, so the tempo was the same between them, whatever the beats
+            // first found there.
             const last = sections[sections.length - 1];
             const joined = last && joinSections(last.points, own);
 
@@ -137,8 +147,8 @@ Continua.AnalysisSteadySections = (() => {
         return sections;
     };
 
-    // Gets a value indicating whether the beats from one index to another, as first found, are all roughly
-    // where a line has them: if not, the tempo's different there.
+    // Gets a value indicating whether the beats from one index to another, as first found, are all
+    // roughly where a line has them: if not, the tempo's different there.
     const areBeatsNear = (line, beats, from, to) => {
 
         for (let i = from; i <= to; i++) {
@@ -149,10 +159,10 @@ Continua.AnalysisSteadySections = (() => {
     };
 
     /**
-     * Gets the fitted beats with those of each steady section, and any not fitted within it, evenly spaced
-     * on its line, which leaves out the little errors of the fits around each beat, and carries the beats
-     * through breakdowns exactly.  The first and last sections go on to the track's start and end, over
-     * beats not fitted, if those as first found are near the line too.
+     * Gets the fitted beats with those of each steady section, and any not fitted within it, evenly
+     * spaced on its line, which leaves out the little errors of the fits around each beat, and
+     * carries the beats through breakdowns exactly.  The first and last sections go on to the
+     * track's start and end, over beats not fitted, if those as first found are near the line too.
      */
     const straightenSteadySections = (fitted, beats) => {
 
@@ -163,11 +173,15 @@ Continua.AnalysisSteadySections = (() => {
             let from = points[0].x;
             let to = points[points.length - 1].x;
 
-            if (fitted.slice(0, from).every(position => position === null) && areBeatsNear(line, beats, 0, from)) {
+            if (fitted.slice(0, from).every(position => position === null) &&
+                areBeatsNear(line, beats, 0, from)) {
+
                 from = 0;
             }
 
-            if (fitted.slice(to + 1).every(position => position === null) && areBeatsNear(line, beats, to, beats.length - 1)) {
+            if (fitted.slice(to + 1).every(position => position === null) &&
+                areBeatsNear(line, beats, to, beats.length - 1)) {
+
                 to = beats.length - 1;
             }
 

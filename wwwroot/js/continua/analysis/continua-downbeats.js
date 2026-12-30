@@ -2,9 +2,9 @@
  * Continua's downbeats: which of an analysis's beats start a bar, and moving them, and the phrase
  * starts, by hand.
  *
- * An analysis's downbeats are every fourth beat from its firstDownbeat, unless they've been moved from
- * a point on by hand, for a track with a bar that's longer or shorter: it then has its downbeats'
- * indexes too, as downbeats.
+ * An analysis's downbeats are every fourth beat from its firstDownbeat, unless they've been moved
+ * from a point on by hand, for a track with a bar that's longer or shorter: it then has its
+ * downbeats' indexes too, as downbeats.
  *
  * Nothing here changes the arrays it's given: an analysis is given new ones.
  */
@@ -49,12 +49,13 @@ Continua.Downbeats = (() => {
         }
     };
 
-    // Downbeats moved by a number of beats, with bars added where that leaves room for them: at the start of
-    // the track (or after the downbeats kept before them), and at its end.
+    // Downbeats moved by a number of beats, with bars added where that leaves room for them: at the
+    // start of the track (or after the downbeats kept before them), and at its end.
     const moveAndFill = (kept, indexes, beats, count) => {
 
         const lastKept = kept.length ? kept[kept.length - 1] : -1;
-        const moved = indexes.map(index => index + beats).filter(index => index > lastKept && index < count);
+        const moved = indexes.map(index => index + beats)
+            .filter(index => index > lastKept && index < count);
 
         if (!moved.length) return kept.slice();
 
@@ -86,8 +87,8 @@ Continua.Downbeats = (() => {
     };
 
     /**
-     * Gets the index of the beat a number of bars from another, by the downbeats, as not every bar need
-     * have four beats.
+     * Gets the index of the beat a number of bars from another, by the downbeats, as not every bar
+     * need have four beats.
      */
     const moveByBars = (downbeats, index, bars) => {
 
@@ -105,12 +106,15 @@ Continua.Downbeats = (() => {
     };
 
     /**
-     * Moves all of an analysis's downbeats by a number of beats, with its phrase starts and mix points.
+     * Moves all of an analysis's downbeats by a number of beats, with its phrase starts and mix
+     * points.
      */
     const shiftAll = (analysis, beats) => {
 
         const count = analysis.beats.length;
-        const shift = (list) => (list || []).map(index => index + beats).filter(index => index >= 0 && index < count);
+        const shift = (list) => (list || [])
+            .map(index => index + beats)
+            .filter(index => index >= 0 && index < count);
 
         setIndexes(analysis, moveAndFill([], getIndexes(analysis), beats, count));
 
@@ -123,8 +127,9 @@ Continua.Downbeats = (() => {
     };
 
     /**
-     * Moves the downbeats from a beat on by a number of beats (-3 to 3), with the phrase starts and mix
-     * points from there on, leaving those before it, so that the bar before them is longer or shorter.
+     * Moves the downbeats from a beat on by a number of beats (-3 to 3), with the phrase starts and
+     * mix points from there on, leaving those before it, so that the bar before them is longer or
+     * shorter.
      */
     const shiftDownbeatsFrom = (analysis, from, beats) => {
 
@@ -152,9 +157,9 @@ Continua.Downbeats = (() => {
     };
 
     /**
-     * Moves the phrase starts from a beat on by a number of bars, leaving those before it, so that the
-     * phrase before them is longer or shorter.  One moved onto or past those before it goes, and phrase
-     * starts are added, from the beat on, in a gap left 8 bars or longer.
+     * Moves the phrase starts from a beat on by a number of bars, leaving those before it, so that
+     * the phrase before them is longer or shorter.  One moved onto or past those before it goes,
+     * and phrase starts are added, from the beat on, in a gap left 8 bars or longer.
      */
     const shiftPhrasesFrom = (analysis, from, bars) => {
 

@@ -23,7 +23,17 @@ Continua.TagsVorbis = (() => {
 
         offset += 4;
 
-        const names = { TITLE: "title", ARTIST: "artist", ALBUMARTIST: "albumArtist", ALBUM: "album", GENRE: "genre", BPM: "bpm", TEMPO: "bpm", TRACKNUMBER: "trackNumber", DATE: "year" };
+        const names = {
+            TITLE: "title",
+            ARTIST: "artist",
+            ALBUMARTIST: "albumArtist",
+            ALBUM: "album",
+            GENRE: "genre",
+            BPM: "bpm",
+            TEMPO: "bpm",
+            TRACKNUMBER: "trackNumber",
+            DATE: "year"
+        };
 
         for (let i = 0; i < count && offset + 4 <= bytes.length; i++) {
 
@@ -31,7 +41,8 @@ Continua.TagsVorbis = (() => {
 
             offset += 4;
 
-            const comment = utf8.decode(bytes.subarray(offset, Math.min(bytes.length, offset + length)));
+            const comment =
+                utf8.decode(bytes.subarray(offset, Math.min(bytes.length, offset + length)));
 
             offset += length;
 
@@ -62,8 +73,10 @@ Continua.TagsVorbis = (() => {
 
             if (type === 0 && start + 18 <= bytes.length) {
 
-                const sampleRate = (bytes[start + 10] << 12) | (bytes[start + 11] << 4) | (bytes[start + 12] >> 4);
-                const totalSamples = (bytes[start + 13] & 0x0F) * 4294967296 + readUint32(bytes, start + 14);
+                const sampleRate =
+                    (bytes[start + 10] << 12) | (bytes[start + 11] << 4) | (bytes[start + 12] >> 4);
+                const totalSamples = (bytes[start + 13] & 0x0F) * 4294967296 +
+                    readUint32(bytes, start + 14);
 
                 if (sampleRate) tags.duration = totalSamples / sampleRate;
             }

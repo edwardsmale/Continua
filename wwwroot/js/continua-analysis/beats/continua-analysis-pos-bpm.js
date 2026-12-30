@@ -19,7 +19,8 @@ Continua.AnalysisPosBpm = (() => {
 
     const getBpm = (posBpm) => Numbers.getBpm(posBpm.beatLength);
 
-    const getLengthInBeats = (posBpm) => Numbers.toInt((posBpm.stopPos - posBpm.startPos) / posBpm.beatLength);
+    const getLengthInBeats = (posBpm) =>
+        Numbers.toInt((posBpm.stopPos - posBpm.startPos) / posBpm.beatLength);
 
     const getMidPos = (posBpm) => posBpm.startPos * 0.5 + posBpm.stopPos * 0.5;
 

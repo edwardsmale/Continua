@@ -1,5 +1,6 @@
 /**
- * How sharply the sound attacks on the beats, and how much it thumps, to tell the kicks from the off-beats.
+ * How sharply the sound attacks on the beats, and how much it thumps, to tell the kicks from the
+ * off-beats.
  */
 Continua.AnalysisKickMeasures = (() => {
 
@@ -9,7 +10,8 @@ Continua.AnalysisKickMeasures = (() => {
 
     /**
      * Gets how sharply the whole band rises at the positions, on the whole: the mean of its log
-     * energy's steepest rise over 2 milliseconds within reach (4, if left out) milliseconds of each.
+     * energy's steepest rise over 2 milliseconds within reach (4, if left out) milliseconds of
+     * each.
      */
     const getAttackSharpness = (envelopes, positions, reach = 4) => {
 
@@ -21,7 +23,9 @@ Continua.AnalysisKickMeasures = (() => {
             const centre = Math.round(toSeconds(position) * 1000);
             let steepest = 0;
 
-            for (let ms = Math.max(1, centre - reach); ms <= Math.min(full.length - 2, centre + reach); ms++) {
+            for (let ms = Math.max(1, centre - reach);
+                ms <= Math.min(full.length - 2, centre + reach); ms++) {
+
                 steepest = Math.max(steepest, full[ms + 1] - full[ms - 1]);
             }
 
@@ -32,8 +36,8 @@ Continua.AnalysisKickMeasures = (() => {
     };
 
     /**
-     * Gets how much louder the low band is just after the positions than just before them, on the whole, as
-     * it is where kicks start: the mean difference of its log energy.
+     * Gets how much louder the low band is just after the positions than just before them, on the
+     * whole, as it is where kicks start: the mean difference of its log energy.
      */
     const getThump = (envelopes, positions) => {
 

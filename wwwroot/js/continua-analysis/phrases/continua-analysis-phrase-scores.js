@@ -1,6 +1,6 @@
 /**
- * PhraseScoreCalculator: how much a position is the start of a phrase, by how much the spectrum before it differs from
- * the one after it, and how much melody there is.
+ * PhraseScoreCalculator: how much a position is the start of a phrase, by how much the spectrum
+ * before it differs from the one after it, and how much melody there is.
  */
 Continua.AnalysisPhraseScores = (() => {
 
@@ -117,7 +117,9 @@ Continua.AnalysisPhraseScores = (() => {
 
         const pos = a.extendedBeats.get(beatIndex);
 
-        return getPhraseScore(a, pos, Continua.AnalysisLocalBeatLengths.beatLengthAt(a, pos), numBeats) + 1;
+        const beatLength = Continua.AnalysisLocalBeatLengths.beatLengthAt(a, pos);
+
+        return getPhraseScore(a, pos, beatLength, numBeats) + 1;
     };
 
     return {

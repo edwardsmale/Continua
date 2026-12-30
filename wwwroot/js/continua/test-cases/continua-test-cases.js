@@ -1,10 +1,11 @@
 /**
- * The test cases: tracks whose beats, downbeats, phrases and mix points have been checked (and corrected) by ear, kept
- * with what they should be, against which the analysis is tested.  They can be exported to a file, and imported on
- * another computer, where they're matched to its tracks by artist, title and duration.
+ * The test cases: tracks whose beats, downbeats, phrases and mix points have been checked (and
+ * corrected) by ear, kept with what they should be, against which the analysis is tested.  They can
+ * be exported to a file, and imported on another computer, where they're matched to its tracks by
+ * artist, title and duration.
  *
- * A test case can be marked as verified (its verifiedOn is when, or null): the whole track has been listened to with the
- * corrected beats, and they're right.
+ * A test case can be marked as verified (its verifiedOn is when, or null): the whole track has been
+ * listened to with the corrected beats, and they're right.
  */
 Continua.TestCases = (() => {
 
@@ -21,8 +22,16 @@ Continua.TestCases = (() => {
         // Only if they're not simply every fourth beat (see Continua.Downbeats).
         ...(analysis.downbeats && { downbeats: analysis.downbeats.slice() }),
         phraseStarts: analysis.phraseStarts.slice(),
-        mixIn: analysis.mixIn && { beatIndex: analysis.mixIn.beatIndex, time: analysis.mixIn.time, beats: analysis.mixIn.beats },
-        mixOut: analysis.mixOut && { beatIndex: analysis.mixOut.beatIndex, time: analysis.mixOut.time, beats: analysis.mixOut.beats }
+        mixIn: analysis.mixIn && {
+            beatIndex: analysis.mixIn.beatIndex,
+            time: analysis.mixIn.time,
+            beats: analysis.mixIn.beats
+        },
+        mixOut: analysis.mixOut && {
+            beatIndex: analysis.mixOut.beatIndex,
+            time: analysis.mixOut.time,
+            beats: analysis.mixOut.beats
+        }
     });
 
     const add = async (trackId, analysis) => {
@@ -32,7 +41,8 @@ Continua.TestCases = (() => {
         const existing = await Continua.Store.get("testCases", trackId);
 
         // Still verified only if nothing has changed since it was listened to.
-        const isUnchanged = !!existing && JSON.stringify(existing.expected) === JSON.stringify(expected);
+        const isUnchanged = !!existing &&
+            JSON.stringify(existing.expected) === JSON.stringify(expected);
 
         await Continua.Store.put("testCases", {
             trackId,
@@ -56,7 +66,8 @@ Continua.TestCases = (() => {
 
         if (!testCase) return;
 
-        await Continua.Store.put("testCases", { ...testCase, verifiedOn: isVerified ? Date.now() : null });
+        await Continua.Store.put(
+            "testCases", { ...testCase, verifiedOn: isVerified ? Date.now() : null });
         changed();
     };
 

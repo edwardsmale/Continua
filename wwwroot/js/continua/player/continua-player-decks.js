@@ -90,7 +90,9 @@ Continua.PlayerDecks = (() => {
         catch (error) {
 
             State.lastError = error.message;
-            Ren.PopupErrorMessage("Continua couldn't play the track.\n\n" + Ren.HtmlUtils.escapeHtml(error.message), { title: "Not played" });
+            Ren.PopupErrorMessage(
+                "Continua couldn't play the track.\n\n" + Ren.HtmlUtils.escapeHtml(error.message),
+                { title: "Not played" });
         }
 
         State.changed();

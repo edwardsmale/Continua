@@ -8,21 +8,22 @@ Continua.AnalysisOffBeats = (() => {
     const { SAMPLE_RATE, SLICE_LENGTH } = Continua.AnalysisConstants;
     const { toSeconds } = Continua.AnalysisNumbers;
 
-    // Kicks are clear (see countClearKicks) where, over CLEAR_KICK_BEATS beats, there's this much of a thump (see
-    // getThump) on them, and this many times what there is half a beat from them, with attacks at least as
-    // sharp: as where the kick plays without the bass.  An off-beat bass line has less, or starts more softly.
+    // Kicks are clear (see countClearKicks) where, over CLEAR_KICK_BEATS beats, there's this much
+    // of a thump (see getThump) on them, and this many times what there is half a beat from them,
+    // with attacks at least as sharp: as where the kick plays without the bass.  An off-beat bass
+    // line has less, or starts more softly.
     const CLEAR_KICK_BEATS = 32;
     const CLEAR_KICK_THUMP = 3;
     const CLEAR_KICK_MARGIN = 3;
 
-    // The beats are moved half a beat if the kicks are clear there in this many places at least, and in
-    // this many times as many as where they are.
+    // The beats are moved half a beat if the kicks are clear there in this many places at least,
+    // and in this many times as many as where they are.
     const MIN_CLEAR_KICKS = 2;
     const OFF_BEAT_MARGIN = 2;
 
-    // For the beats to have slipped half a beat between two steady sections: the most beats between them, how
-    // much their tempos may differ (as a fraction), and how far from a half the number of beats may be (or, for
-    // them to be counted again, from a whole number).
+    // For the beats to have slipped half a beat between two steady sections: the most beats between
+    // them, how much their tempos may differ (as a fraction), and how far from a half the number of
+    // beats may be (or, for them to be counted again, from a whole number).
     const MAX_SLIP_BEATS = 64;
     const SLIP_TEMPO_TOLERANCE = 0.001;
     const SLIP_TOLERANCE = 0.1;
@@ -32,20 +33,23 @@ Continua.AnalysisOffBeats = (() => {
 
         const last = beats.length - 1;
 
-        return beats.map((beat, i) => i < last ? (beat + beats[i + 1]) / 2 : beat + (beat - beats[i - 1]) / 2);
+        return beats.map((beat, i) => i < last
+            ? (beat + beats[i + 1]) / 2
+            : beat + (beat - beats[i - 1]) / 2);
     };
 
     /**
-     * Gets the number of places where the kicks are clear, on the beats and half a beat from them.  What's
-     * on the beats over a whole track doesn't tell them apart, as an off-beat bass line may have more
-     * of a thump than the kicks it plays with.
+     * Gets the number of places where the kicks are clear, on the beats and half a beat from them.
+     * What's on the beats over a whole track doesn't tell them apart, as an off-beat bass line may
+     * have more of a thump than the kicks it plays with.
      */
     const countClearKicks = (beats, envelopes) => {
 
-        const reach = Math.round(Continua.AnalysisKickChoosing.KICK_WIDE_SEARCH_MS / 1000 * SAMPLE_RATE / SLICE_LENGTH);
+        const reach = Math.round(Continua.AnalysisKickChoosing.KICK_WIDE_SEARCH_MS / 1000 *
+            SAMPLE_RATE / SLICE_LENGTH);
 
-        // The most thump there is around the positions, as the beats may be a little early or late, and the
-        // sharpest the attacks are.
+        // The most thump there is around the positions, as the beats may be a little early or late,
+        // and the sharpest the attacks are.
         const measure = (positions) => {
 
             const result = { thump: -Infinity, sharpness: 0 };
@@ -54,8 +58,11 @@ Continua.AnalysisOffBeats = (() => {
 
                 const shifted = positions.map(position => position + shift);
 
-                result.thump = Math.max(result.thump, Continua.AnalysisKickMeasures.getThump(envelopes, shifted));
-                result.sharpness = Math.max(result.sharpness, Continua.AnalysisKickMeasures.getAttackSharpness(envelopes, shifted));
+                result.thump = Math.max(
+                    result.thump, Continua.AnalysisKickMeasures.getThump(envelopes, shifted));
+                result.sharpness = Math.max(
+                    result.sharpness,
+                    Continua.AnalysisKickMeasures.getAttackSharpness(envelopes, shifted));
             }
 
             return result;
@@ -63,7 +70,8 @@ Continua.AnalysisOffBeats = (() => {
 
         const halfway = getHalfway(beats);
         const counts = { onBeat: 0, offBeat: 0 };
-        const isClear = (x, y) => x.thump >= CLEAR_KICK_THUMP && x.thump >= y.thump * CLEAR_KICK_MARGIN && x.sharpness >= y.sharpness;
+        const isClear = (x, y) => x.thump >= CLEAR_KICK_THUMP &&
+            x.thump >= y.thump * CLEAR_KICK_MARGIN && x.sharpness >= y.sharpness;
 
         for (let i = 0; i + CLEAR_KICK_BEATS <= beats.length; i += CLEAR_KICK_BEATS) {
 
@@ -82,9 +90,10 @@ Continua.AnalysisOffBeats = (() => {
     };
 
     /**
-     * Gets the beats without a slip of half a beat, or null if there's none: where they have the same tempo
-     * before and after a few beats at another, but so many beats and a half apart, as when the beats
-     * found went from the kicks to the off-beats.  Those after it are moved half a beat later.
+     * Gets the beats without a slip of half a beat, or null if there's none: where they have the
+     * same tempo before and after a few beats at another, but so many beats and a half apart, as
+     * when the beats found went from the kicks to the off-beats.  Those after it are moved half a
+     * beat later.
      */
     const getBeatsWithoutSlip = (beats, envelopes) => {
 
@@ -106,21 +115,28 @@ Continua.AnalysisOffBeats = (() => {
                 const distance = (later.line.at(first) - line.at(last)) / beatLength;
                 const count = Math.floor(distance) + 1;
 
-                if (Math.abs(laterBeatLength / beatLength - 1) > SLIP_TEMPO_TOLERANCE || Math.abs(distance - count + 0.5) > SLIP_TOLERANCE) {
+                if (Math.abs(laterBeatLength / beatLength - 1) > SLIP_TEMPO_TOLERANCE ||
+                    Math.abs(distance - count + 0.5) > SLIP_TOLERANCE) {
+
                     continue;
                 }
 
-                // Not if the kicks are clear on the beats both before and after, or on neither: they did move.
+                // Not if the kicks are clear on the beats both before and after, or on neither:
+                // they did move.
                 const before = countClearKicks(beats.slice(points[0].x, last + 1), envelopes);
-                const after = countClearKicks(beats.slice(first, later.points[later.points.length - 1].x + 1), envelopes);
+                const after = countClearKicks(
+                    beats.slice(first, later.points[later.points.length - 1].x + 1), envelopes);
 
-                if (Math.max(before.onBeat + after.offBeat, before.offBeat + after.onBeat) < Math.max(before.onBeat + after.onBeat, before.offBeat + after.offBeat)) {
+                if (Math.max(before.onBeat + after.offBeat, before.offBeat + after.onBeat) <
+                    Math.max(before.onBeat + after.onBeat, before.offBeat + after.offBeat)) {
+
                     continue;
                 }
 
                 const moved = getHalfway(beats.slice(first));
                 const step = (moved[0] - beats[last]) / count;
-                const between = Array.from({ length: count - 1 }, (_, k) => beats[last] + step * (k + 1));
+                const between = Array.from(
+                    { length: count - 1 }, (_, k) => beats[last] + step * (k + 1));
 
                 return beats.slice(0, last + 1).concat(between, moved);
             }
@@ -130,9 +146,9 @@ Continua.AnalysisOffBeats = (() => {
     };
 
     /**
-     * Moves the beats that are on the off-beats onto the kicks: those after a slip of half a beat, and then
-     * all of them, if the kicks are clear half a beat from them.  It's done before the downbeats and
-     * phrases are found, as those go by what's on each beat.
+     * Moves the beats that are on the off-beats onto the kicks: those after a slip of half a beat,
+     * and then all of them, if the kicks are clear half a beat from them.  It's done before the
+     * downbeats and phrases are found, as those go by what's on each beat.
      */
     const moveOffBeatsOntoKicks = (a, envelopes) => {
 

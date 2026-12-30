@@ -5,12 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Continua</title>
     <link rel="icon" type="image/svg+xml" href="~/images/continua-favicon.svg?v=2" />
-    @* URLs start with ~/, as Continua may be served from a folder of another site as well as from its own. *@
+    @* URLs start with ~/, as Continua may be served from a folder of another site as well as from
+       its own. *@
     <link rel="stylesheet" href="~/bundles/continua.css" />
     @* Ren's config: the page's layout is fixed, so Ren leaves Ctrl+S to the browser. *@
-    <script class="js-ren-config" type="application/json">{ "featureFlags": { "saveShortcut": false } }</script>
+    <script class="js-ren-config" type="application/json">
+        { "featureFlags": { "saveShortcut": false } }
+    </script>
 </head>
-<body class="continua-body js-ren-report-context js-ren-report-context--on-page" data-report-name="Continua">
+<body class="continua-body js-ren-report-context js-ren-report-context--on-page"
+    data-report-name="Continua">
     @* The player, the library and the queue are Ren visualisations (see the settings below and
        continua---visualisations.js), each put in its place here. *@
     <div class="ren-web-report-page continua-page">
@@ -25,21 +29,30 @@
         "visualisations": [
             {
                 "visualisationTypeName": "ContinuaNowPlaying",
-                "reportContext": { "reportContextGuid": "report-context-Continua", "reportName": "Continua" },
+                "reportContext": {
+                    "reportContextGuid": "report-context-Continua",
+                    "reportName": "Continua"
+                },
                 "clientSide": true,
                 "targetSelector": ".js-continua-now-playing",
                 "visualisationId": "continua-now-playing"
             },
             {
                 "visualisationTypeName": "ContinuaLibrary",
-                "reportContext": { "reportContextGuid": "report-context-Continua", "reportName": "Continua" },
+                "reportContext": {
+                    "reportContextGuid": "report-context-Continua",
+                    "reportName": "Continua"
+                },
                 "clientSide": true,
                 "targetSelector": ".js-continua-library",
                 "visualisationId": "continua-library"
             },
             {
                 "visualisationTypeName": "ContinuaQueue",
-                "reportContext": { "reportContextGuid": "report-context-Continua", "reportName": "Continua" },
+                "reportContext": {
+                    "reportContextGuid": "report-context-Continua",
+                    "reportName": "Continua"
+                },
                 "clientSide": true,
                 "targetSelector": ".js-continua-queue",
                 "visualisationId": "continua-queue"

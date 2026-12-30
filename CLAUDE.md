@@ -19,7 +19,8 @@ items or an element's few children, and for rest parameters, all outside busy lo
 
 ### Line length
 
-Lines should be at most 100 characters, including their indentation.
+Lines should be at most 100 characters, including their indentation.  The exceptions are
+those that can't sensibly be split, such as an icon's path.
 
 ### Curly braces
 

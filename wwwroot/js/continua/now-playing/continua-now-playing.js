@@ -1,6 +1,7 @@
 /**
- * The player, across the top of the page: the playing track, its buttons (previous, play/pause, next, mix in the next
- * track now), its waveforms, the volume, and the switches for auto-mixing.  Its parts are in the files beside this.
+ * The player, across the top of the page: the playing track, its buttons (previous, play/pause,
+ * next, mix in the next track now), its waveforms, the volume, and the switches for auto-mixing.
+ * Its parts are in the files beside this.
  */
 Continua.NowPlaying = () => {
 
@@ -23,7 +24,8 @@ Continua.NowPlaying = () => {
     const logo = h("div", {
         class: "continua-logo", role: "img", "aria-label": "Continua",
         html: '<img class="continua-logo__rings" src="images/continua-icon.svg" alt="">' +
-            '<svg class="continua-logo__name" aria-hidden="true"><use href="images/continua-logo.svg#continua-name"/></svg>'
+            '<svg class="continua-logo__name" aria-hidden="true"><use ' +
+            'href="images/continua-logo.svg#continua-name"/></svg>'
     });
 
     element.append(
@@ -34,27 +36,53 @@ Continua.NowPlaying = () => {
                 nowPlaying.controls.playButton,
                 iconButton("next", "Next", () => Continua.Player.next()),
                 nowPlaying.controls.mixButton),
-            h("div", { class: "continua-now-playing__track" }, nowPlaying.controls.title, nowPlaying.controls.subtitle, nowPlaying.controls.nextLine),
-            h("div", { class: "continua-now-playing__readouts" }, nowPlaying.controls.time, nowPlaying.controls.tempo),
+            h(
+                "div",
+                { class: "continua-now-playing__track" },
+                nowPlaying.controls.title,
+                nowPlaying.controls.subtitle,
+                nowPlaying.controls.nextLine),
+            h(
+                "div",
+                { class: "continua-now-playing__readouts" },
+                nowPlaying.controls.time,
+                nowPlaying.controls.tempo),
             h("div", { class: "continua-now-playing__settings" },
                 nowPlaying.controls.autoMixButton,
-                iconButton("analysis", "Analysis: see and hear the beats, downbeats and phrases", () => {
+                iconButton(
+                    "analysis",
+                    "Analysis: see and hear the beats, downbeats and phrases",
+                    () => {
 
-                    const state = Continua.Player.getState();
+                        const state = Continua.Player.getState();
 
-                    if (state.current) {
-                        Continua.Requests.continuaAnalysisWindow.notify(state.current.trackId);
-                    }
-                    else {
-                        Ren.PopupErrorMessage("Play a track, or use a track's menu in the library, to see its analysis.", { title: "Analysis" });
-                    }
-                }),
-                iconButton("tests", "Test cases", () => Continua.Requests.continuaTestCasesWindow.notify()),
+                        if (state.current) {
+                            Continua.Requests.continuaAnalysisWindow.notify(state.current.trackId);
+                        }
+                        else {
+                            Ren.PopupErrorMessage(
+                                "Play a track, or use a track's menu in the library, to see its " +
+                                "analysis.",
+                                { title: "Analysis" });
+                        }
+                    }),
+                iconButton(
+                    "tests",
+                    "Test cases",
+                    () => Continua.Requests.continuaTestCasesWindow.notify()),
                 nowPlaying.darkMode.darkModeControl,
                 h("span", { class: "continua-volume-icon", html: icon("volume") }),
                 nowPlaying.controls.volume)),
-        h("div", { class: "continua-waveform" }, nowPlaying.waveforms.overview, nowPlaying.waveforms.overviewLines.element),
-        h("div", { class: "continua-waveform" }, nowPlaying.waveforms.detail, nowPlaying.waveforms.detailLines.element),
+        h(
+            "div",
+            { class: "continua-waveform" },
+            nowPlaying.waveforms.overview,
+            nowPlaying.waveforms.overviewLines.element),
+        h(
+            "div",
+            { class: "continua-waveform" },
+            nowPlaying.waveforms.detail,
+            nowPlaying.waveforms.detailLines.element),
         nowPlaying.resizing.resizeHandle);
 
     // Redrawn every frame while playing, and a few times a second otherwise.
@@ -80,7 +108,11 @@ Continua.NowPlaying = () => {
 
     requestAnimationFrame(frame);
 
-    Continua.Events.continuaPlayerChanged.handle(() => { nowPlaying.controls.update(); nowPlaying.waveforms.draw(); });
+    Continua.Events.continuaPlayerChanged.handle(() => {
+
+        nowPlaying.controls.update();
+        nowPlaying.waveforms.draw();
+    });
     Continua.Events.continuaTrackAnalysed.handle(() => nowPlaying.waveforms.draw());
     Continua.Events.continuaWaveformHeightChanged.handle(() => nowPlaying.waveforms.draw());
     // The waveforms are redrawn in the new colours.
@@ -91,8 +123,18 @@ Continua.NowPlaying = () => {
         const state = Continua.Player.getState();
 
         return [
-            { text: "Click on the beats", id: "continua-clicks", ticked: () => state.isClicking, action: () => Continua.Player.setIsClicking(!state.isClicking) },
-            { text: "Return to each track's own tempo after mixing", id: "continua-return-tempo", ticked: () => state.returnToOwnTempo, action: () => Continua.Player.setReturnToOwnTempo(!state.returnToOwnTempo) }
+            {
+                text: "Click on the beats",
+                id: "continua-clicks",
+                ticked: () => state.isClicking,
+                action: () => Continua.Player.setIsClicking(!state.isClicking)
+            },
+            {
+                text: "Return to each track's own tempo after mixing",
+                id: "continua-return-tempo",
+                ticked: () => state.returnToOwnTempo,
+                action: () => Continua.Player.setReturnToOwnTempo(!state.returnToOwnTempo)
+            }
         ];
     });
 
@@ -101,4 +143,5 @@ Continua.NowPlaying = () => {
     return { element };
 };
 
-Continua.Visualisations.register("ContinuaNowPlaying", "ren-continua-now-playing", Continua.NowPlaying);
+Continua.Visualisations.register(
+    "ContinuaNowPlaying", "ren-continua-now-playing", Continua.NowPlaying);

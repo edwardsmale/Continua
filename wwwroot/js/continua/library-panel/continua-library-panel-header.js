@@ -27,23 +27,40 @@ Continua.LibraryPanelHeader = (library) => {
             heading.textContent = playlist ? playlist.name : "";
 
             listActions.append(
-                iconButton("edit", "Rename this playlist", () => library.playlists.renamePlaylist(library.source)),
-                iconButton("clear", "Delete this playlist", () => library.playlists.deletePlaylist(library.source)));
+                iconButton(
+                    "edit",
+                    "Rename this playlist",
+                    () => library.playlists.renamePlaylist(library.source)),
+                iconButton(
+                    "clear",
+                    "Delete this playlist",
+                    () => library.playlists.deletePlaylist(library.source)));
         }
 
         listActions.prepend(
-            h("button", { type: "button", class: "continua-button", html: icon("play") + "<span>Play all</span>", onClick: () => Continua.Player.playAll(ids()) }),
             h("button", {
-                type: "button", class: "continua-button", html: icon("shuffle") + "<span>Shuffle</span>",
-                title: "Play these in a random order that mixes well: each track's tempo near the last's",
+                type: "button",
+                class: "continua-button",
+                html: icon("play") + "<span>Play all</span>",
+                onClick: () => Continua.Player.playAll(ids())
+            }),
+            h("button", {
+                type: "button",
+                class: "continua-button",
+                html: icon("shuffle") + "<span>Shuffle</span>",
+                title: "Play these in a random order that mixes well: each track's tempo near " +
+                    "the last's",
                 onClick: () => Continua.Player.playAll(Continua.Player.shuffleForMixing(ids()))
             }),
             h("button", {
-                type: "button", class: "continua-button", html: icon("queueEnd") + "<span>Queue all</span>",
+                type: "button",
+                class: "continua-button",
+                html: icon("queueEnd") + "<span>Queue all</span>",
                 onClick: () => Continua.Player.addToQueue(ids())
             }));
 
-        count.textContent = library.rows.length + (library.rows.length === 1 ? " track" : " tracks");
+        count.textContent = library.rows.length +
+            (library.rows.length === 1 ? " track" : " tracks");
     };
 
     return {

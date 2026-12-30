@@ -1,6 +1,6 @@
 /**
- * The next stages of BeatDetector: puts right the beaty bits that are on the off-beats, and extends each back and
- * forward along the low-frequency peaks.
+ * The next stages of BeatDetector: puts right the beaty bits that are on the off-beats, and extends
+ * each back and forward along the low-frequency peaks.
  */
 Continua.AnalysisBeatyBitsExtending = (() => {
 
@@ -22,12 +22,14 @@ Continua.AnalysisBeatyBitsExtending = (() => {
             for (let j = 0; j < bit.beats.length - 1; j++) {
 
                 onBeatScore += getMax(a.fft.lfScores, bit.beats[j] - 1, 3);
-                offBeatScore += getMax(a.fft.lfScores, bit.beats[j] + bit.beatLengths[j] * 0.5 - 3, 7);
+                offBeatScore += getMax(
+                    a.fft.lfScores, bit.beats[j] + bit.beatLengths[j] * 0.5 - 3, 7);
             }
 
             if (Math.abs(offBeatScore - onBeatScore) < onBeatScore * 0.005) {
 
-                a.warnings.push("Not sure about the off-beats at " + toSeconds(bit.beats[0]).toFixed(1) + " s");
+                a.warnings.push("Not sure about the off-beats at " +
+                    toSeconds(bit.beats[0]).toFixed(1) + " s");
                 continue;
             }
 
@@ -109,7 +111,8 @@ Continua.AnalysisBeatyBitsExtending = (() => {
 
             if (i === 0 && bit.beats[0] < length * 4 && bit.beatLengths.length) {
 
-                const hasBeatScore = Continua.AnalysisBeatScores.getHasBeatScore(a, Continua.AnalysisPosBpm.create(bit.beatLengths[0], bit.beats[0]), 32);
+                const hasBeatScore = Continua.AnalysisBeatScores.getHasBeatScore(
+                    a, Continua.AnalysisPosBpm.create(bit.beatLengths[0], bit.beats[0]), 32);
 
                 if (hasBeatScore >= 14000) assumeFirstBeatIsDownBeat = true;
             }
@@ -121,7 +124,8 @@ Continua.AnalysisBeatyBitsExtending = (() => {
 
                 for (let j = 0; j < bit.beats.length - 4; j++) {
 
-                    const phraseScore = Continua.AnalysisPhraseScores.getDownPhraseScore(a, bit.beats[j], bit.beatLengths[j], 1);
+                    const phraseScore = Continua.AnalysisPhraseScores.getDownPhraseScore(
+                        a, bit.beats[j], bit.beatLengths[j], 1);
                     const vlf = getMax(a.fft.vlfScores, bit.beats[j] - 5, 11);
                     const score = phraseScore * vlf;
 
@@ -161,7 +165,9 @@ Continua.AnalysisBeatyBitsExtending = (() => {
             let posMax = pos;
             let beatLength = Continua.AnalysisLocalBeatLengths.beatLengthAt(a, pos);
 
-            const stop = i === a.beatyBits.length - 1 ? a.trackLength : startOfNextBeatyBit - beatLength * 0.5;
+            const stop = i === a.beatyBits.length - 1
+                ? a.trackLength
+                : startOfNextBeatyBit - beatLength * 0.5;
 
             while (true) {
 

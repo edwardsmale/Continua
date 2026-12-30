@@ -1,9 +1,10 @@
 /**
- * A deck: a track playing, its decoded audio played from an offset at a rate, through a low-shelf EQ, a high-pass filter
- * and a gain.
+ * A deck: a track playing, its decoded audio played from an offset at a rate, through a low-shelf
+ * EQ, a high-pass filter and a gain.
  *
- * It keeps the rate's schedule, so it can say where in the track it will be at any moment, and when it will reach any
- * point in it: everything is scheduled on the audio clock, so the beats of two decks line up to the sample.
+ * It keeps the rate's schedule, so it can say where in the track it will be at any moment, and when
+ * it will reach any point in it: everything is scheduled on the audio clock, so the beats of two
+ * decks line up to the sample.
  */
 Continua.Deck = (() => {
 
@@ -12,8 +13,8 @@ Continua.Deck = (() => {
     // The high-pass filter's frequency (Hz) while it's not in use: too low to hear.
     const HIGH_PASS_OFF = 10;
 
-    // The rate's schedule is a list of segments: each from the time t0, at the position p0, to the time t1, its rate
-    // changing steadily from r0 to r1.
+    // The rate's schedule is a list of segments: each from the time t0, at the position p0, to the
+    // time t1, its rate changing steadily from r0 to r1.
     const isSteady = (segment) => segment.t1 === Infinity || segment.r1 === segment.r0;
 
     const positionIn = (segment, t) => {
@@ -132,7 +133,9 @@ Continua.Deck = (() => {
         /**
          * Gets where in the track (seconds) the deck is, or will be, at the audio clock's time t.
          */
-        const positionAt = (t) => segments.length === 0 ? 0 : positionIn(segmentAt(t), Math.min(t, deck.stopTime));
+        const positionAt = (t) => segments.length === 0
+            ? 0
+            : positionIn(segmentAt(t), Math.min(t, deck.stopTime));
 
         /**
          * Gets the deck's rate at the audio clock's time t.
@@ -148,7 +151,9 @@ Continua.Deck = (() => {
             for (let i = 0; i < segments.length; i++) {
 
                 const segment = segments[i];
-                const endPosition = segment.t1 === Infinity ? Infinity : positionIn(segment, segment.t1);
+                const endPosition = segment.t1 === Infinity
+                    ? Infinity
+                    : positionIn(segment, segment.t1);
 
                 if (position > endPosition && i < segments.length - 1) continue;
 
@@ -194,7 +199,8 @@ Continua.Deck = (() => {
             const param = deck.source.playbackRate;
 
             cutSegments(from);
-            segments.push(ramp, { t0: to, p0: positionIn(ramp, to), r0: rate, t1: Infinity, r1: rate });
+            segments.push(
+                ramp, { t0: to, p0: positionIn(ramp, to), r0: rate, t1: Infinity, r1: rate });
 
             param.cancelScheduledValues(from);
             param.setValueAtTime(startRate, from);
@@ -202,8 +208,8 @@ Continua.Deck = (() => {
         };
 
         /**
-         * Plays at each step's rate from its time until the next step's (and the last's from then on),
-         * replacing any change after the first.
+         * Plays at each step's rate from its time until the next step's (and the last's from then
+         * on), replacing any change after the first.
          */
         const setRates = (steps) => {
 
@@ -218,7 +224,8 @@ Continua.Deck = (() => {
 
                 const until = i + 1 < steps.length ? steps[i + 1].t : Infinity;
 
-                segments.push({ t0: step.t, p0: position, r0: step.rate, t1: until, r1: step.rate });
+                segments.push(
+                    { t0: step.t, p0: position, r0: step.rate, t1: until, r1: step.rate });
                 param.setValueAtTime(step.rate, step.t);
 
                 if (until !== Infinity) position += step.rate * (until - step.t);
@@ -259,7 +266,8 @@ Continua.Deck = (() => {
 
             if (!beats?.length) return null;
 
-            const index = Math.min(beats.length - 2, Math.max(1, beatIndexAtPosition(positionAt(t))));
+            const index = Math.min(
+                beats.length - 2, Math.max(1, beatIndexAtPosition(positionAt(t))));
             const from = Math.max(0, index - 8);
             const to = Math.min(beats.length - 1, index + 8);
             const beatLength = (beats[to] - beats[from]) / (to - from);

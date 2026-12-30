@@ -1,7 +1,9 @@
 /**
- * Schedules a beatmix's fades, filters and cuts on the audio clock, in each style (see Continua.PlayerMixStyles).
+ * Schedules a beatmix's fades, filters and cuts on the audio clock, in each style (see
+ * Continua.PlayerMixStyles).
  *
- * Each is given the two decks; the transition; and timeAt, which gets the time of a beat of the mix.
+ * Each is given the two decks; the transition; and timeAt, which gets the time of a beat of the
+ * mix.
  */
 Continua.PlayerMixing = (() => {
 
@@ -123,7 +125,8 @@ Continua.PlayerMixing = (() => {
 
     const STYLES = { blend, filter, stabs, cuts };
 
-    const schedule = (outgoing, deck, transition, timeAt) => STYLES[transition.style](outgoing, deck, transition, timeAt);
+    const schedule = (outgoing, deck, transition, timeAt) =>
+        STYLES[transition.style](outgoing, deck, transition, timeAt);
 
     return { fadeCurve, schedule };
 })();

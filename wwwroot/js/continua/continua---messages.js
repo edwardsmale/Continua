@@ -1,18 +1,19 @@
 /**
  * Continua.Events and Continua.Requests, its messages on Ren's message bus.
  *
- * The parts of the page tell each other what's happened with events, and ask for windows with requests, so that they
- * needn't know of each other.  What needs an answer, or to be done in order, is called directly.
+ * The parts of the page tell each other what's happened with events, and ask for windows with
+ * requests, so that they needn't know of each other.  What needs an answer, or to be done in order,
+ * is called directly.
  */
 Continua.Messages = (() => {
 
     "use strict";
 
-    // The tracks or folders have changed; the music folders have been read; a track has been analysed (or its analysis corrected);
-    // the background analysis has moved on, as its status says; the queue has changed; the
-    // playlists have changed; the player has started, stopped, paused or begun a mix; the test
-    // cases have changed; a test case has been run, or is waiting to be; the waveforms are to be drawn taller or
-    // shorter; dark mode has been turned on or off.
+    // The tracks or folders have changed; the music folders have been read; a track has been
+    // analysed (or its analysis corrected); the background analysis has moved on, as its status
+    // says; the queue has changed; the playlists have changed; the player has started, stopped,
+    // paused or begun a mix; the test cases have changed; a test case has been run, or is waiting
+    // to be; the waveforms are to be drawn taller or shorter; dark mode has been turned on or off.
     const EVENTS = {
         continuaLibraryChanged: Ren.MessageBus.createMessageType([]),
         continuaFoldersRead: Ren.MessageBus.createMessageType([]),

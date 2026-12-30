@@ -1,6 +1,7 @@
 /**
- * The Test cases window: the tracks whose analyses have been checked, run against the analysis as it is now, to see what it
- * gets right, and exported or imported as a file.  Its parts are in the files beside this.
+ * The Test cases window: the tracks whose analyses have been checked, run against the analysis as
+ * it is now, to see what it gets right, and exported or imported as a file.  Its parts are in the
+ * files beside this.
  */
 Continua.TestCasesWindow = (() => {
 
