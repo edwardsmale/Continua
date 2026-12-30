@@ -39,8 +39,10 @@ Continua.PlayerTransitions = (() => {
         // Beat by beat, its beats on the outgoing track's, or else at the planned rate.
         if (locked) {
 
-            deck.start(start, locked.offset, locked.steps[0].rate);
-            deck.setRates(
+            deck.start(
+                start,
+                locked.offset,
+                locked.steps[0].rate,
                 locked.steps.concat({ t: end, rate: locked.steps[locked.steps.length - 1].rate }));
         }
         else {

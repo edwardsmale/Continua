@@ -1049,6 +1049,11 @@ html:has(> .continua-body) {
   display: none;
 }
 
+/* Hidden, or without room. */
+.continua-mixer-window--hidden .ren-visualisation__convert-to-popup-button {
+  display: none;
+}
+
 /* Ren's button to pop it out, in the colour of the panel's labels. */
 .ren-report-popup-window--popped-in:has(.continua-mixer)
     .ren-visualisation__convert-to-popup-button {
@@ -1221,6 +1226,18 @@ html:has(> .continua-body) {
 
 .continua-analysis__shift-label {
   margin-right: 0.15rem;
+}
+
+/* As wide whatever its digits, so that the button after it stays put. */
+.continua-analysis__tempo {
+  min-width: 3.2rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.continua-analysis__even-out {
+  padding: 0.1rem 0.4rem;
+  border: none;
 }
 
 /* ---- Test cases window ---- */

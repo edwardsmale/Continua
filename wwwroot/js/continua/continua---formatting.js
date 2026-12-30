@@ -9,7 +9,8 @@ Continua.Formatting = (() => {
 
         if (seconds === null || seconds === undefined || !isFinite(seconds)) return "";
 
-        seconds = Math.max(0, seconds);
+        // Before the track's start.
+        if (seconds < 0) return "-" + formatTime(-seconds);
 
         const minutes = Math.floor(seconds / 60);
         const remainder = Math.floor(seconds % 60);

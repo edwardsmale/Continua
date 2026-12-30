@@ -76,16 +76,16 @@ Continua.Deck = (() => {
 
         /**
          * Starts the track at the given time, from the given offset (seconds into it), at the
-         * given rate.
+         * given rate, or by steps of it (see setRates).  An offset before the track's start is
+         * silent until it gets there.
          */
-        const start = (when, offset, rate) => {
+        const start = (when, offset, rate, steps = null) => {
 
             const source = context.createBufferSource();
 
             source.buffer = buffer;
             source.playbackRate.setValueAtTime(rate, 0);
             source.connect(eq);
-            source.start(when, Math.max(0, offset));
             source.onended = () => {
 
                 if (deck.source === source) Continua.PlayerDecks.deckEnded(deck);
@@ -95,6 +95,10 @@ Continua.Deck = (() => {
             deck.source = source;
             deck.stopTime = Infinity;
             deck.clickedUpTo = deck.analysis ? beatIndexAtPosition(offset) - 1 : -1;
+
+            if (steps) setRates(steps);
+
+            source.start(offset < 0 ? timeAtPosition(0) : when, Math.max(0, offset));
         };
 
         const stop = (when) => {
@@ -248,10 +252,9 @@ Continua.Deck = (() => {
          */
         const holdRate = (from) => rampRate(from, from + 0.001, rateAt(from));
 
-        // The index of the first beat at or after the position.
-        const beatIndexAtPosition = (position) => {
+        // The index of the first beat at or after the position, of the track's, or of others.
+        const beatIndexAtPosition = (position, beats = deck.analysis?.beats || []) => {
 
-            const beats = deck.analysis?.beats || [];
             let low = 0;
             let high = beats.length;
 

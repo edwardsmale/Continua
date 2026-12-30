@@ -47,9 +47,10 @@ Continua.TestComparison = (() => {
     /**
      * Checks a mix point an analysis found.  A track has several places it can be mixed at, so one
      * that differs from the test case's is still valid if, by the test case's own beats and phrases
-     * (not the analysis's, which may be wrong), it starts on a phrase start, lasts a phrase or more
-     * within the track, and is in a sensible part of it: a mix-in ends within the first 48 bars,
-     * and a mix-out starts in the second half, after the mix-in has ended.
+     * (not the analysis's, which may be wrong), it starts on a phrase start, lasts a phrase or
+     * more, at least half of it within the track, and is in a sensible part of it: a mix-in ends
+     * within the first 48 bars, and a mix-out starts in the second half, after the mix-in has
+     * ended.
      *
      * @param {string} key - "mixIn" or "mixOut".
      * @returns {string|null} "same" as the test case's, "valid" though it differs, or null if it's
@@ -66,14 +67,25 @@ Continua.TestComparison = (() => {
 
         if (isNear(expected[key].time)) return "same";
 
-        const start = expected.phraseStarts.find(index => expected.beats[index] !== undefined &&
-            isNear(expected.beats[index]));
+        // A mix-in may start before the track does, so on the phrases there'd be there.
+        const first = expected.phraseStarts[0] ?? 0;
+        const phraseStarts = key === "mixIn"
+            ? [first - 48, first - 32, first - 16].concat(expected.phraseStarts)
+            : expected.phraseStarts;
+        const start = phraseStarts.find(index => index < expected.beats.length &&
+            isNear(Continua.Downbeats.getBeatTime(expected, index)));
 
         if (start === undefined) return null;
 
         const end = start + point.beats;
 
-        if (point.beats < SHORTEST_MIX || end > expected.beats.length) return null;
+        const half = point.beats / 2;
+
+        if (point.beats < SHORTEST_MIX || start + half < 0 ||
+            end - half > expected.beats.length) {
+
+            return null;
+        }
 
         const isWellPlaced = key === "mixIn"
             ? end <= LATEST_MIX_IN_END

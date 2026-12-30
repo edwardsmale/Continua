@@ -72,7 +72,7 @@ Continua.Waveform = (() => {
             if (!point) return;
 
             const start = point.time;
-            const stop = beatAt(point.beatIndex + point.beats);
+            const stop = Continua.Downbeats.getBeatTime(analysis, point.beatIndex + point.beats);
 
             context.fillStyle = colour;
             context.fillRect(x(start), top, x(stop) - x(start), height);

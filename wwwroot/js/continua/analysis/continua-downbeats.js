@@ -34,7 +34,9 @@ Continua.Downbeats = (() => {
 
     const getTimes = (analysis) => getIndexes(analysis).map(index => analysis.beats[index]);
 
-    // Gives an analysis its downbeats, as a list only if they're not simply every fourth beat.
+    /**
+     * Gives an analysis its downbeats, as a list only if they're not simply every fourth beat.
+     */
     const setIndexes = (analysis, indexes) => {
 
         const isRegular = indexes.every((index, i) => index === indexes[0] + i * BAR);
@@ -75,15 +77,39 @@ Continua.Downbeats = (() => {
         return kept.concat(moved, everyBarFrom(moved[moved.length - 1] + BAR, count));
     };
 
+    /**
+     * Gets when a beat is, by its index, which may be before the track's first beat or after its
+     * last, as if they went on.
+     */
+    const getBeatTime = (analysis, index) =>
+        Continua.PlayerBeatLock.beatPosition(analysis.beats, index);
+
+    /**
+     * Moves a mix point ("mixIn" or "mixOut") to a beat.  A mix-in can start before the track does,
+     * and a mix-out end after it, by up to half its length, as that's when the other track is still
+     * at full.  One moved further is brought back by whole bars.
+     */
     const movePoint = (analysis, key, index) => {
 
         const point = analysis[key];
 
         if (!point) return;
 
-        const beatIndex = Math.max(0, Math.min(analysis.beats.length - 1, index));
+        const count = analysis.beats.length;
+        const half = Math.floor(point.beats / 2);
+        const lowest = key === "mixIn" ? -half : 0;
+        const highest = key === "mixOut" ? count - half : count - 1;
+        let beatIndex = index;
 
-        analysis[key] = { ...point, beatIndex, time: analysis.beats[beatIndex] };
+        while (beatIndex > highest) {
+            beatIndex -= BAR;
+        }
+
+        while (beatIndex < lowest) {
+            beatIndex += BAR;
+        }
+
+        analysis[key] = { ...point, beatIndex, time: getBeatTime(analysis, beatIndex) };
     };
 
     /**
@@ -203,6 +229,9 @@ Continua.Downbeats = (() => {
     return {
         getIndexes,
         getTimes,
+        setIndexes,
+        getBeatTime,
+        movePoint,
         moveByBars,
         shiftAll,
         shiftDownbeatsFrom,

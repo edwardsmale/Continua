@@ -30,7 +30,9 @@ Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  N
   There's a slider for the limiter as well: the further up, the more it evens out the loud and quiet parts.
   Double-click one to put it back.
 - **Corrections**: in the Analysis window, hear a track's beats as clicks over it, and move its downbeats, phrases and
-  mix points if they're wrong.
+  mix points if they're wrong.  Where the beats drift from the music, move those from the cursor on, or select a section
+  to change its tempo or even out its beats.  The beats can be made to start or end sooner or later too, and a
+  mix-in can start before its track does, or a mix-out end after it.
 - **Export and import**: move a library, with its playlists, analyses and test cases, to another browser or computer.
 
 It reads MP3, M4A, AAC, FLAC, WAV, Ogg, Opus, WebM and AIFF files, where the browser can play them.

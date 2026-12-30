@@ -14,9 +14,37 @@ Continua.AnalysisWindowWaveform = (view) => {
         "canvas",
         {
             class: "continua-analysis__canvas",
-            title: "Scroll to zoom, drag to move, click to put the cursor"
+            title: "Scroll to zoom, drag to move, click to put the cursor, Shift+click to select " +
+                "from the cursor to there"
         });
     const canvasLines = Continua.WaveformLines.createLineLayer();
+
+    // The space shown before the track's start and after its end, or beyond a mix that starts or
+    // ends further out, in seconds.
+    const PADDING = 4;
+
+    const getLimits = () => {
+
+        const { mixIn, mixOut, duration } = view.working;
+        const mixEnd = mixOut
+            ? Continua.Downbeats.getBeatTime(view.working, mixOut.beatIndex + mixOut.beats)
+            : 0;
+
+        return {
+            first: Math.min(0, mixIn?.time ?? 0) - PADDING,
+            last: Math.max(duration, mixEnd) + PADDING
+        };
+    };
+
+    // Shows a span of time, from a time, or as near to that as the limits allow.
+    const setView = (from, span) => {
+
+        const { first, last } = getLimits();
+        const shown = Math.min(span, last - first);
+
+        view.from = Math.max(first, Math.min(last - shown, from));
+        view.to = view.from + shown;
+    };
 
     const draw = () => {
 
@@ -36,6 +64,30 @@ Continua.AnalysisWindowWaveform = (view) => {
                 lane: { top: 0, height },
                 labels: true
             })]);
+
+        // What's beyond the track.
+        const toX = (time) => (time - view.from) * width / (view.to - view.from);
+
+        context.fillStyle = "rgba(128, 134, 150, 0.22)";
+        context.fillRect(0, 0, Math.max(0, toX(0)), height);
+        context.fillRect(
+            toX(view.working.duration),
+            0,
+            Math.max(0, width - toX(view.working.duration)),
+            height);
+
+        // The section selected.
+        if (view.sectionEnd !== null) {
+
+            context.fillStyle = "rgba(61, 99, 221, 0.25)";
+            context.fillRect(
+                toX(view.cursor),
+                0,
+                toX(view.sectionEnd) - toX(view.cursor),
+                height);
+        }
+
+        view.corrections?.showSection();
 
         const beats = view.working.beats;
 
@@ -82,12 +134,9 @@ Continua.AnalysisWindowWaveform = (view) => {
             const rect = canvas.getBoundingClientRect();
             const at = view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from);
             const factor = event.deltaY > 0 ? 1.25 : 0.8;
-            const span =
-                Math.max(1, Math.min(view.working.duration, (view.to - view.from) * factor));
+            const span = Math.max(1, (view.to - view.from) * factor);
 
-            view.from = Math.max(0, at - (at - view.from) * span / (view.to - view.from));
-            view.to = Math.min(view.working.duration, view.from + span);
-            view.from = Math.max(0, view.to - span);
+            setView(at - (at - view.from) * span / (view.to - view.from), span);
             draw();
         },
         { passive: false });
@@ -124,10 +173,7 @@ Continua.AnalysisWindowWaveform = (view) => {
 
         if (drag.moved) {
 
-            const span = drag.to - drag.from;
-
-            view.from = Math.max(0, Math.min(view.working.duration - span, drag.from + shift));
-            view.to = view.from + span;
+            setView(drag.from + shift, drag.to - drag.from);
             draw();
         }
     });
@@ -138,14 +184,25 @@ Continua.AnalysisWindowWaveform = (view) => {
 
             const rect = canvas.getBoundingClientRect();
 
-            view.cursor = toDownbeat(
-                view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from),
-                3 * (view.to - view.from) / rect.width);
+            const time = Math.max(
+                0,
+                Math.min(
+                    view.working.duration,
+                    view.from + (event.clientX - rect.left) / rect.width * (view.to - view.from)));
 
             // Even one that puts it where it was: what's before it now is left alone.
             view.fromCursor = null;
 
-            if (view.playback.isThisTrackPlaying()) Continua.Player.seek(view.cursor);
+            if (event.shiftKey) {
+                view.corrections.selectTo(time);
+            }
+            else {
+
+                view.cursor = toDownbeat(time, 3 * (view.to - view.from) / rect.width);
+                view.sectionEnd = null;
+
+                if (view.playback.isThisTrackPlaying()) Continua.Player.seek(view.cursor);
+            }
 
             draw();
         }
@@ -169,10 +226,7 @@ Continua.AnalysisWindowWaveform = (view) => {
 
             if (position > view.to - span * 0.1 || position < view.from) {
 
-                view.from = Math.max(
-                    0,
-                    Math.min(view.working.duration - span, position - span * 0.1));
-                view.to = view.from + span;
+                setView(position - span * 0.1, span);
             }
 
             draw();
@@ -181,6 +235,7 @@ Continua.AnalysisWindowWaveform = (view) => {
         requestAnimationFrame(follow);
     };
 
+    setView(-PADDING, view.to - view.from);
     requestAnimationFrame(() => { draw(); follow(); });
 
     new ResizeObserver(() => draw()).observe(canvas);

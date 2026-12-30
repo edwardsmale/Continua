@@ -54,7 +54,7 @@ Continua.PlayerClicks = (() => {
 
         let index = Math.max(
             deck.clickedUpTo + 1,
-            deck.beatIndexAtPosition(deck.positionAt(now())));
+            deck.beatIndexAtPosition(deck.positionAt(now()), analysis.beats));
 
         for (; index < analysis.beats.length; index++) {
 
@@ -94,8 +94,12 @@ Continua.PlayerClicks = (() => {
 
             deck.clickSources = [];
 
-            if (shownAnalysis(deck)) {
-                deck.clickedUpTo = deck.beatIndexAtPosition(deck.positionAt(now())) - 1;
+            const analysis = shownAnalysis(deck);
+
+            if (analysis) {
+
+                deck.clickedUpTo =
+                    deck.beatIndexAtPosition(deck.positionAt(now()), analysis.beats) - 1;
             }
         }
     };

@@ -67,8 +67,10 @@ Continua.AnalysisWindow = (() => {
             isChanged: false,
             // The times the waveform shows.
             from: 0,
-            to: Math.min(working.duration, 30),
-            cursor: working.mixIn?.time ?? 0,
+            to: 30,
+            cursor: Math.max(0, working.mixIn?.time ?? 0),
+            // Where the section from the cursor ends, or null if it's the end of the track.
+            sectionEnd: null,
             // The moves being made from the cursor, by pressing the same control several times (see
             // shiftFromCursor), or null.
             fromCursor: null
@@ -97,7 +99,7 @@ Continua.AnalysisWindow = (() => {
             "Analysis: " + (track.title || "Untitled"),
             {
                 width: 1100,
-                height: 430,
+                height: 480,
                 centred: true,
                 popupReuseId: "continua-analysis",
                 // Escape mustn't lose corrections that haven't been saved.

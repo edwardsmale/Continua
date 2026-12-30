@@ -40,6 +40,11 @@ Continua.Mixer = () => {
 
         slot.classList.toggle("continua-now-playing__mixer--hidden", isHidden || !isPoppedIn);
 
+        // Ren's hiding of the window leaves its arrow in sight.
+        panel.element.closest(".ren-report-popup-window").classList.toggle(
+            "continua-mixer-window--hidden",
+            isPoppedIn && !slot.offsetWidth);
+
         if (isPoppedIn) {
 
             const rect = slot.getBoundingClientRect();

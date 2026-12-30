@@ -75,6 +75,9 @@ Continua.PlayerMixLengths = (() => {
         return starts.length ? starts[starts.length - 1] : null;
     };
 
+    // The beats of a mix-in, in whole bars, that are before its track starts.
+    const getSilentBeats = (mixIn) => Math.max(0, Math.ceil(-mixIn.beatIndex / 4) * 4);
+
     /**
      * Gets the spans two tracks could be mixed over, the best first: each has its beats (the
      * outgoing track's), and the beat indexes and times (seconds into each track) that it starts at
@@ -147,8 +150,14 @@ Continua.PlayerMixLengths = (() => {
             if (outIndex !== null && inIndex !== null) add(beats, outIndex, inIndex);
         }
 
-        // With nowhere regular, as short as can be.
-        if (usual >= 8) add(Math.min(usual, PHRASE), outStart, inStart);
+        // With nowhere regular, as short as can be, from when the incoming track's playing.
+        if (usual >= 8) {
+
+            const beats = Math.min(usual, PHRASE);
+            const late = Math.min(getSilentBeats(mixIn) * multiple, usual - beats);
+
+            add(beats, outStart + late, inStart + late / multiple);
+        }
 
         return spans;
     };
@@ -168,7 +177,12 @@ Continua.PlayerMixLengths = (() => {
         const isUsualRegular = isRegular(outgoing, outIndex, usual) &&
             isRegular(incoming, mixIn.beatIndex, usual / multiple);
 
-        return { beats: isUsualRegular ? usual : Math.min(usual, PHRASE), inTime: mixIn.time };
+        if (isUsualRegular) return { beats: usual, inTime: mixIn.time };
+
+        return {
+            beats: Math.min(usual, PHRASE),
+            inTime: beatPosition(incoming.beats, mixIn.beatIndex + getSilentBeats(mixIn))
+        };
     };
 
     return { MAX_BEATS, isRegular, getSpans, getSpanFrom };

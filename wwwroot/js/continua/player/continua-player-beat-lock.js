@@ -33,16 +33,20 @@ Continua.PlayerBeatLock = (() => {
             : beats[below] + (index - below) * (beats[below + 1] - beats[below]);
     };
 
-    // The beat index (fractional) of a position in the track, between the beats either side.
+    // The beat index (fractional) of a position in the track, between the beats either side, or
+    // beyond the track's beats as beatPosition has them.
     const beatIndexOf = (beats, position) => {
 
         let low = 0;
         let high = beats.length - 1;
 
-        if (position <= beats[0]) return (position - beats[0]) / (beats[1] - beats[0]);
+        if (position <= beats[0]) {
+            return (position - beats[0]) / (beats[0] - beatPosition(beats, -1));
+        }
 
         if (position >= beats[high]) {
-            return high + (position - beats[high]) / (beats[high] - beats[high - 1]);
+            return high +
+                (position - beats[high]) / (beatPosition(beats, high + 1) - beats[high]);
         }
 
         while (high - low > 1) {
