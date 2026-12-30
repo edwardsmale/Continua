@@ -67,7 +67,9 @@ Continua.AnalysisInitialBpm = (() => {
 
                 const beatLength = getBeatLength(bpm);
 
-                if (pos < beatLength * MIX_BEATS || pos + beatLength * MIX_BEATS >= a.trackLength) continue;
+                if (pos < beatLength * MIX_BEATS || pos + beatLength * MIX_BEATS >= a.trackLength) {
+                    continue;
+                }
 
                 let score = -Number.MAX_VALUE;
 
@@ -151,13 +153,21 @@ Continua.AnalysisInitialBpm = (() => {
             bpm = doubleBpm;
         }
 
-        if (bpm > MAX_LIKELY_BPM) bpm /= 2;
-        else if (bpm < MIN_LIKELY_BPM) bpm *= 2;
+        if (bpm > MAX_LIKELY_BPM) {
+            bpm /= 2;
+        }
+        else if (bpm < MIN_LIKELY_BPM) {
+            bpm *= 2;
+        }
 
         if (desiredBpm) {
 
-            if (Math.abs(bpm * 2 - desiredBpm) < Math.abs(bpm - desiredBpm)) bpm *= 2;
-            else if (Math.abs(bpm / 2 - desiredBpm) < Math.abs(bpm - desiredBpm)) bpm /= 2;
+            if (Math.abs(bpm * 2 - desiredBpm) < Math.abs(bpm - desiredBpm)) {
+                bpm *= 2;
+            }
+            else if (Math.abs(bpm / 2 - desiredBpm) < Math.abs(bpm - desiredBpm)) {
+                bpm /= 2;
+            }
         }
 
         a.initialBpm = bpm;

@@ -43,8 +43,12 @@ Continua.LibraryDuplicates = (() => {
 
             const key = getKey(track);
 
-            if (groups.has(key)) groups.get(key).push(track);
-            else groups.set(key, [track]);
+            if (groups.has(key)) {
+                groups.get(key).push(track);
+            }
+            else {
+                groups.set(key, [track]);
+            }
         }
 
         return groups;
@@ -64,8 +68,12 @@ Continua.LibraryDuplicates = (() => {
 
                 const key = getKey(track);
 
-                if (groups.has(key)) groups.get(key).push(track);
-                else groups.set(key, [track]);
+                if (groups.has(key)) {
+                    groups.get(key).push(track);
+                }
+                else {
+                    groups.set(key, [track]);
+                }
             }
         };
     };
@@ -193,8 +201,12 @@ Continua.LibraryDuplicates = (() => {
 
             const kept = keptTracks.find(other => hasSameDuration(other, track));
 
-            if (kept) duplicates.push({ track, kept });
-            else keptTracks.push(track);
+            if (kept) {
+                duplicates.push({ track, kept });
+            }
+            else {
+                keptTracks.push(track);
+            }
         }
 
         return duplicates;
@@ -225,7 +237,9 @@ Continua.LibraryDuplicates = (() => {
     const takeOutDuplicates = async () => {
 
         // One that's in the library already, such as when a folder has been read twice, isn't new.
-        for (const id of Array.from(held.keys())) if (Contents.tracks.has(id)) held.delete(id);
+        for (const id of Array.from(held.keys())) {
+            if (Contents.tracks.has(id)) held.delete(id);
+        }
 
         const heldTracks = Array.from(held.values(), ({ track }) => track);
         const groups = Array.from(groupByKey(Array.from(Contents.tracks.values()).concat(heldTracks)).values()).filter(({ length }) => length > 1);
@@ -236,9 +250,13 @@ Continua.LibraryDuplicates = (() => {
 
         for (const tracks of groups) {
 
-            for (const track of tracks) if (await measureTrack(track)) measured.push(track);
+            for (const track of tracks) {
+                if (await measureTrack(track)) measured.push(track);
+            }
 
-            for (const duplicate of await findDuplicates(tracks, testCaseIds)) duplicates.push(duplicate);
+            for (const duplicate of await findDuplicates(tracks, testCaseIds)) {
+                duplicates.push(duplicate);
+            }
         }
 
         // A track that's playing stays until the library's next read.
@@ -294,7 +312,9 @@ Continua.LibraryDuplicates = (() => {
             // Corrections made by hand are kept, in case the file's ever in the library again.
             for (const id of removed) {
 
-                if (!(await Continua.Store.get("analyses", id))?.corrected) await Continua.Store.remove("analyses", id);
+                if (!(await Continua.Store.get("analyses", id))?.corrected) {
+                    await Continua.Store.remove("analyses", id);
+                }
             }
         }
 
@@ -360,7 +380,6 @@ Continua.LibraryDuplicates = (() => {
         const key = getKey(track);
 
         if (Continua.Library.getTracks().some(other => other !== track && hasSameDuration(other, track) && getKey(other) === key)) {
-
             settle().catch(error => console.error(error));
         }
     });

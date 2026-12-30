@@ -23,8 +23,16 @@ Continua.TagsId3 = (() => {
             let littleEndian = encoding === 1;
             let start = 0;
 
-            if (body.length >= 2 && body[0] === 0xFF && body[1] === 0xFE) { littleEndian = true; start = 2; }
-            else if (body.length >= 2 && body[0] === 0xFE && body[1] === 0xFF) { littleEndian = false; start = 2; }
+            if (body.length >= 2 && body[0] === 0xFF && body[1] === 0xFE) {
+
+                littleEndian = true;
+                start = 2;
+            }
+            else if (body.length >= 2 && body[0] === 0xFE && body[1] === 0xFF) {
+
+                littleEndian = false;
+                start = 2;
+            }
 
             let text = "";
 
@@ -68,7 +76,6 @@ Continua.TagsId3 = (() => {
 
         // An extended header is skipped.
         if (version >= 3 && (header[5] & 0x40)) {
-
             offset = version === 4 ? synchsafe(bytes, 0) : ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) + 4;
         }
 
@@ -90,7 +97,9 @@ Continua.TagsId3 = (() => {
 
             const name = frameNames[id];
 
-            if (name && !tags[name]) tags[name] = decodeId3Text(bytes.subarray(start, start + frameSize));
+            if (name && !tags[name]) {
+                tags[name] = decodeId3Text(bytes.subarray(start, start + frameSize));
+            }
 
             offset = start + frameSize;
         }

@@ -70,8 +70,12 @@ Continua.AnalysisOffBeats = (() => {
             const onBeat = measure(beats.slice(i, i + CLEAR_KICK_BEATS));
             const offBeat = measure(halfway.slice(i, i + CLEAR_KICK_BEATS));
 
-            if (isClear(onBeat, offBeat)) counts.onBeat++;
-            else if (isClear(offBeat, onBeat)) counts.offBeat++;
+            if (isClear(onBeat, offBeat)) {
+                counts.onBeat++;
+            }
+            else if (isClear(offBeat, onBeat)) {
+                counts.offBeat++;
+            }
         }
 
         return counts;
@@ -102,13 +106,17 @@ Continua.AnalysisOffBeats = (() => {
                 const distance = (later.line.at(first) - line.at(last)) / beatLength;
                 const count = Math.floor(distance) + 1;
 
-                if (Math.abs(laterBeatLength / beatLength - 1) > SLIP_TEMPO_TOLERANCE || Math.abs(distance - count + 0.5) > SLIP_TOLERANCE) continue;
+                if (Math.abs(laterBeatLength / beatLength - 1) > SLIP_TEMPO_TOLERANCE || Math.abs(distance - count + 0.5) > SLIP_TOLERANCE) {
+                    continue;
+                }
 
                 // Not if the kicks are clear on the beats both before and after, or on neither: they did move.
                 const before = countClearKicks(beats.slice(points[0].x, last + 1), envelopes);
                 const after = countClearKicks(beats.slice(first, later.points[later.points.length - 1].x + 1), envelopes);
 
-                if (Math.max(before.onBeat + after.offBeat, before.offBeat + after.onBeat) < Math.max(before.onBeat + after.onBeat, before.offBeat + after.offBeat)) continue;
+                if (Math.max(before.onBeat + after.offBeat, before.offBeat + after.onBeat) < Math.max(before.onBeat + after.onBeat, before.offBeat + after.offBeat)) {
+                    continue;
+                }
 
                 const moved = getHalfway(beats.slice(first));
                 const step = (moved[0] - beats[last]) / count;
@@ -150,7 +158,9 @@ Continua.AnalysisOffBeats = (() => {
         if (beats === a.beats) return;
 
         // The last may now be beyond the end of the track.
-        if (toSeconds(beats[beats.length - 1]) * 1000 >= envelopes.low.length) beats = beats.slice(0, -1);
+        if (toSeconds(beats[beats.length - 1]) * 1000 >= envelopes.low.length) {
+            beats = beats.slice(0, -1);
+        }
 
         a.beats = beats;
         a.beatyBits = Continua.AnalysisBeatyBits.beatyBitsFromBeats(a);

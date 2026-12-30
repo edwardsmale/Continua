@@ -24,7 +24,9 @@ Continua.LibraryExport = (() => {
 
         let binary = "";
 
-        for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        for (let i = 0; i < bytes.length; i += 8192) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        }
 
         return btoa(binary);
     };
@@ -37,11 +39,15 @@ Continua.LibraryExport = (() => {
         yield toLine({ format: FORMAT, version: FORMAT_VERSION, exportedOn: Date.now() });
 
         // A folder's handle can't be written: its name is enough to ask for it again.
-        for (const { id, name } of await Continua.Store.getAll("folders")) yield toLine({ store: "folders", value: { id, name } });
+        for (const { id, name } of await Continua.Store.getAll("folders")) {
+            yield toLine({ store: "folders", value: { id, name } });
+        }
 
         for (const store of ["tracks", "playlists", "testCases"]) {
 
-            for (const value of await Continua.Store.getAll(store)) yield toLine({ store, value });
+            for (const value of await Continua.Store.getAll(store)) {
+                yield toLine({ store, value });
+            }
         }
 
         for (const key of SETTINGS) {
@@ -79,8 +85,12 @@ Continua.LibraryExport = (() => {
 
                 const { value, done } = await lines.next();
 
-                if (done) controller.close();
-                else controller.enqueue(value);
+                if (done) {
+                    controller.close();
+                }
+                else {
+                    controller.enqueue(value);
+                }
             }
         });
 

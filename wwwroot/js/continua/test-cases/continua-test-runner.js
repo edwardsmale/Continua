@@ -69,8 +69,12 @@ Continua.TestRunner = (() => {
 
                     worker.terminate();
 
-                    if (event.data.error) reject(new Error(event.data.error));
-                    else resolve(event.data.result);
+                    if (event.data.error) {
+                        reject(new Error(event.data.error));
+                    }
+                    else {
+                        resolve(event.data.result);
+                    }
                 };
 
                 worker.onerror = (event) => {
@@ -110,7 +114,9 @@ Continua.TestRunner = (() => {
 
         if (stored?.version !== Continua.Analyser.VERSION) return;
 
-        for (const { trackId, ...entry } of stored.results) results.set(trackId, { ...entry, error: null });
+        for (const { trackId, ...entry } of stored.results) {
+            results.set(trackId, { ...entry, error: null });
+        }
     };
 
     /**

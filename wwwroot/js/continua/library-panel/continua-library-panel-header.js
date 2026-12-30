@@ -18,7 +18,6 @@ Continua.LibraryPanelHeader = (library) => {
         const ids = () => library.rows.map(row => row.track.id);
 
         if (library.source === "all") {
-
             heading.textContent = "All songs";
         }
         else {

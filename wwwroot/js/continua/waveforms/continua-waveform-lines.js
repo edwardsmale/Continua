@@ -24,8 +24,13 @@ Continua.WaveformLines = (() => {
     // each from its item.
     const syncChildren = (parent, items, create, update) => {
 
-        while (parent.childElementCount > items.length) parent.lastElementChild.remove();
-        while (parent.childElementCount < items.length) parent.append(create());
+        while (parent.childElementCount > items.length) {
+            parent.lastElementChild.remove();
+        }
+
+        while (parent.childElementCount < items.length) {
+            parent.append(create());
+        }
 
         let child = parent.firstElementChild;
 

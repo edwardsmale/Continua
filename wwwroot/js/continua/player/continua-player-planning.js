@@ -101,7 +101,9 @@ Continua.PlayerPlanning = (() => {
             at = deck.timeAtPosition(span.outTime);
             match = matchAt(at);
 
-            if (span.beats > 64) style = Continua.PlayerMixStyles.choose(outgoing, incomingAnalysis, span);
+            if (span.beats > 64) {
+                style = Continua.PlayerMixStyles.choose(outgoing, incomingAnalysis, span);
+            }
         }
 
         if (!span || !match || !(at >= now() + 1)) return null;
@@ -135,7 +137,6 @@ Continua.PlayerPlanning = (() => {
             let position;
 
             if (asap) {
-
                 position = nextBeatAfter(deck, downbeats, 1.5);
             }
             else {

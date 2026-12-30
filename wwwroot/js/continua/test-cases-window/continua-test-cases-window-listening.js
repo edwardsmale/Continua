@@ -44,7 +44,9 @@ Continua.TestCasesWindowListening = (view) => {
             // Asked to play, it does, even if it was paused.
             if (!Continua.Player.getState().isPlaying) Continua.Player.togglePause();
         }
-        else Continua.Player.playNow(trackId, time).then(() => Continua.Player.previewAnalysis(trackId, shownToPlayer())).catch(showError);
+        else {
+            Continua.Player.playNow(trackId, time).then(() => Continua.Player.previewAnalysis(trackId, shownToPlayer())).catch(showError);
+        }
     };
 
     // From a little before the mix-in, or from the start if there's none.
@@ -59,7 +61,9 @@ Continua.TestCasesWindowListening = (view) => {
 
         listening.which = which;
 
-        if (listening.found) Continua.Player.previewAnalysis(listening.testCase.trackId, shownToPlayer());
+        if (listening.found) {
+            Continua.Player.previewAnalysis(listening.testCase.trackId, shownToPlayer());
+        }
 
         renderListenBar();
     };
@@ -68,8 +72,12 @@ Continua.TestCasesWindowListening = (view) => {
     // paused, or, if it's not in the player (as when it's ended), from its mix-in.
     const playListeningButton = iconButton("play", "Play", () => {
 
-        if (isListeningTrackPlaying()) Continua.Player.togglePause();
-        else playListeningFromMixIn();
+        if (isListeningTrackPlaying()) {
+            Continua.Player.togglePause();
+        }
+        else {
+            playListeningFromMixIn();
+        }
     }, "continua-icon-button--filled");
 
     const updatePlayListeningButton = () => showPlayOrPause(playListeningButton, isListeningTrackPlaying() && Continua.Player.getState().isPlaying);
@@ -129,7 +137,9 @@ Continua.TestCasesWindowListening = (view) => {
 
     const listen = async (testCase) => {
 
-        if (listening.testCase && listening.testCase.trackId !== testCase.trackId) Continua.Player.previewAnalysis(listening.testCase.trackId, null);
+        if (listening.testCase && listening.testCase.trackId !== testCase.trackId) {
+            Continua.Player.previewAnalysis(listening.testCase.trackId, null);
+        }
 
         listening.testCase = testCase;
 
@@ -185,7 +195,9 @@ Continua.TestCasesWindowListening = (view) => {
 
         listening.testCase = fresh;
 
-        if (isCorrected && listening.found && isListeningTrackPlaying()) Continua.Player.previewAnalysis(fresh.trackId, shownToPlayer());
+        if (isCorrected && listening.found && isListeningTrackPlaying()) {
+            Continua.Player.previewAnalysis(fresh.trackId, shownToPlayer());
+        }
 
         renderListenBar();
     };

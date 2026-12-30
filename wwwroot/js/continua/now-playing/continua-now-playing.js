@@ -42,8 +42,12 @@ Continua.NowPlaying = () => {
 
                     const state = Continua.Player.getState();
 
-                    if (state.current) Continua.Requests.continuaAnalysisWindow.notify(state.current.trackId);
-                    else Ren.PopupErrorMessage("Play a track, or use a track's menu in the library, to see its analysis.", { title: "Analysis" });
+                    if (state.current) {
+                        Continua.Requests.continuaAnalysisWindow.notify(state.current.trackId);
+                    }
+                    else {
+                        Ren.PopupErrorMessage("Play a track, or use a track's menu in the library, to see its analysis.", { title: "Analysis" });
+                    }
                 }),
                 iconButton("tests", "Test cases", () => Continua.Requests.continuaTestCasesWindow.notify()),
                 nowPlaying.darkMode.darkModeControl,

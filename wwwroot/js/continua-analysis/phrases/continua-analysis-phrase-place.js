@@ -96,14 +96,24 @@ Continua.AnalysisPhrasePlace = (() => {
         const scores = new Array(PHRASE_BEATS).fill(0);
         const add = (values) => getPhrasePlaceScores(values).forEach((score, place) => { scores[place] += score; });
 
-        for (const width of Continua.AnalysisSounds.SECTION_WIDTHS) add(Continua.AnalysisSounds.getSectionChanges(sounds, width));
+        for (const width of Continua.AnalysisSounds.SECTION_WIDTHS) {
+            add(Continua.AnalysisSounds.getSectionChanges(sounds, width));
+        }
 
-        for (const numBeats of GRID_PHRASE_SCORES) add(a.beats.map(beat => Math.max(0, Continua.AnalysisPhraseScores.getPhraseScore(a, beat, Continua.AnalysisLocalBeatLengths.beatLengthAt(a, beat), numBeats))));
+        for (const numBeats of GRID_PHRASE_SCORES) {
+            add(a.beats.map(beat => Math.max(0, Continua.AnalysisPhraseScores.getPhraseScore(a, beat, Continua.AnalysisLocalBeatLengths.beatLengthAt(a, beat), numBeats))));
+        }
 
         for (let place = 0; place < PHRASE_BEATS; place++) {
 
-            if (startBeat !== null && mod(startBeat, PHRASE_BEATS) === place) scores[place] += START_ON_PHRASE;
-            if (startBeat !== null && mod(startBeat - place, 4) === 0) scores[place] += START_ON_DOWNBEAT;
+            if (startBeat !== null && mod(startBeat, PHRASE_BEATS) === place) {
+                scores[place] += START_ON_PHRASE;
+            }
+
+            if (startBeat !== null && mod(startBeat - place, 4) === 0) {
+                scores[place] += START_ON_DOWNBEAT;
+            }
+
             if (place % 4 === 0) scores[place] += BEATMAP_DOWNBEAT;
 
             // One return alone may be after the grid has slipped, so only those that agree with another count.

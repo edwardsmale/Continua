@@ -61,13 +61,17 @@ Continua.AnalysisKickChoosing = (() => {
                 // Only the steepest point of each rise, within 5 milliseconds.
                 let isPeak = true;
 
-                for (let d = 1; d <= 5 && isPeak; d++) if (riseAt(ms - d) > rise || riseAt(ms + d) >= rise) isPeak = false;
+                for (let d = 1; d <= 5 && isPeak; d++) {
+                    if (riseAt(ms - d) > rise || riseAt(ms + d) >= rise) isPeak = false;
+                }
 
                 if (!isPeak) continue;
 
                 let level = -Infinity;
 
-                for (let after = ms; after < Math.min(envelope.length, ms + 15); after++) level = Math.max(level, envelope[after]);
+                for (let after = ms; after < Math.min(envelope.length, ms + 15); after++) {
+                    level = Math.max(level, envelope[after]);
+                }
 
                 rises.push({ offset: ms - centre, level });
             }
@@ -92,7 +96,9 @@ Continua.AnalysisKickChoosing = (() => {
 
             let count = 0;
 
-            for (let d = -3; d <= 3; d++) count += counts[offset + d + KICK_WIDE_SEARCH_MS] || 0;
+            for (let d = -3; d <= 3; d++) {
+                count += counts[offset + d + KICK_WIDE_SEARCH_MS] || 0;
+            }
 
             return count;
         };
@@ -102,7 +108,9 @@ Continua.AnalysisKickChoosing = (() => {
 
         for (let offset = -KICK_WIDE_SEARCH_MS; offset <= KICK_WIDE_SEARCH_MS; offset++) {
 
-            if (Math.abs(offset) >= Continua.AnalysisKickOnsets.KICK_SEARCH_MS - 5) ranked.push({ offset, count: countAround(offset) });
+            if (Math.abs(offset) >= Continua.AnalysisKickOnsets.KICK_SEARCH_MS - 5) {
+                ranked.push({ offset, count: countAround(offset) });
+            }
         }
 
         ranked.sort((x, y) => y.count - x.count);
@@ -111,7 +119,9 @@ Continua.AnalysisKickChoosing = (() => {
 
             if (shifts.length >= KICK_SHIFT_CANDIDATES || !item.count) break;
 
-            if (shifts.every(offset => Math.abs(offset - item.offset) > 6)) shifts.push(item.offset);
+            if (shifts.every(offset => Math.abs(offset - item.offset) > 6)) {
+                shifts.push(item.offset);
+            }
         }
 
         return shifts.map(offset => offset / 1000 * SAMPLE_RATE / SLICE_LENGTH);

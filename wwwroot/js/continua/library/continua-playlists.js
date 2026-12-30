@@ -33,7 +33,15 @@ Continua.Playlists = (() => {
         changed();
     };
 
-    const rename = (id, name) => { const playlist = get(id); if (playlist) { playlist.name = name; save(playlist); } };
+    const rename = (id, name) => {
+
+        const playlist = get(id);
+
+        if (!playlist) return;
+
+        playlist.name = name;
+        save(playlist);
+    };
 
     const addTracks = (id, trackIds) => {
 
@@ -114,7 +122,12 @@ Continua.Playlists = (() => {
 
             playlist.trackIds = playlist.trackIds.map(trackId => newIds.get(trackId) || trackId);
 
-            if (playlist.lostTracks) for (const trackId of newIds.keys()) delete playlist.lostTracks[trackId];
+            if (playlist.lostTracks) {
+
+                for (const trackId of newIds.keys()) {
+                    delete playlist.lostTracks[trackId];
+                }
+            }
 
             await Continua.Store.put("playlists", playlist);
             isAnyReplaced = true;
@@ -150,7 +163,12 @@ Continua.Playlists = (() => {
 
             playlist.trackIds = playlist.trackIds.map(trackId => moved.get(trackId) || trackId);
 
-            if (playlist.lostTracks) for (const trackId of moved.keys()) delete playlist.lostTracks[trackId];
+            if (playlist.lostTracks) {
+
+                for (const trackId of moved.keys()) {
+                    delete playlist.lostTracks[trackId];
+                }
+            }
 
             await Continua.Store.put("playlists", playlist);
             isAnyMoved = true;

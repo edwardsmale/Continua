@@ -26,8 +26,13 @@ Continua.PlayerDecks = (() => {
 
             Continua.AnalysisQueue.ensure(trackId).then(result => {
 
-                if (State.current?.trackId === trackId && !State.current.analysis) State.current.analysis = result;
-                if (State.incoming?.trackId === trackId && !State.incoming.analysis) State.incoming.analysis = result;
+                if (State.current?.trackId === trackId && !State.current.analysis) {
+                    State.current.analysis = result;
+                }
+
+                if (State.incoming?.trackId === trackId && !State.incoming.analysis) {
+                    State.incoming.analysis = result;
+                }
 
                 State.changed();
             }).catch(() => { });

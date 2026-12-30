@@ -62,7 +62,9 @@ Continua.Grid = (() => {
 
         for (const columnModel of collection.TabularDataSets[0].TabularDatas[0].ColumnModels) {
 
-            if (columns.find(({ name }) => name === columnModel.ColumnId)?.isHidden) columnModel.Visible = false;
+            if (columns.find(({ name }) => name === columnModel.ColumnId)?.isHidden) {
+                columnModel.Visible = false;
+            }
         }
 
         Ren.DataSources_ProduceDataSource.produceDataSourceFromTabularDataSetCollection(collection, dataSourceUri);
@@ -83,7 +85,9 @@ Continua.Grid = (() => {
 
             const visualisation = getVisualisation();
 
-            if (visualisation) Ren.DataGridRowColours.setSettings(visualisation, getRowColours(isClickedRowShown));
+            if (visualisation) {
+                Ren.DataGridRowColours.setSettings(visualisation, getRowColours(isClickedRowShown));
+            }
         });
     };
 

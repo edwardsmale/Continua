@@ -55,7 +55,6 @@ Continua.NowPlayingControls = () => {
             nextLine.textContent = transitionName(plan) + " into " + trackLabel(planTrack) + (when ? " " + when : "");
         }
         else {
-
             nextLine.textContent = nextTrack ? "Next: " + trackLabel(nextTrack) : "";
         }
 

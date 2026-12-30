@@ -42,13 +42,11 @@ Continua.PlayerTransitions = (() => {
             deck.setRates(locked.steps.concat({ t: end, rate: locked.steps[locked.steps.length - 1].rate }));
         }
         else {
-
             deck.start(start, transition.offset, transition.rate);
         }
 
         // Back to its own tempo, gradually, once the outgoing track has gone.
         if (State.returnToOwnTempo && Math.abs(deck.rateAt(end) - 1) > 0.0005) {
-
             deck.rampRate(end, end + 32 * beatLength, 1);
         }
 

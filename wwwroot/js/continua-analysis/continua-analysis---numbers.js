@@ -22,7 +22,9 @@ Continua.AnalysisNumbers = (() => {
         start = Math.max(start, 0);
         stop = Math.min(stop, values.length);
 
-        for (let i = Math.trunc(start); i < Math.trunc(stop); i++) max = Math.max(max, values[i]);
+        for (let i = Math.trunc(start); i < Math.trunc(stop); i++) {
+            max = Math.max(max, values[i]);
+        }
 
         return max;
     };
@@ -35,7 +37,9 @@ Continua.AnalysisNumbers = (() => {
 
         let min = Infinity;
 
-        for (const value of values) min = Math.min(min, value);
+        for (const value of values) {
+            min = Math.min(min, value);
+        }
 
         return min;
     };
@@ -47,7 +51,9 @@ Continua.AnalysisNumbers = (() => {
 
         let max = -Infinity;
 
-        for (const value of values) max = Math.max(max, value);
+        for (const value of values) {
+            max = Math.max(max, value);
+        }
 
         return max;
     };
@@ -83,7 +89,9 @@ Continua.AnalysisNumbers = (() => {
         start = Math.max(start, 0);
         stop = Math.min(stop, values.length);
 
-        for (let i = start; i < stop; i++) sum += values[i];
+        for (let i = start; i < stop; i++) {
+            sum += values[i];
+        }
 
         return sum / (stop - start);
     };
@@ -102,7 +110,9 @@ Continua.AnalysisNumbers = (() => {
 
         const differences = [];
 
-        for (let i = 1; i < values.length; i++) differences.push(values[i] - values[i - 1]);
+        for (let i = 1; i < values.length; i++) {
+            differences.push(values[i] - values[i - 1]);
+        }
 
         return differences;
     };

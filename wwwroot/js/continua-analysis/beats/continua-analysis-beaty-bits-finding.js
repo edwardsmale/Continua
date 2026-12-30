@@ -114,7 +114,9 @@ Continua.AnalysisBeatyBitsFinding = (() => {
                 beatLength = posBpm.beatLength;
                 pos = Continua.AnalysisPosBpm.getBeat(posBpm, overlapStart);
 
-                for (let i = -numNoBeat; i < BEATS_PER; i++) beats.push(pos + i * beatLength);
+                for (let i = -numNoBeat; i < BEATS_PER; i++) {
+                    beats.push(pos + i * beatLength);
+                }
 
                 pos += BEATS_PER * beatLength;
                 numNoBeat = 0;

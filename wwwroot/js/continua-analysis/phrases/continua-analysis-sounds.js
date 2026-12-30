@@ -42,7 +42,9 @@ Continua.AnalysisSounds = (() => {
 
                 for (let band = 0; band < highBand; band++) {
 
-                    for (let f = SOUND_BANDS[band]; f < SOUND_BANDS[band + 1]; f++) bands[band] += magnitudes[s * NUM_FREQS + f];
+                    for (let f = SOUND_BANDS[band]; f < SOUND_BANDS[band + 1]; f++) {
+                        bands[band] += magnitudes[s * NUM_FREQS + f];
+                    }
                 }
 
                 bands[highBand] += a.highs[s];
@@ -96,7 +98,9 @@ Continua.AnalysisSounds = (() => {
 
             if (change <= typical) return 0;
 
-            for (let other = index - reach; other <= index + reach; other++) if (changes[other] > change) return 0;
+            for (let other = index - reach; other <= index + reach; other++) {
+                if (changes[other] > change) return 0;
+            }
 
             return Math.min(SECTION_CHANGE_LIMIT, Math.sqrt(change / typical - 1));
         });

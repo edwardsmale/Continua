@@ -29,7 +29,9 @@ Continua.AnalysisBeatPositions = (() => {
         a.beats = Continua.AnalysisBeatsFilling.fillWholeBarsBetweenBeats(a);
         a.beatyBits = Continua.AnalysisBeatyBits.beatyBitsFromBeats(a);
 
-        if (a.beats.length < 64) throw Continua.AnalysisFailure.create("Not enough beats (" + a.beats.length + ")");
+        if (a.beats.length < 64) {
+            throw Continua.AnalysisFailure.create("Not enough beats (" + a.beats.length + ")");
+        }
 
         Continua.AnalysisBeatsFilling.generateExtendedBeats(a);
     };

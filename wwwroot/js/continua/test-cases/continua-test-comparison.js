@@ -28,7 +28,9 @@ Continua.TestComparison = (() => {
 
         for (const time of expected) {
 
-            while (j < actual.length - 1 && actual[j + 1] <= time) j++;
+            while (j < actual.length - 1 && actual[j + 1] <= time) {
+                j++;
+            }
 
             const near = [actual[j], actual[j + 1]].some(value => value !== undefined && Math.abs(value - time) <= BEAT_TOLERANCE);
 

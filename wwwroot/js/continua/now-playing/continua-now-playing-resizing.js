@@ -70,9 +70,15 @@ Continua.NowPlayingResizing = (nowPlaying) => {
 
         const step = event.shiftKey ? 40 : 10;
 
-        if (event.key === "ArrowDown") setDetailHeight(detailHeight + step, true);
-        else if (event.key === "ArrowUp") setDetailHeight(detailHeight - step, true);
-        else return;
+        if (event.key === "ArrowDown") {
+            setDetailHeight(detailHeight + step, true);
+        }
+        else if (event.key === "ArrowUp") {
+            setDetailHeight(detailHeight - step, true);
+        }
+        else {
+            return;
+        }
 
         event.preventDefault();
     });
@@ -87,7 +93,9 @@ Continua.NowPlayingResizing = (nowPlaying) => {
     // One saved in Continua's store, where it used to be kept, is moved.
     if (!savedDetailHeight) {
 
-        Continua.Store.getSetting("waveformHeight", null).then(height => { if (height) setDetailHeight(height, true); });
+        Continua.Store.getSetting("waveformHeight", null).then(height => {
+            if (height) setDetailHeight(height, true);
+        });
     }
 
     return { resizeHandle };

@@ -64,10 +64,11 @@ Continua.LibraryPanelPlaylists = (library) => {
 
         const playlists = Continua.Playlists.getAll();
 
-        if (!playlists.length) sources.append(h("div", { class: "continua-sources__none" }, "None yet: make one, or save the queue as one."));
+        if (!playlists.length) {
+            sources.append(h("div", { class: "continua-sources__none" }, "None yet: make one, or save the queue as one."));
+        }
 
         for (const playlist of playlists) {
-
             sources.append(item(playlist.id, playlist.name, String(playlist.trackIds.length), { playlistId: playlist.id }));
         }
     };

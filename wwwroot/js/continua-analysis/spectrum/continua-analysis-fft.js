@@ -17,7 +17,9 @@ Continua.AnalysisFft = (() => {
 
             let r = 0;
 
-            for (let b = 0; b < levels; b++) r |= ((i >> b) & 1) << (levels - 1 - b);
+            for (let b = 0; b < levels; b++) {
+                r |= ((i >> b) & 1) << (levels - 1 - b);
+            }
 
             reverse[i] = r;
         }
@@ -68,14 +70,15 @@ Continua.AnalysisFft = (() => {
             }
 
             for (let i = 1; i < count; i++) {
-
                 output[outputOffset + i] += Math.sqrt(re[i] * re[i] + im[i] * im[i]);
             }
 
             // The rest, above the frequencies BeatMap uses, summed (not in BeatMap).
             let rest = 0;
 
-            for (let i = count; i < size / 2; i++) rest += Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+            for (let i = count; i < size / 2; i++) {
+                rest += Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+            }
 
             return rest;
         };
@@ -101,7 +104,9 @@ Continua.AnalysisFft = (() => {
 
             for (const channel of right ? [left, right] : [left, left]) {
 
-                for (let i = 0; i < SLICE_LENGTH; i++) scaled[i] = channel[s * SLICE_LENGTH + i] * 32767;
+                for (let i = 0; i < SLICE_LENGTH; i++) {
+                    scaled[i] = channel[s * SLICE_LENGTH + i] * 32767;
+                }
 
                 highs[s] += fft.addMagnitudes(scaled, 0, magnitudes, s * NUM_FREQS, NUM_FREQS);
             }
@@ -111,11 +116,15 @@ Continua.AnalysisFft = (() => {
 
         let max = 0;
 
-        for (let i = 0; i < magnitudes.length; i++) if (magnitudes[i] > max) max = magnitudes[i];
+        for (let i = 0; i < magnitudes.length; i++) {
+            if (magnitudes[i] > max) max = magnitudes[i];
+        }
 
         const adjust = max > 0 ? 6000000 / max : 1;
 
-        for (let i = 0; i < magnitudes.length; i++) magnitudes[i] *= adjust;
+        for (let i = 0; i < magnitudes.length; i++) {
+            magnitudes[i] *= adjust;
+        }
 
         return magnitudes;
     };

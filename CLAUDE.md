@@ -16,3 +16,36 @@ into a call's arguments throws an error if it's too long.
 
 It's fine for copying a small object with a few changes (`{ ...track, folderId }`), for short, fixed lists such as menu
 items or an element's few children, and for rest parameters, all outside busy loops.
+
+### Line length
+
+Lines should be at most 100 characters, including their indentation.
+
+### Curly braces
+
+An `if` whose body is a single line goes all on one line, without curly braces, if that's within
+the line length limit:
+
+```js
+if (!track) return;
+```
+
+Use curly braces for everything else, with the body on its own line and the closing brace on its
+own line beneath it:
+
+- An `if` that would be too long on one line.  Never put a body without braces on the next line.
+- An `if` with an `else if` or an `else`.  Every branch has braces, however short.
+- `for`, `while` and any other loop or block, even if the body is short and would fit.
+
+```js
+if (isFirst) {
+    showFirst();
+}
+else {
+    showOther();
+}
+
+for (const value of values) {
+    total += value;
+}
+```

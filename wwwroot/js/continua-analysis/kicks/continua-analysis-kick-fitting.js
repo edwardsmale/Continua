@@ -46,7 +46,9 @@ Continua.AnalysisKickFitting = (() => {
 
         const leads = onsets.filter(onset => onset !== null && onset.attack !== null).map(onset => onset.attack - onset.position).sort((x, y) => x - y);
 
-        if (leads.length < MIN_ATTACKS || leads.length < onsets.filter(onset => onset !== null).length / 2) return 0;
+        if (leads.length < MIN_ATTACKS || leads.length < onsets.filter(onset => onset !== null).length / 2) {
+            return 0;
+        }
 
         const quartile = (q) => leads[Math.floor((leads.length - 1) * q)];
         const spread = quartile(0.75) - quartile(0.25);
@@ -68,7 +70,9 @@ Continua.AnalysisKickFitting = (() => {
 
         for (let i = 0; i < points.length; i++) {
 
-            for (let j = i + 1; j < points.length; j++) slopes.push((points[j].y - points[i].y) / (points[j].x - points[i].x));
+            for (let j = i + 1; j < points.length; j++) {
+                slopes.push((points[j].y - points[i].y) / (points[j].x - points[i].x));
+            }
         }
 
         const roughSlope = getMedian(slopes);
@@ -150,7 +154,9 @@ Continua.AnalysisKickFitting = (() => {
 
             const differences = [];
 
-            for (let i = from; i <= to; i++) if (onsets[i] !== null) differences.push(onsets[i] - beats[i]);
+            for (let i = from; i <= to; i++) {
+                if (onsets[i] !== null) differences.push(onsets[i] - beats[i]);
+            }
 
             return differences.length >= MIN_KICKS ? getMedian(differences) : null;
         };
@@ -178,7 +184,6 @@ Continua.AnalysisKickFitting = (() => {
                 result[i] = fitted[i0] + (fitted[i1] - fitted[i0]) * (i - i0) / (i1 - i0);
             }
             else {
-
                 result[i] = beats[i] + (after === -1 ? trailingOffset : leadingOffset);
             }
         }

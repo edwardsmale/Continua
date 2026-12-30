@@ -25,7 +25,9 @@ Continua.PlayerMixLengths = (() => {
 
         const lengths = [];
 
-        for (let index = from; index < to; index++) lengths.push(beats[index + 1] - beats[index]);
+        for (let index = from; index < to; index++) {
+            lengths.push(beats[index + 1] - beats[index]);
+        }
 
         if (!lengths.length) return true;
 
@@ -46,7 +48,9 @@ Continua.PlayerMixLengths = (() => {
         const starts = analysis.phraseStarts.filter(index => index >= first && index < end);
         const expected = [];
 
-        for (let index = from; index < end; index += PHRASE) if (index >= first) expected.push(index);
+        for (let index = from; index < end; index += PHRASE) {
+            if (index >= first) expected.push(index);
+        }
 
         return starts.length === expected.length && starts.every((index, i) => index === expected[i]) &&
             isSteady(analysis.beats, first, Math.min(end, analysis.beats.length - 1));
@@ -101,7 +105,10 @@ Continua.PlayerMixLengths = (() => {
                 const inIndex = inStart - before;
 
                 if (outIndex < earliestOut || inIndex < 0) continue;
-                if (outIndex + long >= outgoing.beats.length || inIndex + long >= incoming.beats.length) continue;
+
+                if (outIndex + long >= outgoing.beats.length || inIndex + long >= incoming.beats.length) {
+                    continue;
+                }
 
                 if (isRegularIn(outIndex, inIndex, long)) add(long, outIndex, inIndex);
             }

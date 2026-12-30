@@ -49,17 +49,26 @@ Continua.PlayerScheduler = (() => {
 
         // A beatmix too late to start on the beat becomes a transition that needn't be.
         if (transition.type === "beatmix" && transition.at < now() + 0.05) {
-
             Object.assign(transition, Continua.PlayerPlanning.planFallback(outgoing, trackId, deck.analysis, true), { committed: true });
         }
 
         const at = Math.max(transition.at, now() + 0.05);
 
-        if (transition.type === "beatmix") Continua.PlayerTransitions.scheduleBeatmix(outgoing, deck, transition, at);
-        else if (transition.type === "echo") Continua.PlayerEcho.scheduleEcho(outgoing, deck, transition, at);
-        else if (transition.type === "brake") Continua.PlayerTransitions.scheduleBrake(outgoing, deck, transition, at);
-        else if (transition.type === "fade") Continua.PlayerTransitions.scheduleFade(outgoing, deck, transition, at);
-        else Continua.PlayerTransitions.scheduleSkip(outgoing, deck, transition, at);
+        if (transition.type === "beatmix") {
+            Continua.PlayerTransitions.scheduleBeatmix(outgoing, deck, transition, at);
+        }
+        else if (transition.type === "echo") {
+            Continua.PlayerEcho.scheduleEcho(outgoing, deck, transition, at);
+        }
+        else if (transition.type === "brake") {
+            Continua.PlayerTransitions.scheduleBrake(outgoing, deck, transition, at);
+        }
+        else if (transition.type === "fade") {
+            Continua.PlayerTransitions.scheduleFade(outgoing, deck, transition, at);
+        }
+        else {
+            Continua.PlayerTransitions.scheduleSkip(outgoing, deck, transition, at);
+        }
 
         State.incoming = deck;
 
@@ -87,11 +96,17 @@ Continua.PlayerScheduler = (() => {
             State.changed();
         }
 
-        if (State.current && !State.plan && State.queue.length && !State.queueHolders.size) Continua.PlayerPlanning.planNext();
+        if (State.current && !State.plan && State.queue.length && !State.queueHolders.size) {
+            Continua.PlayerPlanning.planNext();
+        }
 
-        if (State.current && State.plan && !State.plan.committed && State.plan.type !== "preparing" && State.plan.at - now() <= SCHEDULE_AHEAD) commit();
+        if (State.current && State.plan && !State.plan.committed && State.plan.type !== "preparing" && State.plan.at - now() <= SCHEDULE_AHEAD) {
+            commit();
+        }
 
-        for (const deck of [State.current, State.incoming]) if (deck) Continua.PlayerClicks.scheduleClicks(deck);
+        for (const deck of [State.current, State.incoming]) {
+            if (deck) Continua.PlayerClicks.scheduleClicks(deck);
+        }
     };
 
     setInterval(tick, 100);

@@ -37,7 +37,9 @@ Continua.TestCasesWindowRendering = (view) => {
 
         none.hidden = testCases.length > 0;
 
-        if (!testCases.length) view.grid.destroyGrid();
+        if (!testCases.length) {
+            view.grid.destroyGrid();
+        }
         else if (!view.visualisation) {
 
             view.grid.setData(tests);

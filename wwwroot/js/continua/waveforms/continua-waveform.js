@@ -153,11 +153,9 @@ Continua.Waveform = (() => {
                 }
             }
             else if (isDownbeat && beatSpacing * 4 >= 6) {
-
                 lines.push({ type: "downbeat", x: x(time) });
             }
             else if (beatSpacing >= 6) {
-
                 lines.push({ type: "beat", x: x(time) });
             }
         }

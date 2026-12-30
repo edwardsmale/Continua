@@ -16,7 +16,9 @@ Continua.LibraryPanelColumns = (library) => {
         const state = Continua.Player.getState();
         const tempo = state.current?.tempo;
 
-        if (!tempo || !track.bpm || !track.canMix || track.id === state.current.trackId) return false;
+        if (!tempo || !track.bpm || !track.canMix || track.id === state.current.trackId) {
+            return false;
+        }
 
         return [1, 2, 0.5].some(multiple => Math.abs(tempo / (track.bpm * multiple) - 1) <= Continua.Player.MAX_RATE_CHANGE);
     };
@@ -32,11 +34,12 @@ Continua.LibraryPanelColumns = (library) => {
             }, formatBpm(track.bpm, 2)));
         }
         else if (track.tagBpm) {
-
             parts.push(h("span", { class: "continua-unanalysed", title: "From the file's tag, not yet analysed" }, "~" + Math.round(track.tagBpm)));
         }
 
-        if (matchesPlaying(track)) parts.push(h("span", { class: "continua-match", title: "Can be beat-matched with the playing track" }));
+        if (matchesPlaying(track)) {
+            parts.push(h("span", { class: "continua-match", title: "Can be beat-matched with the playing track" }));
+        }
 
         return parts;
     };
@@ -54,7 +57,6 @@ Continua.LibraryPanelColumns = (library) => {
         ];
 
         if (row.playlistIndex !== undefined) {
-
             buttons.push(iconButton("remove", "Remove from this playlist", () => Continua.Playlists.removeTrackAt(library.source, row.playlistIndex)));
         }
 

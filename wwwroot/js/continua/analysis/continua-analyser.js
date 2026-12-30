@@ -23,7 +23,9 @@ Continua.Analyser = (() => {
         const track = Continua.Library.getTrack(trackId);
         const analysis = await Continua.Store.get("analyses", trackId);
 
-        if (!analysis || !track || analysis.stamp !== track.stamp || (analysis.version !== VERSION && !analysis.corrected)) return null;
+        if (!analysis || !track || analysis.stamp !== track.stamp || (analysis.version !== VERSION && !analysis.corrected)) {
+            return null;
+        }
 
         analyses.set(trackId, analysis);
 

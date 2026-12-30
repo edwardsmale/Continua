@@ -42,7 +42,6 @@ Continua.AnalysisBeatLengths = (() => {
     const get = (accuracy) => {
 
         if (!cache[accuracy]) {
-
             cache[accuracy] = accuracy === "Medium" ? build(0.001, 3) : build(0.1, 1);
         }
 
@@ -62,8 +61,12 @@ Continua.AnalysisBeatLengths = (() => {
 
             if (lengths[middle] === startBeatLength) return middle;
 
-            if (lengths[middle] < startBeatLength) low = middle + 1;
-            else high = middle - 1;
+            if (lengths[middle] < startBeatLength) {
+                low = middle + 1;
+            }
+            else {
+                high = middle - 1;
+            }
         }
 
         return Math.max(0, low - 1);

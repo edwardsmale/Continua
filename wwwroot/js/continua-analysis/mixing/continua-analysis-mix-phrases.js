@@ -44,8 +44,13 @@ Continua.AnalysisMixPhrases = (() => {
 
         const indexes = a.downbeats.slice();
 
-        for (let ix = indexes[0] - 4; ix >= a.extendedFirst; ix -= 4) indexes.unshift(ix);
-        for (let ix = indexes[indexes.length - 1] + 4; ix <= a.extendedLast; ix += 4) indexes.push(ix);
+        for (let ix = indexes[0] - 4; ix >= a.extendedFirst; ix -= 4) {
+            indexes.unshift(ix);
+        }
+
+        for (let ix = indexes[indexes.length - 1] + 4; ix <= a.extendedLast; ix += 4) {
+            indexes.push(ix);
+        }
 
         return indexes;
     };
@@ -71,8 +76,15 @@ Continua.AnalysisMixPhrases = (() => {
             let start = startIndex;
             let beats = numBeats;
 
-            while (beats < count && a.extendedBeats.has(start + beats + 1)) beats++;
-            while (beats < count && a.extendedBeats.has(start - 1)) { start--; beats++; }
+            while (beats < count && a.extendedBeats.has(start + beats + 1)) {
+                beats++;
+            }
+
+            while (beats < count && a.extendedBeats.has(start - 1)) {
+
+                start--;
+                beats++;
+            }
 
             return { start, beats };
         };
@@ -93,7 +105,9 @@ Continua.AnalysisMixPhrases = (() => {
             const beatLength = sumXY / sumXX;
             let sum = 0;
 
-            for (let i = 1; i <= beats; i++) sum += (a.extendedBeats.get(start + i) - first - i * beatLength) ** 2;
+            for (let i = 1; i <= beats; i++) {
+                sum += (a.extendedBeats.get(start + i) - first - i * beatLength) ** 2;
+            }
 
             return Math.sqrt(sum / beats);
         };
@@ -166,7 +180,9 @@ Continua.AnalysisMixPhrases = (() => {
 
         for (let length = 64; length >= 16; length -= 4) {
 
-            if (Continua.AnalysisGrid.isPhraseStart(a, stopIndex - length)) onPhrases.push(stopIndex - length);
+            if (Continua.AnalysisGrid.isPhraseStart(a, stopIndex - length)) {
+                onPhrases.push(stopIndex - length);
+            }
 
             if (length % 16 === 0) onBars.push(stopIndex - length);
         }

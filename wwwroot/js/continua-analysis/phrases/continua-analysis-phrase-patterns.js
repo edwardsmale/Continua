@@ -40,7 +40,9 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             const totals = [0];
 
-            for (const value of values) totals.push(totals[totals.length - 1] + value);
+            for (const value of values) {
+                totals.push(totals[totals.length - 1] + value);
+            }
 
             return totals;
         };
@@ -72,7 +74,6 @@ Continua.AnalysisPhrasePatterns = (() => {
             const values = new Float32Array(count);
 
             for (let i = lag; i + width <= count; i++) {
-
                 values[i] = (products[i + width] - products[i]) / Math.sqrt((energies[i + width] - energies[i]) * (energies[i - lag + width] - energies[i - lag]) || 1);
             }
 
@@ -92,7 +93,9 @@ Continua.AnalysisPhrasePatterns = (() => {
                 const to = Math.min(count, index + SLIP_MATCH_REACH) - width;
 
                 // The one before it ends by the bar.
-                for (let i = from; i <= to && i - lag + width <= index; i++) if (i >= lag) found[lag / 4 % 4].push(values[i]);
+                for (let i = from; i <= to && i - lag + width <= index; i++) {
+                    if (i >= lag) found[lag / 4 % 4].push(values[i]);
+                }
             }
 
             // The mean of the best few, or 0 with too few.
@@ -127,7 +130,9 @@ Continua.AnalysisPhrasePatterns = (() => {
 
             const values = [];
 
-            for (let bar = Math.max(0, start) + mod(offset - Math.max(0, start), PATTERN_BARS); bar < Math.min(end, bars.length); bar += PATTERN_BARS) values.push(bars[bar]);
+            for (let bar = Math.max(0, start) + mod(offset - Math.max(0, start), PATTERN_BARS); bar < Math.min(end, bars.length); bar += PATTERN_BARS) {
+                values.push(bars[bar]);
+            }
 
             return {
                 total: values.reduce((sum, value) => sum + value, 0),
@@ -158,7 +163,6 @@ Continua.AnalysisPhrasePatterns = (() => {
                     const contrast = Math.min(getContrast(before, from, to), getContrast(after, to, from));
 
                     if (contrast >= MIN_PATTERN_CONTRAST && contrast > (best?.contrast ?? 0)) {
-
                         best = { half: bar * 2, from: (from % PHRASE_BARS) * 2, to: (to % PHRASE_BARS) * 2, contrast };
                     }
                 }

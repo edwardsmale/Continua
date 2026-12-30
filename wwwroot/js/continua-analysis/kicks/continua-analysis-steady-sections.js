@@ -68,7 +68,9 @@ Continua.AnalysisSteadySections = (() => {
 
         const points = [];
 
-        fitted.forEach((position, i) => { if (position !== null) points.push({ x: i, y: position }); });
+        fitted.forEach((position, i) => {
+            if (position !== null) points.push({ x: i, y: position });
+        });
 
         const isClose = (line, point) => Math.abs(point.y - line.at(point.x)) <= STEADY_TOLERANCE;
         const sections = [];
@@ -90,7 +92,9 @@ Continua.AnalysisSteadySections = (() => {
 
                 const next = points.slice(stop, stop + STEADY_STEP_BEATS);
 
-                if (next.filter(point => isClose(line, point)).length < next.length * Continua.AnalysisKickFitting.MIN_CLOSE_SHARE) break;
+                if (next.filter(point => isClose(line, point)).length < next.length * Continua.AnalysisKickFitting.MIN_CLOSE_SHARE) {
+                    break;
+                }
 
                 const longer = getSteadyLine(points.slice(start, stop + next.length));
 
@@ -105,8 +109,13 @@ Continua.AnalysisSteadySections = (() => {
             let first = start;
             let end = stop;
 
-            while (isFar(points[first])) first++;
-            while (isFar(points[end - 1])) end--;
+            while (isFar(points[first])) {
+                first++;
+            }
+
+            while (isFar(points[end - 1])) {
+                end--;
+            }
 
             const own = points.slice(first, end);
 
@@ -115,8 +124,12 @@ Continua.AnalysisSteadySections = (() => {
             const last = sections[sections.length - 1];
             const joined = last && joinSections(last.points, own);
 
-            if (joined) sections[sections.length - 1] = joined;
-            else sections.push({ points: own, line });
+            if (joined) {
+                sections[sections.length - 1] = joined;
+            }
+            else {
+                sections.push({ points: own, line });
+            }
 
             start = stop;
         }
@@ -128,7 +141,9 @@ Continua.AnalysisSteadySections = (() => {
     // where a line has them: if not, the tempo's different there.
     const areBeatsNear = (line, beats, from, to) => {
 
-        for (let i = from; i <= to; i++) if (Math.abs(beats[i] - line.at(i)) > STEADY_BEATS_TOLERANCE) return false;
+        for (let i = from; i <= to; i++) {
+            if (Math.abs(beats[i] - line.at(i)) > STEADY_BEATS_TOLERANCE) return false;
+        }
 
         return true;
     };
@@ -148,10 +163,17 @@ Continua.AnalysisSteadySections = (() => {
             let from = points[0].x;
             let to = points[points.length - 1].x;
 
-            if (fitted.slice(0, from).every(position => position === null) && areBeatsNear(line, beats, 0, from)) from = 0;
-            if (fitted.slice(to + 1).every(position => position === null) && areBeatsNear(line, beats, to, beats.length - 1)) to = beats.length - 1;
+            if (fitted.slice(0, from).every(position => position === null) && areBeatsNear(line, beats, 0, from)) {
+                from = 0;
+            }
 
-            for (let i = from; i <= to; i++) result[i] = line.at(i);
+            if (fitted.slice(to + 1).every(position => position === null) && areBeatsNear(line, beats, to, beats.length - 1)) {
+                to = beats.length - 1;
+            }
+
+            for (let i = from; i <= to; i++) {
+                result[i] = line.at(i);
+            }
         }
 
         return result;

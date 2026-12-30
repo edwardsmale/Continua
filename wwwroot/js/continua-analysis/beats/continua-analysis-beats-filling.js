@@ -10,7 +10,9 @@ Continua.AnalysisBeatsFilling = (() => {
 
     const addBeats = (list, start, stop, beatLength) => {
 
-        for (let pos = start; pos + beatLength * 0.5 < stop; pos += beatLength) list.push(pos);
+        for (let pos = start; pos + beatLength * 0.5 < stop; pos += beatLength) {
+            list.push(pos);
+        }
     };
 
     /**
@@ -159,7 +161,9 @@ Continua.AnalysisBeatsFilling = (() => {
         // A whole number of bars before.
         before = before.slice(0, before.length - before.length % 4);
 
-        for (const [ix, value] of before.reverse()) extended.set(ix, value);
+        for (const [ix, value] of before.reverse()) {
+            extended.set(ix, value);
+        }
 
         beats.forEach((beat, index) => extended.set(index, beat));
 

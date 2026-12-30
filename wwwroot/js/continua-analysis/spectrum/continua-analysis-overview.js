@@ -51,9 +51,15 @@ Continua.AnalysisOverview = (() => {
 
                     const value = magnitudes[s * NUM_FREQS + f];
 
-                    if (f < VLF_FREQ) low += value;
-                    else if (f < LF_FREQ) mid += value;
-                    else high += value * 2;
+                    if (f < VLF_FREQ) {
+                        low += value;
+                    }
+                    else if (f < LF_FREQ) {
+                        mid += value;
+                    }
+                    else {
+                        high += value * 2;
+                    }
                 }
             }
 

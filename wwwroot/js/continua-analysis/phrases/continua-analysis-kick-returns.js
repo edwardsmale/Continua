@@ -41,13 +41,20 @@ Continua.AnalysisKickReturns = (() => {
                 const typical = Math.min(getMedian(before), getMedian(after));
 
                 // Not where they come back much weaker or stronger, which is another sound.
-                if (typical * MAX_RETURN_CHANGE < Math.max(getMedian(before), getMedian(after))) continue;
-                if (typical < MIN_RETURN_THUMP || maxOf(between) > typical * KICK_GAP_SHARE) continue;
+                if (typical * MAX_RETURN_CHANGE < Math.max(getMedian(before), getMedian(after))) {
+                    continue;
+                }
+
+                if (typical < MIN_RETURN_THUMP || maxOf(between) > typical * KICK_GAP_SHARE) {
+                    continue;
+                }
 
                 const hasKick = (thump) => thump >= typical * KICK_PRESENT_SHARE;
                 const isSteady = (values) => values.filter(hasKick).length >= KICK_RETURN_BEATS - 1;
 
-                if (isSteady(before) && isSteady(after) && hasKick(before[before.length - 1]) && after[0] >= getMedian(after)) returns.push(index);
+                if (isSteady(before) && isSteady(after) && hasKick(before[before.length - 1]) && after[0] >= getMedian(after)) {
+                    returns.push(index);
+                }
             }
         }
 

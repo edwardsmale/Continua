@@ -31,15 +31,21 @@ Continua.AnalysisFftData = (() => {
 
             let vlfTotal = 0;
 
-            for (let f = 1; f < VLF_FREQ; f++) vlfTotal += magnitudes[magIndex + f];
+            for (let f = 1; f < VLF_FREQ; f++) {
+                vlfTotal += magnitudes[magIndex + f];
+            }
 
             let lfTotal = vlfTotal;
 
-            for (let f = VLF_FREQ; f < LF_FREQ; f++) lfTotal += magnitudes[magIndex + f];
+            for (let f = VLF_FREQ; f < LF_FREQ; f++) {
+                lfTotal += magnitudes[magIndex + f];
+            }
 
             let total = lfTotal;
 
-            for (let f = LF_FREQ; f < NUM_FREQS; f++) total += magnitudes[magIndex + f];
+            for (let f = LF_FREQ; f < NUM_FREQS; f++) {
+                total += magnitudes[magIndex + f];
+            }
 
             fft.sliceMags[i] = total;
             fft.sliceLFs[i] = lfTotal / 33554432;
@@ -77,7 +83,9 @@ Continua.AnalysisFftData = (() => {
 
         let sliceMagsTotal = 0;
 
-        for (let i = 0; i < numSlices; i++) sliceMagsTotal += fft.sliceMags[i];
+        for (let i = 0; i < numSlices; i++) {
+            sliceMagsTotal += fft.sliceMags[i];
+        }
 
         const vlfFactor = sliceMagsTotal > 0 ? 46000000 / (sliceMagsTotal / numSlices) : 0;
 

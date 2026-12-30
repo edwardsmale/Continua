@@ -37,7 +37,6 @@ Continua.NowPlayingWaveforms = () => {
             const { context, width, height } = Continua.Waveform.prepareCanvas(overview);
 
             if (current) {
-
                 overviewLines.show([Continua.Waveform.drawWaveform(context, width, current.analysis, { from: 0, to: current.duration, playhead: current.position, lane: { top: 0, height } })]);
             }
             else {
@@ -72,7 +71,9 @@ Continua.NowPlayingWaveforms = () => {
         }
     };
 
-    for (const canvas of [overview, detail]) Ren.AddContextMenuItems(canvas, Continua.WaveformStyle.getMenuItems);
+    for (const canvas of [overview, detail]) {
+        Ren.AddContextMenuItems(canvas, Continua.WaveformStyle.getMenuItems);
+    }
 
     return {
         overview,

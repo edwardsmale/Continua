@@ -42,9 +42,15 @@ Continua.Tags = (() => {
 
             const extension = path.split(".").pop().toLowerCase();
 
-            if (extension === "flac") await Continua.TagsVorbis.readFlac(file, tags);
-            else if (extension === "ogg" || extension === "oga" || extension === "opus") await Continua.TagsVorbis.readOgg(file, tags);
-            else if (["m4a", "mp4", "aac", "alac", "m4b"].includes(extension) && await Continua.TagsMp4.readMp4(file, tags)) { /* read */ }
+            if (extension === "flac") {
+                await Continua.TagsVorbis.readFlac(file, tags);
+            }
+            else if (extension === "ogg" || extension === "oga" || extension === "opus") {
+                await Continua.TagsVorbis.readOgg(file, tags);
+            }
+            else if (["m4a", "mp4", "aac", "alac", "m4b"].includes(extension) && await Continua.TagsMp4.readMp4(file, tags)) {
+                // It has been read.
+            }
             else {
 
                 await Continua.TagsId3.readId3v2(file, tags);

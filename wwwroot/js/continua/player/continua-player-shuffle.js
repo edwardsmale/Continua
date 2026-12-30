@@ -48,7 +48,9 @@ Continua.PlayerShuffle = (() => {
                 left.delete(index);
                 order.push(index);
 
-                for (const j of neighbours[index]) nearby[j]--;
+                for (const j of neighbours[index]) {
+                    nearby[j]--;
+                }
             };
 
             if (mixable.length) take(Math.floor(Math.random() * mixable.length));
@@ -73,7 +75,9 @@ Continua.PlayerShuffle = (() => {
                 let pick = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
                 let k = 0;
 
-                while (k < weights.length - 1 && pick >= weights[k]) pick -= weights[k++];
+                while (k < weights.length - 1 && pick >= weights[k]) {
+                    pick -= weights[k++];
+                }
 
                 take(candidates[k]);
             }

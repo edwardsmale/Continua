@@ -27,7 +27,9 @@ Continua.Decoder = (() => {
         cache.delete(trackId);
         cache.set(trackId, buffer);
 
-        while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value);
+        while (cache.size > CACHE_SIZE) {
+            cache.delete(cache.keys().next().value);
+        }
     };
 
     /**

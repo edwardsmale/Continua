@@ -121,8 +121,12 @@ Continua.WaveformStyle = (() => {
 
     const setValue = (name, value) => {
 
-        if (value === getStandard(name)) delete changes[name];
-        else changes[name] = value;
+        if (value === getStandard(name)) {
+            delete changes[name];
+        }
+        else {
+            changes[name] = value;
+        }
 
         updateStylesheet();
         if (name === "wave-height") waveHeightChanged();
@@ -133,7 +137,9 @@ Continua.WaveformStyle = (() => {
 
         for (const key of Object.keys(LINES)) {
 
-            for (const theme of THEMES) Ren.Messages.Requests.closeColourPickerWindow.notify(`${COLOUR_PICKER_GROUP}${key}-colour-${theme}`);
+            for (const theme of THEMES) {
+                Ren.Messages.Requests.closeColourPickerWindow.notify(`${COLOUR_PICKER_GROUP}${key}-colour-${theme}`);
+            }
         }
     };
 
@@ -149,7 +155,9 @@ Continua.WaveformStyle = (() => {
     // Each colour as it's picked, while the picker's still open.
     Ren.Messages.Events.colourPicked.handle((group, colour) => {
 
-        if (String(group).startsWith(COLOUR_PICKER_GROUP)) setValue(group.substring(COLOUR_PICKER_GROUP.length), colour);
+        if (String(group).startsWith(COLOUR_PICKER_GROUP)) {
+            setValue(group.substring(COLOUR_PICKER_GROUP.length), colour);
+        }
     });
 
     /**

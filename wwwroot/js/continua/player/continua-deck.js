@@ -154,7 +154,9 @@ Continua.Deck = (() => {
 
                 const p = position - segment.p0;
 
-                if (isSteady(segment)) return segment.r0 > 0 ? segment.t0 + p / segment.r0 : Infinity;
+                if (isSteady(segment)) {
+                    return segment.r0 > 0 ? segment.t0 + p / segment.r0 : Infinity;
+                }
 
                 // p = r0 * dt + 0.5 * k * dt^2, for the ramp's slope k.
                 const k = (segment.r1 - segment.r0) / (segment.t1 - segment.t0);
@@ -239,8 +241,12 @@ Continua.Deck = (() => {
 
                 const middle = (low + high) >> 1;
 
-                if (beats[middle] < position) low = middle + 1;
-                else high = middle;
+                if (beats[middle] < position) {
+                    low = middle + 1;
+                }
+                else {
+                    high = middle;
+                }
             }
 
             return low;

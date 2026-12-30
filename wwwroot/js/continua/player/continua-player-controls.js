@@ -54,7 +54,9 @@ Continua.PlayerControls = (() => {
 
         let bar = 0;
 
-        while (bar + 1 < downbeats.length && downbeats[bar + 1] <= position) bar++;
+        while (bar + 1 < downbeats.length && downbeats[bar + 1] <= position) {
+            bar++;
+        }
 
         // The last bar's end is a bar on from its start.
         const start = downbeats[bar];
@@ -162,10 +164,16 @@ Continua.PlayerControls = (() => {
      */
     const holdQueue = (holder, value) => {
 
-        if (value) State.queueHolders.add(holder);
-        else State.queueHolders.delete(holder);
+        if (value) {
+            State.queueHolders.add(holder);
+        }
+        else {
+            State.queueHolders.delete(holder);
+        }
 
-        if (State.queueHolders.size && State.plan && !State.plan.committed && !State.plan.isAsap) State.plan = null;
+        if (State.queueHolders.size && State.plan && !State.plan.committed && !State.plan.isAsap) {
+            State.plan = null;
+        }
 
         State.changed();
     };

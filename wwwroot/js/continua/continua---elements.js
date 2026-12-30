@@ -17,10 +17,18 @@ Continua.Elements = (() => {
 
             if (value === null || value === undefined || value === false) continue;
 
-            if (name.startsWith("on")) element.addEventListener(name.substring(2).toLowerCase(), value);
-            else if (name === "class") element.className = value;
-            else if (name === "html") element.innerHTML = value;
-            else element.setAttribute(name, value === true ? "" : value);
+            if (name.startsWith("on")) {
+                element.addEventListener(name.substring(2).toLowerCase(), value);
+            }
+            else if (name === "class") {
+                element.className = value;
+            }
+            else if (name === "html") {
+                element.innerHTML = value;
+            }
+            else {
+                element.setAttribute(name, value === true ? "" : value);
+            }
         }
 
         for (const child of children.flat()) {

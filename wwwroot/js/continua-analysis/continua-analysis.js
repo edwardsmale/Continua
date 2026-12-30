@@ -67,11 +67,15 @@ Continua.Analysis = (() => {
 
         let sliceMagsMax = 0;
 
-        for (let i = 0; i < fft.sliceMags.length; i++) sliceMagsMax = Math.max(sliceMagsMax, fft.sliceMags[i]);
+        for (let i = 0; i < fft.sliceMags.length; i++) {
+            sliceMagsMax = Math.max(sliceMagsMax, fft.sliceMags[i]);
+        }
 
         let vlfMax = 0;
 
-        for (let i = 0; i < fft.vlfScores.length; i++) vlfMax = Math.max(vlfMax, fft.vlfScores[i]);
+        for (let i = 0; i < fft.vlfScores.length; i++) {
+            vlfMax = Math.max(vlfMax, fft.vlfScores[i]);
+        }
 
         const a = {
             fft,
@@ -84,7 +88,9 @@ Continua.Analysis = (() => {
 
         try {
 
-            if (fft.trackLength < getBeatLength(MIN_BPM) * MIX_BEATS * 2) throw Continua.AnalysisFailure.create("Too short");
+            if (fft.trackLength < getBeatLength(MIN_BPM) * MIX_BEATS * 2) {
+                throw Continua.AnalysisFailure.create("Too short");
+            }
 
             Continua.AnalysisInitialBpm.determineInitialBpm(a, options.tagBpm || null);
             progress(0.45);
@@ -104,7 +110,10 @@ Continua.Analysis = (() => {
 
             // As a list only if they're not simply every fourth beat (see the page's Continua.Downbeats).
             result.firstDownbeat = a.downbeats[0] % 4;
-            if (a.downbeats.some((index, i) => index !== a.downbeats[0] + i * 4)) result.downbeats = a.downbeats;
+
+            if (a.downbeats.some((index, i) => index !== a.downbeats[0] + i * 4)) {
+                result.downbeats = a.downbeats;
+            }
 
             result.phraseStarts = a.phrases.phraseStarts;
             result.eightBarStarts = a.phrases.eightBarStarts;

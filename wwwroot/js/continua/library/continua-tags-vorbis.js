@@ -68,7 +68,6 @@ Continua.TagsVorbis = (() => {
                 if (sampleRate) tags.duration = totalSamples / sampleRate;
             }
             else if (type === 4) {
-
                 readVorbisComments(bytes.subarray(start, start + length), 0, tags);
             }
 

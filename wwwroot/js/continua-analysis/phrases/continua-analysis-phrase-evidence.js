@@ -30,7 +30,9 @@ Continua.AnalysisPhraseEvidence = (() => {
 
         const changes = [];
 
-        for (let i = 0; i <= sounds.length; i++) changes.push(Continua.AnalysisSounds.getSoundChange(sounds, i, 4));
+        for (let i = 0; i <= sounds.length; i++) {
+            changes.push(Continua.AnalysisSounds.getSoundChange(sounds, i, 4));
+        }
 
         const typical = getMedian(changes.filter(change => change > 0));
         const excess = (index) => index >= 0 && index < changes.length ? Math.max(0, changes[index] - typical) : 0;

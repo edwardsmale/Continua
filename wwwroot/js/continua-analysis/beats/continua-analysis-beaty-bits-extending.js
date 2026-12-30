@@ -35,7 +35,9 @@ Continua.AnalysisBeatyBitsExtending = (() => {
 
                 const last = bit.beats.length - 1;
 
-                for (let j = 0; j < last; j++) bit.beats[j] += bit.beatLengths[j] * 0.5;
+                for (let j = 0; j < last; j++) {
+                    bit.beats[j] += bit.beatLengths[j] * 0.5;
+                }
 
                 bit.beats[last] += bit.beatLengths[last - 1] * 0.5;
                 Continua.AnalysisBeatyBits.updateBeatLengths(bit);
@@ -199,7 +201,9 @@ Continua.AnalysisBeatyBitsExtending = (() => {
                     between.push(q);
                 }
 
-                for (const beat of between) bit.beats.push(beat);
+                for (const beat of between) {
+                    bit.beats.push(beat);
+                }
 
                 bit.beats.push(pos);
             }

@@ -21,7 +21,9 @@ Continua.AnalysisKickMeasures = (() => {
             const centre = Math.round(toSeconds(position) * 1000);
             let steepest = 0;
 
-            for (let ms = Math.max(1, centre - reach); ms <= Math.min(full.length - 2, centre + reach); ms++) steepest = Math.max(steepest, full[ms + 1] - full[ms - 1]);
+            for (let ms = Math.max(1, centre - reach); ms <= Math.min(full.length - 2, centre + reach); ms++) {
+                steepest = Math.max(steepest, full[ms + 1] - full[ms - 1]);
+            }
 
             total += steepest;
         }
@@ -40,7 +42,9 @@ Continua.AnalysisKickMeasures = (() => {
 
             let sum = 0;
 
-            for (let ms = from; ms < to; ms++) sum += low[Math.max(0, Math.min(low.length - 1, ms))];
+            for (let ms = from; ms < to; ms++) {
+                sum += low[Math.max(0, Math.min(low.length - 1, ms))];
+            }
 
             return sum / (to - from);
         };

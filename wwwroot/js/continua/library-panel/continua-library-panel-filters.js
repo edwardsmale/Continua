@@ -26,7 +26,9 @@ Continua.LibraryPanelFilters = (library) => {
         genreSelect.innerHTML = "";
         genreSelect.append(h("option", { value: "" }, "All genres"));
 
-        for (const name of genres) genreSelect.append(h("option", { value: name, selected: name === chosen }, name));
+        for (const name of genres) {
+            genreSelect.append(h("option", { value: name, selected: name === chosen }, name));
+        }
     };
 
     return { search, genreSelect, renderGenres };

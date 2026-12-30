@@ -123,7 +123,9 @@ Continua.TestCasesWindowGrid = (view) => {
 
     const destroyGrid = () => {
 
-        if (view.visualisation) Ren.VisualisationCollection.destroyVisualisation(view.visualisation);
+        if (view.visualisation) {
+            Ren.VisualisationCollection.destroyVisualisation(view.visualisation);
+        }
 
         view.visualisation = null;
     };

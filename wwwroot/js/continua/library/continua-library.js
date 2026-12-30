@@ -28,7 +28,9 @@ Continua.Library = (() => {
 
         const source = Contents.fileSources.get(trackId);
 
-        if (!source) throw new Error("This track's folder isn't connected.  Add the folder again to play it.");
+        if (!source) {
+            throw new Error("This track's folder isn't connected.  Add the folder again to play it.");
+        }
 
         return source instanceof File ? source : source.getFile();
     };
@@ -79,7 +81,9 @@ Continua.Library = (() => {
 
         Contents.folders = await Continua.Store.getAll("folders");
 
-        for (const track of await Continua.Store.getAll("tracks")) Contents.tracks.set(track.id, track);
+        for (const track of await Continua.Store.getAll("tracks")) {
+            Contents.tracks.set(track.id, track);
+        }
 
         await Continua.LibraryDuplicates.load();
         await Continua.LibraryDuplicates.settle();
@@ -89,7 +93,6 @@ Continua.Library = (() => {
         for (const folder of Contents.folders) {
 
             if (folder.handle && await folder.handle.queryPermission({ mode: "read" }) !== "granted") {
-
                 Contents.foldersNeedingPermission.push(folder);
             }
         }

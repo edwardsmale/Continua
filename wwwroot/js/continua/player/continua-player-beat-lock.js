@@ -15,9 +15,13 @@ Continua.PlayerBeatLock = (() => {
 
         const last = beats.length - 1;
 
-        if (index < 0) return beats[0] + index * (beats[Math.min(8, last)] - beats[0]) / Math.min(8, last);
+        if (index < 0) {
+            return beats[0] + index * (beats[Math.min(8, last)] - beats[0]) / Math.min(8, last);
+        }
 
-        if (index > last) return beats[last] + (index - last) * (beats[last] - beats[Math.max(0, last - 8)]) / Math.min(8, last);
+        if (index > last) {
+            return beats[last] + (index - last) * (beats[last] - beats[Math.max(0, last - 8)]) / Math.min(8, last);
+        }
 
         const below = Math.floor(index);
 
@@ -31,14 +35,21 @@ Continua.PlayerBeatLock = (() => {
         let high = beats.length - 1;
 
         if (position <= beats[0]) return (position - beats[0]) / (beats[1] - beats[0]);
-        if (position >= beats[high]) return high + (position - beats[high]) / (beats[high] - beats[high - 1]);
+
+        if (position >= beats[high]) {
+            return high + (position - beats[high]) / (beats[high] - beats[high - 1]);
+        }
 
         while (high - low > 1) {
 
             const middle = (low + high) >> 1;
 
-            if (beats[middle] <= position) low = middle;
-            else high = middle;
+            if (beats[middle] <= position) {
+                low = middle;
+            }
+            else {
+                high = middle;
+            }
         }
 
         return low + (position - beats[low]) / (beats[high] - beats[low]);
@@ -71,7 +82,9 @@ Continua.PlayerBeatLock = (() => {
 
         const times = [];
 
-        for (let k = 0; k <= transition.beats; k++) times.push(outgoing.timeAtPosition(beatPosition(outBeats, outFirst + k)));
+        for (let k = 0; k <= transition.beats; k++) {
+            times.push(outgoing.timeAtPosition(beatPosition(outBeats, outFirst + k)));
+        }
 
         const steps = [];
 
@@ -82,7 +95,9 @@ Continua.PlayerBeatLock = (() => {
 
             // A beat that would need the incoming track far off its own speed is one wrongly
             // found: the mix is played at the planned rate instead.
-            if (!(duration > 0) || !(Math.abs(rate - transition.rate) <= MAX_RATE_CHANGE)) return null;
+            if (!(duration > 0) || !(Math.abs(rate - transition.rate) <= MAX_RATE_CHANGE)) {
+                return null;
+            }
 
             steps.push({ t: times[k], rate });
         }

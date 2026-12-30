@@ -19,7 +19,9 @@ Continua.Downbeats = (() => {
 
         const indexes = [];
 
-        for (let index = first; index < count; index += BAR) indexes.push(index);
+        for (let index = first; index < count; index += BAR) {
+            indexes.push(index);
+        }
 
         return indexes;
     };
@@ -39,8 +41,12 @@ Continua.Downbeats = (() => {
 
         analysis.firstDownbeat = (indexes[0] || 0) % BAR;
 
-        if (isRegular) delete analysis.downbeats;
-        else analysis.downbeats = indexes;
+        if (isRegular) {
+            delete analysis.downbeats;
+        }
+        else {
+            analysis.downbeats = indexes;
+        }
     };
 
     // Downbeats moved by a number of beats, with bars added where that leaves room for them: at the start of
@@ -52,8 +58,18 @@ Continua.Downbeats = (() => {
 
         if (!moved.length) return kept.slice();
 
-        if (kept.length) while (moved[0] - lastKept >= BAR * 2) moved.unshift(moved[0] - BAR);
-        else while (moved[0] >= BAR) moved.unshift(moved[0] - BAR);
+        if (kept.length) {
+
+            while (moved[0] - lastKept >= BAR * 2) {
+                moved.unshift(moved[0] - BAR);
+            }
+        }
+        else {
+
+            while (moved[0] >= BAR) {
+                moved.unshift(moved[0] - BAR);
+            }
+        }
 
         return kept.concat(moved, everyBarFrom(moved[moved.length - 1] + BAR, count));
     };
@@ -101,7 +117,9 @@ Continua.Downbeats = (() => {
         analysis.phraseStarts = shift(analysis.phraseStarts);
         analysis.eightBarStarts = shift(analysis.eightBarStarts);
 
-        for (const key of ["mixIn", "mixOut"]) if (analysis[key]) movePoint(analysis, key, analysis[key].beatIndex + beats);
+        for (const key of ["mixIn", "mixOut"]) {
+            if (analysis[key]) movePoint(analysis, key, analysis[key].beatIndex + beats);
+        }
     };
 
     /**
@@ -127,7 +145,9 @@ Continua.Downbeats = (() => {
 
         for (const key of ["mixIn", "mixOut"]) {
 
-            if (analysis[key]?.beatIndex >= from) movePoint(analysis, key, analysis[key].beatIndex + beats);
+            if (analysis[key]?.beatIndex >= from) {
+                movePoint(analysis, key, analysis[key].beatIndex + beats);
+            }
         }
     };
 
@@ -164,7 +184,9 @@ Continua.Downbeats = (() => {
 
             let next = after(phrases.kept[phrases.kept.length - 1]);
 
-            for (; phrases.moved[0] - next >= PHRASE; next = after(next)) if (next >= from) added.push(next);
+            for (; phrases.moved[0] - next >= PHRASE; next = after(next)) {
+                if (next >= from) added.push(next);
+            }
         }
 
         analysis.phraseStarts = phrases.kept.concat(added, phrases.moved);

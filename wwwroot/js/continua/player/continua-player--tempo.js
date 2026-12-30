@@ -30,7 +30,6 @@ Continua.PlayerTempo = (() => {
             const rate = tempo / (incomingBpm * multiple);
 
             if (Math.abs(rate - 1) <= MAX_RATE_CHANGE && (!best || Math.abs(rate - 1) < Math.abs(best.rate - 1))) {
-
                 best = { rate, multiple };
             }
         }

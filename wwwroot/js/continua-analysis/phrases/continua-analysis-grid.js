@@ -20,7 +20,9 @@ Continua.AnalysisGrid = (() => {
 
         const downbeats = [];
 
-        phases.forEach((phase, half) => { if (mod(half - phase, 2) === 0) downbeats.push(half * 2); });
+        phases.forEach((phase, half) => {
+            if (mod(half - phase, 2) === 0) downbeats.push(half * 2);
+        });
 
         return downbeats;
     };
@@ -114,7 +116,9 @@ Continua.AnalysisGrid = (() => {
             const beatLength = (a.beats[4] - a.beats[0]) / 4;
             const added = [];
 
-            for (let i = 1; i <= 4 - downbeat && a.beats[0] - beatLength * i >= -beatLength * Continua.AnalysisPhrasePlace.START_TOLERANCE; i++) added.unshift(Math.max(0, a.beats[0] - beatLength * i));
+            for (let i = 1; i <= 4 - downbeat && a.beats[0] - beatLength * i >= -beatLength * Continua.AnalysisPhrasePlace.START_TOLERANCE; i++) {
+                added.unshift(Math.max(0, a.beats[0] - beatLength * i));
+            }
 
             const isAdding = added.length === 4 - downbeat;
 
@@ -153,7 +157,9 @@ Continua.AnalysisGrid = (() => {
 
         const slips = a.phrasePhases.filter((phase, half) => half > 0 && phase !== a.phrasePhases[half - 1]).length;
 
-        if (slips) a.warnings.push("The phrases slip " + slips + " time" + (slips === 1 ? "" : "s") + " (a phrase longer or shorter than 4 bars)");
+        if (slips) {
+            a.warnings.push("The phrases slip " + slips + " time" + (slips === 1 ? "" : "s") + " (a phrase longer or shorter than 4 bars)");
+        }
     };
 
     return { SHORT_PHRASE_EVIDENCE, isPhraseStart, chooseGrid };

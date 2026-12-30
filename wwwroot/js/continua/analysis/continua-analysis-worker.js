@@ -33,8 +33,12 @@ Continua.AnalysisWorker = (() => {
 
                 pending.delete(id);
 
-                if (error) job.reject(new Error(error));
-                else job.resolve(result);
+                if (error) {
+                    job.reject(new Error(error));
+                }
+                else {
+                    job.resolve(result);
+                }
             };
         }
 

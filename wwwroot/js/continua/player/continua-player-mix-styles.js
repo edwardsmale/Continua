@@ -90,12 +90,16 @@ Continua.PlayerMixStyles = (() => {
             const start = i;
 
             // A half beat's dip doesn't end one.
-            while (i + 1 < count && (isLoud[i + 1] || isLoud[i + 2])) i++;
+            while (i + 1 < count && (isLoud[i + 1] || isLoud[i + 2])) {
+                i++;
+            }
 
             const halves = Math.max(2, i + 1 - start);
 
             // The last bar is where the track is brought in.
-            if (halves <= MAX_STAB_HALVES && start + halves <= count - BAR * 2) stabs.push({ from: start / 2, to: (start + halves) / 2 });
+            if (halves <= MAX_STAB_HALVES && start + halves <= count - BAR * 2) {
+                stabs.push({ from: start / 2, to: (start + halves) / 2 });
+            }
         }
 
         // Those that run into one another are one.
@@ -105,8 +109,12 @@ Continua.PlayerMixStyles = (() => {
 
             const last = joined[joined.length - 1];
 
-            if (last && stab.from - last.to < 0.5) last.to = Math.max(last.to, stab.to);
-            else joined.push(stab);
+            if (last && stab.from - last.to < 0.5) {
+                last.to = Math.max(last.to, stab.to);
+            }
+            else {
+                joined.push(stab);
+            }
         }
 
         const share = joined.reduce((sum, stab) => sum + stab.to - stab.from, 0) / (beats / 2);
@@ -192,7 +200,10 @@ Continua.PlayerMixStyles = (() => {
 
             if (style === "blend") return { style };
             if (style === "filter") return { style, drop: findDrop(incoming, inIndex, beats) };
-            if (style === "cuts" && canCut(outgoing, outIndex, incoming, inIndex, beats)) return { style, cuts: getCuts(beats) };
+
+            if (style === "cuts" && canCut(outgoing, outIndex, incoming, inIndex, beats)) {
+                return { style, cuts: getCuts(beats) };
+            }
 
             if (style === "stabs") {
 

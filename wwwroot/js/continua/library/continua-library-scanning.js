@@ -71,7 +71,6 @@ Continua.LibraryScanning = (() => {
             const path = prefix + entry.name;
 
             if (entry.kind === "directory") {
-
                 await scanDirectory(folder, entry, path + "/", found, changed);
             }
             else if (isAudioFile(entry.name)) {

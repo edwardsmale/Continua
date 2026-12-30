@@ -57,7 +57,9 @@ Continua.AnalysisLeftPhrase = (() => {
             const score4 = Continua.AnalysisPhraseScores.getPh(a, key, 4);
             const score16 = Continua.AnalysisPhraseScores.getPh(a, key, 16);
 
-            if (score4 > 0 && score16 > 0) scores.set(key, score16 / Math.pow(key, LEFT_PHRASE_NEARNESS));
+            if (score4 > 0 && score16 > 0) {
+                scores.set(key, score16 / Math.pow(key, LEFT_PHRASE_NEARNESS));
+            }
         }
 
         return scores;

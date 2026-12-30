@@ -107,7 +107,9 @@ Continua.AnalysisKickOnsets = (() => {
 
         let level = -Infinity;
 
-        for (let ms = bestMs; ms < Math.min(envelope.length, bestMs + 15); ms++) level = Math.max(level, envelope[ms]);
+        for (let ms = bestMs; ms < Math.min(envelope.length, bestMs + 15); ms++) {
+            level = Math.max(level, envelope[ms]);
+        }
 
         // The attack: the whole band's steepest rise from a little before the low band's to just after.
         const full = envelopes.full;

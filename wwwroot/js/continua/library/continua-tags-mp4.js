@@ -25,7 +25,6 @@ Continua.TagsMp4 = (() => {
                 headerSize = 16;
             }
             else if (size === 0) {
-
                 size = stop - offset;
             }
 
@@ -53,8 +52,12 @@ Continua.TagsMp4 = (() => {
 
             if (offset === 0 && type !== "ftyp") return false;
 
-            if (size === 1) size = readUint32(header, 12) + readUint32(header, 8) * 4294967296;
-            else if (size === 0) size = file.size - offset;
+            if (size === 1) {
+                size = readUint32(header, 12) + readUint32(header, 8) * 4294967296;
+            }
+            else if (size === 0) {
+                size = file.size - offset;
+            }
 
             if (size < 8) break;
 
@@ -115,19 +118,15 @@ Continua.TagsMp4 = (() => {
             const value = moov.subarray(data.start + 8, data.stop);
 
             if (names[item.type]) {
-
                 tags[names[item.type]] ||= cleanText(utf8.decode(value));
             }
             else if (item.type === "tmpo" && value.length >= 2) {
-
                 tags.bpm ||= String((value[0] << 8) | value[1]);
             }
             else if (item.type === "trkn" && value.length >= 4) {
-
                 tags.trackNumber ||= String((value[2] << 8) | value[3]);
             }
             else if (item.type === "gnre" && value.length >= 2) {
-
                 tags.genre ||= GENRES[((value[0] << 8) | value[1]) - 1] || "";
             }
         }

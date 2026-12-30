@@ -19,14 +19,21 @@ Continua.AnalysisBeatyBits = (() => {
 
         bit.beatLengths = [];
 
-        for (let i = 0; i < bit.beats.length - 1; i++) bit.beatLengths.push(bit.beats[i + 1] - bit.beats[i]);
+        for (let i = 0; i < bit.beats.length - 1; i++) {
+            bit.beatLengths.push(bit.beats[i + 1] - bit.beats[i]);
+        }
     };
 
     const flatten = (beatyBits) => {
 
         const beats = [];
 
-        for (const bit of beatyBits) for (const beat of bit.beats) beats.push(beat);
+        for (const bit of beatyBits) {
+
+            for (const beat of bit.beats) {
+                beats.push(beat);
+            }
+        }
 
         return beats;
     };

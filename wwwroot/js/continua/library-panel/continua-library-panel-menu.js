@@ -20,12 +20,10 @@ Continua.LibraryPanelMenu = (library) => {
         ];
 
         for (const playlist of Continua.Playlists.getAll()) {
-
             items.push({ text: "Add to " + playlist.name, id: "continua-add-to-" + playlist.id, action: () => Continua.Playlists.addTracks(playlist.id, [track.id]) });
         }
 
         if (row.playlistIndex !== undefined) {
-
             items.push({ text: "Remove from this playlist", id: "continua-remove-from-playlist", action: () => Continua.Playlists.removeTrackAt(library.source, row.playlistIndex) });
         }
 

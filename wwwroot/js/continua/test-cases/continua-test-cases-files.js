@@ -22,7 +22,9 @@ Continua.TestCasesFiles = (() => {
 
         const data = JSON.parse(json);
 
-        if (![TEST_CASES_FORMAT, EARLIER_TEST_CASES_FORMAT].includes(data.format)) throw new Error("That isn't a file of Continua test cases.");
+        if (![TEST_CASES_FORMAT, EARLIER_TEST_CASES_FORMAT].includes(data.format)) {
+            throw new Error("That isn't a file of Continua test cases.");
+        }
 
         let imported = 0;
         let unmatched = 0;

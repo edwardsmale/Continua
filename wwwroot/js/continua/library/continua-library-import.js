@@ -74,15 +74,20 @@ Continua.LibraryImport = (() => {
                     if (entry.format !== Continua.LibraryExport.FORMAT) break;
 
                     if (entry.version > Continua.LibraryExport.FORMAT_VERSION) {
-
                         throw new RangeError("That file is from a later version of Continua.  Refresh the page, and try again.");
                     }
 
                     isStarted = true;
                 }
-                else if (entry.end) isWhole = true;
-                else if (entry.store === "analyses") contents.analysisCount++;
-                else if (Array.isArray(contents[entry.store])) contents[entry.store].push(entry.value);
+                else if (entry.end) {
+                    isWhole = true;
+                }
+                else if (entry.store === "analyses") {
+                    contents.analysisCount++;
+                }
+                else if (Array.isArray(contents[entry.store])) {
+                    contents[entry.store].push(entry.value);
+                }
             }
         }
         catch (error) {
@@ -93,7 +98,10 @@ Continua.LibraryImport = (() => {
         }
 
         if (!isStarted) throw new Error("That isn't a file of a Continua library.");
-        if (!isWhole) throw new Error("That file is damaged or incomplete, so nothing was imported.  Export it again.");
+
+        if (!isWhole) {
+            throw new Error("That file is damaged or incomplete, so nothing was imported.  Export it again.");
+        }
 
         return contents;
     };

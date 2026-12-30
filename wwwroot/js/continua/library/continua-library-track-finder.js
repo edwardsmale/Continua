@@ -24,8 +24,12 @@ Continua.LibraryTrackFinder = (() => {
 
         const addTo = (map, key, track) => {
 
-            if (map.has(key)) map.get(key).push(track);
-            else map.set(key, [track]);
+            if (map.has(key)) {
+                map.get(key).push(track);
+            }
+            else {
+                map.set(key, [track]);
+            }
         };
 
         for (const track of Contents.tracks.values()) {

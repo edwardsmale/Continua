@@ -36,7 +36,9 @@ Continua.TestCasesRelinking = (() => {
             if (isAnyMoved) Continua.TestCases.changed();
         }
 
-        for (const { trackId } of await Continua.TestCases.getAll()) await restoreCorrections(trackId);
+        for (const { trackId } of await Continua.TestCases.getAll()) {
+            await restoreCorrections(trackId);
+        }
     };
 
     /**
@@ -50,7 +52,9 @@ Continua.TestCasesRelinking = (() => {
         const testCase = await Continua.Store.get("testCases", trackId);
         const track = Continua.Library.getTrack(trackId);
 
-        if (!testCase?.expected?.beats?.length || !track || testCase.restoredTo === trackId || !(testCase.savedOn < track.addedOn)) return;
+        if (!testCase?.expected?.beats?.length || !track || testCase.restoredTo === trackId || !(testCase.savedOn < track.addedOn)) {
+            return;
+        }
 
         // If it's not been analysed yet, it's done once it has.
         const analysis = await Continua.Analyser.getAnalysis(trackId);

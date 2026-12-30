@@ -94,8 +94,13 @@ Continua.AnalysisTempoCarrying = (() => {
             const isNear = (i) => Math.abs(onLine[i] - own[i]) <= Continua.AnalysisSteadySections.STEADY_BEATS_TOLERANCE;
             let { from, to } = best;
 
-            while (start === 0 && from > 0 && best.from < MIN_CARRIED_BEATS && isNear(from - 1)) from--;
-            while (stop === beats.length && to < own.length && own.length - best.to < MIN_CARRIED_BEATS && isNear(to)) to++;
+            while (start === 0 && from > 0 && best.from < MIN_CARRIED_BEATS && isNear(from - 1)) {
+                from--;
+            }
+
+            while (stop === beats.length && to < own.length && own.length - best.to < MIN_CARRIED_BEATS && isNear(to)) {
+                to++;
+            }
 
             // Measured against the beats as they are, but all moved to where they're best too: only beats that
             // don't keep to the attacks are to be moved, not those that are all a little early or late.
@@ -108,9 +113,13 @@ Continua.AnalysisTempoCarrying = (() => {
             const { shift, rises } = good[good.length >> 1];
             const attackCount = rises.slice(from, to).filter(rise => rise >= Continua.AnalysisKickOnsets.KICK_ATTACK_RISE).length;
 
-            if (to - from < MIN_CARRIED_BEATS || attackCount < (to - from) * MIN_CARRIED_ATTACK_SHARE || lineMost < ownMost * CARRIED_SHARPER) continue;
+            if (to - from < MIN_CARRIED_BEATS || attackCount < (to - from) * MIN_CARRIED_ATTACK_SHARE || lineMost < ownMost * CARRIED_SHARPER) {
+                continue;
+            }
 
-            for (let i = from; i < to; i++) result[start + i] = Math.max(0, onLine[i] + shift);
+            for (let i = from; i < to; i++) {
+                result[start + i] = Math.max(0, onLine[i] + shift);
+            }
         }
 
         return result;

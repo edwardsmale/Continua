@@ -78,7 +78,9 @@ Continua.PlayerSkipping = (() => {
             return;
         }
 
-        if (!State.current) return Continua.PlayerDecks.playNow(State.queue.shift()).then(State.queueChanged);
+        if (!State.current) {
+            return Continua.PlayerDecks.playNow(State.queue.shift()).then(State.queueChanged);
+        }
 
         if (State.plan?.committed) return;
 
@@ -111,7 +113,9 @@ Continua.PlayerSkipping = (() => {
      */
     const previous = () => {
 
-        if (State.current && State.current.positionAt(now()) > 5) return Continua.PlayerControls.seek(0);
+        if (State.current && State.current.positionAt(now()) > 5) {
+            return Continua.PlayerControls.seek(0);
+        }
 
         const trackId = State.history.pop();
 

@@ -37,7 +37,9 @@ Continua.AnalysisRightPhrase = (() => {
 
         if (phraseBeatIndex >= a.extendedLast) fitBeats -= (phraseBeatIndex - a.extendedLast) + 1;
 
-        if (!a.extendedBeats.has(startIndex) || !a.extendedBeats.has(phraseBeatIndex)) throw Continua.AnalysisFailure.create("No mix-out found");
+        if (!a.extendedBeats.has(startIndex) || !a.extendedBeats.has(phraseBeatIndex)) {
+            throw Continua.AnalysisFailure.create("No mix-out found");
+        }
 
         a.rightPhrase = Continua.AnalysisMixPhrases.makePhrase(a, startIndex, phraseBeatIndex, fitBeats);
     };
@@ -55,7 +57,9 @@ Continua.AnalysisRightPhrase = (() => {
             if (key - MIX_BEATS < earliest) continue;
 
             // With room for its start (16 beats at least) after the left phrase.
-            if (!a.extendedBeats.has(key - 16) || a.extendedBeats.get(key - 16) <= a.leftPhrase.stopPos) continue;
+            if (!a.extendedBeats.has(key - 16) || a.extendedBeats.get(key - 16) <= a.leftPhrase.stopPos) {
+                continue;
+            }
 
             const score4 = Continua.AnalysisPhraseScores.getPh(a, key - 64, 4);
             const score16 = Continua.AnalysisPhraseScores.getPh(a, key - 64, 16);

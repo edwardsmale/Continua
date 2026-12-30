@@ -21,15 +21,21 @@ Continua.AnalysisWindowPlayback = (view) => {
             // Asked to play, it does, even if it was paused.
             if (!Continua.Player.getState().isPlaying) Continua.Player.togglePause();
         }
-        else Continua.Player.playNow(view.trackId, time);
+        else {
+            Continua.Player.playNow(view.trackId, time);
+        }
     };
 
     // Pauses this track, or plays it on from where it was paused, or, if it's not in the player, from
     // the cursor.
     const playPauseButton = iconButton("play", "Play", () => {
 
-        if (isThisTrackPlaying()) Continua.Player.togglePause();
-        else playFrom(view.cursor);
+        if (isThisTrackPlaying()) {
+            Continua.Player.togglePause();
+        }
+        else {
+            playFrom(view.cursor);
+        }
     }, "continua-icon-button--filled");
 
     const updatePlayPauseButton = () => showPlayOrPause(playPauseButton, isThisTrackPlaying() && Continua.Player.getState().isPlaying);

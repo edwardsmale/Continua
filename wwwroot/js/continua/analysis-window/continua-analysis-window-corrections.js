@@ -29,7 +29,9 @@ Continua.AnalysisWindowCorrections = (view) => {
         view.working.eightBarStarts = shift(view.working.eightBarStarts || []);
 
         // A phrase start pushed off the start comes back on at the other end of its phrase.
-        if (bars > 0 && view.working.phraseStarts[0] >= 16) view.working.phraseStarts.unshift(view.working.phraseStarts[0] - 16);
+        if (bars > 0 && view.working.phraseStarts[0] >= 16) {
+            view.working.phraseStarts.unshift(view.working.phraseStarts[0] - 16);
+        }
 
         changedNow();
     };
@@ -99,7 +101,9 @@ Continua.AnalysisWindowCorrections = (view) => {
 
             const point = view.working[key];
 
-            if (point && view.working.beats[point.beatIndex] !== undefined) point.time = view.working.beats[point.beatIndex];
+            if (point && view.working.beats[point.beatIndex] !== undefined) {
+                point.time = view.working.beats[point.beatIndex];
+            }
         }
     };
 

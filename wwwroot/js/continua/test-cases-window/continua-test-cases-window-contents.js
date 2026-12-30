@@ -51,7 +51,9 @@ Continua.TestCasesWindowContents = (container) => {
 
         listening.found = found;
 
-        if (view.listening.isListeningTrackPlaying()) Continua.Player.previewAnalysis(testCase.trackId, view.listening.shownToPlayer());
+        if (view.listening.isListeningTrackPlaying()) {
+            Continua.Player.previewAnalysis(testCase.trackId, view.listening.shownToPlayer());
+        }
     });
 
     Continua.Events.continuaPlayerChanged.handle(view.listening.updatePlayListeningButton);

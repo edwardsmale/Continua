@@ -192,7 +192,10 @@ Continua.AnalysisPhraseSlips = (() => {
             const tryGrid = (start, halves) => {
 
                 if (halves.some((half, i) => i > 0 && half - halves[i - 1] < PHASES)) return;
-                if (halves.some(half => evidence[half] < MIN_SLIP_EVIDENCE && !given.includes(half))) return;
+
+                if (halves.some(half => evidence[half] < MIN_SLIP_EVIDENCE && !given.includes(half))) {
+                    return;
+                }
 
                 const changed = toPhases(start, halves, count);
                 const total = getTotal(changed);
@@ -202,16 +205,22 @@ Continua.AnalysisPhraseSlips = (() => {
 
             const sorted = (halves) => halves.sort((x, y) => x - y);
 
-            for (const phase of BAR_PHASES) if (phase !== first) tryGrid(phase, slips);
+            for (const phase of BAR_PHASES) {
+                if (phase !== first) tryGrid(phase, slips);
+            }
 
             for (let shift = -GRID_REACH; shift <= GRID_REACH; shift += 2) {
 
                 const moved = slips.map(half => half + shift);
 
-                if (shift && moved.every(half => half >= 2 && half + PHASES <= count)) tryGrid(mod(first + shift, PHASES), moved);
+                if (shift && moved.every(half => half >= 2 && half + PHASES <= count)) {
+                    tryGrid(mod(first + shift, PHASES), moved);
+                }
             }
 
-            for (const half of places) if (!slips.includes(half)) tryGrid(first, sorted(slips.concat(half)));
+            for (const half of places) {
+                if (!slips.includes(half)) tryGrid(first, sorted(slips.concat(half)));
+            }
 
             slips.forEach((slip, i) => {
 
@@ -240,7 +249,9 @@ Continua.AnalysisPhraseSlips = (() => {
                         const isSameGrid = to > from && current[to] === current[from] &&
                             !slips.some(half => half > from && half < to);
 
-                        if (isSameGrid && mod(to - current[to], PHASES) === 0) tryGrid(first, sorted(slips.concat(from, to)));
+                        if (isSameGrid && mod(to - current[to], PHASES) === 0) {
+                            tryGrid(first, sorted(slips.concat(from, to)));
+                        }
                     }
                 }
 
@@ -255,7 +266,9 @@ Continua.AnalysisPhraseSlips = (() => {
                             moved[i] += x;
                             moved[i + 1] += y;
 
-                            if (moved[0] >= 2 && moved[moved.length - 1] + PHASES <= count) tryGrid(first, moved);
+                            if (moved[0] >= 2 && moved[moved.length - 1] + PHASES <= count) {
+                                tryGrid(first, moved);
+                            }
                         }
                     }
                 }
@@ -305,7 +318,9 @@ Continua.AnalysisPhraseSlips = (() => {
             }
         };
 
-        for (const start of [phases, null, ...BAR_PHASES.map(phase => new Array(count).fill(phase))]) follow(start);
+        for (const start of [phases, null, ...BAR_PHASES.map(phase => new Array(count).fill(phase))]) {
+            follow(start);
+        }
 
         // From the best of them, and from the grid as it was, as either may lead to a better one.
         for (const start of [best.phases, phases]) {

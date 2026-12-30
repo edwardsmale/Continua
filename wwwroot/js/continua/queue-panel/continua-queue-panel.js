@@ -27,7 +27,9 @@ Continua.QueuePanel = () => {
 
                     name = name.replace(/\s+/g, " ").trim();
 
-                    if (name) Continua.Playlists.create(name, ids).then(() => Ren.PopupSuccessMessage("Saved as " + Ren.HtmlUtils.escapeHtml(name)));
+                    if (name) {
+                        Continua.Playlists.create(name, ids).then(() => Ren.PopupSuccessMessage("Saved as " + Ren.HtmlUtils.escapeHtml(name)));
+                    }
                 });
             }),
             iconButton("clear", "Clear the queue", () => Continua.Player.clearQueue())),
@@ -40,7 +42,9 @@ Continua.QueuePanel = () => {
 
         for (const trackId of trackIds) {
 
-            if (!Continua.Analyser.getCachedAnalysis(trackId) && await Continua.Analyser.getAnalysis(trackId)) loaded = true;
+            if (!Continua.Analyser.getCachedAnalysis(trackId) && await Continua.Analyser.getAnalysis(trackId)) {
+                loaded = true;
+            }
         }
 
         if (loaded) render();
@@ -49,7 +53,6 @@ Continua.QueuePanel = () => {
     const transitionInto = (fromId, toId, index, state) => {
 
         if (index === 0 && state.plan && state.plan.trackId === toId && state.plan.type !== "preparing") {
-
             return { type: state.plan.type, text: transitionName(state.plan), title: transitionDescription(state.plan) };
         }
 
@@ -58,7 +61,9 @@ Continua.QueuePanel = () => {
 
         if (!from || !to) return { type: "unknown", text: "Not analysed yet" };
 
-        if (state.autoMix && !state.isQueueHeld && Continua.Player.canBeatmix(from, to)) return { type: "beatmix", text: TRANSITION_NAMES.beatmix };
+        if (state.autoMix && !state.isQueueHeld && Continua.Player.canBeatmix(from, to)) {
+            return { type: "beatmix", text: TRANSITION_NAMES.beatmix };
+        }
 
         return { type: "fallback", text: from.beats?.length ? "Echo or brake (can't be beat-matched)" : "Fade" };
     };
@@ -89,7 +94,9 @@ Continua.QueuePanel = () => {
 
     element.addEventListener("dragleave", (event) => {
 
-        if (event.dataTransfer.types.includes(TRACK_TYPE) && !element.contains(event.relatedTarget)) showDropPlace(null);
+        if (event.dataTransfer.types.includes(TRACK_TYPE) && !element.contains(event.relatedTarget)) {
+            showDropPlace(null);
+        }
     });
 
     element.addEventListener("drop", (event) => {
@@ -127,7 +134,6 @@ Continua.QueuePanel = () => {
         }
 
         if (!state.queue.length) {
-
             list.append(h("li", { class: "continua-queue__none" }, "Nothing queued.  Drag tracks here, or use their buttons to play them next or add them to the end."));
         }
 
@@ -145,13 +151,21 @@ Continua.QueuePanel = () => {
                 "data-index": index,
                 draggable: "true",
                 onDragstart: (event) => { dragIndex = index; event.dataTransfer.effectAllowed = "move"; },
-                onDragover: (event) => { if (dragIndex !== null) { event.preventDefault(); item.classList.add("continua-queue__item--drop"); } },
+                onDragover: (event) => {
+
+                    if (dragIndex === null) return;
+
+                    event.preventDefault();
+                    item.classList.add("continua-queue__item--drop");
+                },
                 onDragleave: () => item.classList.remove("continua-queue__item--drop"),
                 onDrop: (event) => {
 
                     event.preventDefault();
 
-                    if (dragIndex !== null && dragIndex !== index) Continua.Player.moveInQueue(dragIndex, index);
+                    if (dragIndex !== null && dragIndex !== index) {
+                        Continua.Player.moveInQueue(dragIndex, index);
+                    }
 
                     dragIndex = null;
                 },

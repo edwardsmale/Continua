@@ -86,11 +86,15 @@ Continua.PlayerClicks = (() => {
 
             if (!deck) continue;
 
-            for (const item of deck.clickSources || []) if (item.when > now()) item.source.stop();
+            for (const item of deck.clickSources || []) {
+                if (item.when > now()) item.source.stop();
+            }
 
             deck.clickSources = [];
 
-            if (shownAnalysis(deck)) deck.clickedUpTo = deck.beatIndexAtPosition(deck.positionAt(now())) - 1;
+            if (shownAnalysis(deck)) {
+                deck.clickedUpTo = deck.beatIndexAtPosition(deck.positionAt(now())) - 1;
+            }
         }
     };
 
@@ -100,8 +104,12 @@ Continua.PlayerClicks = (() => {
      */
     const previewAnalysis = (trackId, analysis) => {
 
-        if (analysis) previews.set(trackId, analysis);
-        else previews.delete(trackId);
+        if (analysis) {
+            previews.set(trackId, analysis);
+        }
+        else {
+            previews.delete(trackId);
+        }
 
         rescheduleClicks();
         State.changed();
@@ -112,7 +120,9 @@ Continua.PlayerClicks = (() => {
      */
     const useSavedAnalysis = (trackId, analysis) => {
 
-        for (const deck of [State.current, State.incoming]) if (deck?.trackId === trackId) deck.analysis = analysis;
+        for (const deck of [State.current, State.incoming]) {
+            if (deck?.trackId === trackId) deck.analysis = analysis;
+        }
 
         rescheduleClicks();
         State.changed();
@@ -123,7 +133,9 @@ Continua.PlayerClicks = (() => {
 
         const analysis = Continua.Analyser.getCachedAnalysis(trackId);
 
-        if (analysis && [State.current, State.incoming].some(deck => deck?.trackId === trackId && deck.analysis !== analysis)) useSavedAnalysis(trackId, analysis);
+        if (analysis && [State.current, State.incoming].some(deck => deck?.trackId === trackId && deck.analysis !== analysis)) {
+            useSavedAnalysis(trackId, analysis);
+        }
     });
 
     const setIsClicking = (value) => {

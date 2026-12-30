@@ -24,11 +24,15 @@ Continua.AnalysisLocalBeatLengths = (() => {
 
             const pos = beats[i];
 
-            while (from < beats.length && beats[from] < pos - window) from++;
+            while (from < beats.length && beats[from] < pos - window) {
+                from++;
+            }
 
             const near = [];
 
-            for (let j = from; j < beats.length && beats[j] < pos + window; j++) near.push(beats[j]);
+            for (let j = from; j < beats.length && beats[j] < pos + window; j++) {
+                near.push(beats[j]);
+            }
 
             entries.push([pos, getMedian(getDifferences(near))]);
         }
@@ -58,8 +62,12 @@ Continua.AnalysisLocalBeatLengths = (() => {
 
             const middle = (low + high) >> 1;
 
-            if (positions[middle] < pos) low = middle + 1;
-            else high = middle;
+            if (positions[middle] < pos) {
+                low = middle + 1;
+            }
+            else {
+                high = middle;
+            }
         }
 
         if (low > 0 && Math.abs(positions[low - 1] - pos) <= Math.abs(positions[low] - pos)) low--;

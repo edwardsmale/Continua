@@ -78,7 +78,9 @@ Continua.AnalysisPhrasePhases = (() => {
 
         const getSlipCost = (half, phase, other) => {
 
-            if (pattern && phase === pattern.from && other === pattern.to && Math.abs(half - pattern.half) <= Continua.AnalysisPhrasePatterns.PATTERN_SLIP_REACH * 2) return Continua.AnalysisPhrasePatterns.PATTERN_SLIP_COST;
+            if (pattern && phase === pattern.from && other === pattern.to && Math.abs(half - pattern.half) <= Continua.AnalysisPhrasePatterns.PATTERN_SLIP_REACH * 2) {
+                return Continua.AnalysisPhrasePatterns.PATTERN_SLIP_COST;
+            }
 
             const slip = mod(other - phase, PHASES);
             const match = slip % 2 === 0 && half % 2 === 0 ? slipMatches[half / 2]?.[slip / 2] || 0 : 0;
@@ -106,12 +108,16 @@ Continua.AnalysisPhrasePhases = (() => {
             const place = mod(half - phase, PHASES);
             const isReturn = kickReturns.includes(half);
 
-            if (isOffMainBars(phase)) return place === 0 ? evidence[half] + (isReturn ? HALF_BAR_RETURN_EVIDENCE : 0) - OFF_MAIN_BARS_COST : 0;
+            if (isOffMainBars(phase)) {
+                return place === 0 ? evidence[half] + (isReturn ? HALF_BAR_RETURN_EVIDENCE : 0) - OFF_MAIN_BARS_COST : 0;
+            }
 
             return (place === 0 ? evidence[half] : 0) + (isReturn && place % (PHASES / 2) === 0 ? KICK_RETURN_EVIDENCE : 0);
         };
 
-        for (const phase of phases) totals[state(phase, SETTLED)] = getGain(0, phase) - getStartCost(phase);
+        for (const phase of phases) {
+            totals[state(phase, SETTLED)] = getGain(0, phase) - getStartCost(phase);
+        }
 
         from.push(new Array(stateCount).fill(-1));
 

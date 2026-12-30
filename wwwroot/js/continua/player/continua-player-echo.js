@@ -15,7 +15,9 @@ Continua.PlayerEcho = (() => {
         const noise = context.createBuffer(1, Math.ceil(SAMPLE_RATE * length), SAMPLE_RATE);
         const data = noise.getChannelData(0);
 
-        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        for (let i = 0; i < data.length; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
 
         const source = context.createBufferSource();
         const filter = context.createBiquadFilter();

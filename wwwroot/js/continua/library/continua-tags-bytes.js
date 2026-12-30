@@ -22,7 +22,9 @@ Continua.TagsBytes = (() => {
 
         let text = "";
 
-        for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+        for (let i = 0; i < bytes.length; i++) {
+            text += String.fromCharCode(bytes[i]);
+        }
 
         return text;
     };

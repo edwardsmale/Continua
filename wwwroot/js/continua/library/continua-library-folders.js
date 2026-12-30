@@ -19,7 +19,6 @@ Continua.LibraryFolders = (() => {
         for (const folder of Contents.foldersNeedingPermission.slice()) {
 
             if (await folder.handle.requestPermission({ mode: "read" }) === "granted") {
-
                 Contents.foldersNeedingPermission = Contents.foldersNeedingPermission.filter(item => item !== folder);
             }
         }
@@ -35,7 +34,9 @@ Continua.LibraryFolders = (() => {
 
         try {
 
-            for (const name of names) directory = await directory.getDirectoryHandle(name);
+            for (const name of names) {
+                directory = await directory.getDirectoryHandle(name);
+            }
 
             await directory.getFileHandle(fileName);
 
@@ -211,8 +212,12 @@ Continua.LibraryFolders = (() => {
         Continua.Library.notifyChanged();
 
         // Another folder may have had duplicates of its tracks.
-        if (Continua.LibraryDuplicates.canReplace(folderTracks)) await Continua.LibraryScanning.rescan();
-        else await Continua.LibraryDuplicates.settle();
+        if (Continua.LibraryDuplicates.canReplace(folderTracks)) {
+            await Continua.LibraryScanning.rescan();
+        }
+        else {
+            await Continua.LibraryDuplicates.settle();
+        }
     };
 
     return {

@@ -91,7 +91,9 @@ Continua.AnalysisPhraseScores = (() => {
 
             if (pos < 0) continue;
 
-            for (let f = 8; f < NUM_FREQS; f++) freqs[f] += magnitudes[pos * NUM_FREQS + f] / 1000000;
+            for (let f = 8; f < NUM_FREQS; f++) {
+                freqs[f] += magnitudes[pos * NUM_FREQS + f] / 1000000;
+            }
         }
 
         let sum = 0;

@@ -51,7 +51,9 @@ Continua.LibraryPanelGrid = (library) => {
 
         const sort = sorts[sourceKind];
 
-        if (sort) getSettings().sortFilterGroup.sort(getColumnIndex(sort.name), -1, sort.isDescending);
+        if (sort) {
+            getSettings().sortFilterGroup.sort(getColumnIndex(sort.name), -1, sort.isDescending);
+        }
     };
 
     const rememberSort = () => {
@@ -159,17 +161,17 @@ Continua.LibraryPanelGrid = (library) => {
         const styles = [];
 
         if (shownKey !== null) {
-
             styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell:has(> " + getSelector("key", shownKey) + ") { background-color: var(--continua-selected) !important; }");
         }
 
         for (const key of [shownKey, hoveredKey]) {
 
-            if (key !== null) styles.push(".continua-library__grid " + getSelector("key", key) + " .continua-library__buttons { opacity: 1; }");
+            if (key !== null) {
+                styles.push(".continua-library__grid " + getSelector("key", key) + " .continua-library__buttons { opacity: 1; }");
+            }
         }
 
         for (const id of playingIds) {
-
             styles.push(".continua-library__grid .ren-visualisation .ren-data-grid__cell " + getSelector("track-id", id) + " { color: var(--continua-accent-text); font-weight: 600; }");
         }
 
@@ -253,7 +255,10 @@ Continua.LibraryPanelGrid = (library) => {
         const gridState = getDataGrid()?.gridState;
 
         if (!gridState || !gridElement.clientWidth) return;
-        if (shownWidths && Array.from(shownWidths).some(([index, width]) => gridState.columnWidths[index] !== width)) return;
+
+        if (shownWidths && Array.from(shownWidths).some(([index, width]) => gridState.columnWidths[index] !== width)) {
+            return;
+        }
 
         const getMinWidth = ({ name, minWidth }) => name === "actions" && sourceKind === "playlist" ? minWidth + 28 : minWidth;
         const fixedWidth = COLUMNS.filter(({ share }) => !share).reduce((total, column) => total + getMinWidth(column), 0);
@@ -346,13 +351,14 @@ Continua.LibraryPanelGrid = (library) => {
         sourceKind = kind;
 
         if (rows.size && !visualisation) {
-
             createGrid();
         }
         else if (rows.size) {
 
             // The search is applied once the grid has any changes, as it may be waiting for the mouse button to be let go.
-            if (!Continua.Grid.updateData(DATA_SOURCE, DATA_COLUMNS, Array.from(rows.values()))) applySearch();
+            if (!Continua.Grid.updateData(DATA_SOURCE, DATA_COLUMNS, Array.from(rows.values()))) {
+                applySearch();
+            }
 
             // What some cells show isn't in the data, such as whether the track's folder is connected.
             fillCells();
@@ -371,7 +377,6 @@ Continua.LibraryPanelGrid = (library) => {
     const clickRenCell = (element) => {
 
         for (const type of ["mousedown", "mouseup"]) {
-
             element?.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
         }
     };
@@ -449,8 +454,12 @@ Continua.LibraryPanelGrid = (library) => {
         const top = position * ROW_HEIGHT;
         const bottom = top + ROW_HEIGHT * 2 + 4;
 
-        if (top < viewport.scrollTop) viewport.scrollTop = top;
-        else if (bottom > viewport.scrollTop + viewport.clientHeight) viewport.scrollTop = bottom - viewport.clientHeight;
+        if (top < viewport.scrollTop) {
+            viewport.scrollTop = top;
+        }
+        else if (bottom > viewport.scrollTop + viewport.clientHeight) {
+            viewport.scrollTop = bottom - viewport.clientHeight;
+        }
     };
 
     // Enter plays the selected track; the arrow keys move the selection.
@@ -459,7 +468,6 @@ Continua.LibraryPanelGrid = (library) => {
         if (event.target.closest("button") || !getSettings()) return;
 
         if (event.key === "Enter" && selectedKey !== null && !isRangeSelected()) {
-
             Continua.Player.playNow(rows.get(selectedKey).track.id);
         }
         else if (event.key === "ArrowDown" || event.key === "ArrowUp") {

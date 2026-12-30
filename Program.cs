@@ -42,7 +42,10 @@ app.Use((context, next) =>
 {
     var request = context.Request;
 
-    if (mainHost is null || !redirectedHosts.Contains(request.Host.Host, StringComparer.OrdinalIgnoreCase)) return next(context);
+    if (mainHost is null || !redirectedHosts.Contains(request.Host.Host, StringComparer.OrdinalIgnoreCase))
+    {
+        return next(context);
+    }
 
     context.Response.Redirect($"https://{mainHost}{request.PathBase}{request.Path}{request.QueryString}", permanent: true, preserveMethod: true);
 
