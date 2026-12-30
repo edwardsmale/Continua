@@ -84,6 +84,8 @@ Continua.PlayerDecks = (() => {
 
             stopAll(0.25);
 
+            Continua.PlayerMixer.releaseCrossfader();
+            Continua.PlayerMixer.addDeck(deck, State.side);
             deck.start(now() + 0.05, offset || 0, 1);
             State.current = deck;
         }

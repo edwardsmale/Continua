@@ -1,6 +1,6 @@
 /**
  * A deck: a track playing, its decoded audio played from an offset at a rate, through a low-shelf
- * EQ, a high-pass filter and a gain.
+ * EQ, a high-pass filter, a gain, and the mixer's fader (see Continua.PlayerMixer).
  *
  * It keeps the rate's schedule, so it can say where in the track it will be at any moment, and when
  * it will reach any point in it: everything is scheduled on the audio clock, so the beats of two
@@ -43,6 +43,7 @@ Continua.Deck = (() => {
         const eq = context.createBiquadFilter();
         const highPass = context.createBiquadFilter();
         const gain = context.createGain();
+        const fader = context.createGain();
 
         eq.type = "lowshelf";
         eq.frequency.value = 250;
@@ -52,7 +53,8 @@ Continua.Deck = (() => {
         highPass.type = "highpass";
         highPass.frequency.value = HIGH_PASS_OFF;
         highPass.connect(gain);
-        gain.connect(master);
+        gain.connect(fader);
+        fader.connect(master);
 
         let segments = [];
 
@@ -63,8 +65,11 @@ Continua.Deck = (() => {
             eq,
             highPass,
             gain,
+            fader,
             source: null,
             stopTime: Infinity,
+            // Which side of the mixer it's on: 0 for the left, or 1 for the right.
+            side: 0,
             // The beat index the clicks have been scheduled up to.
             clickedUpTo: -1
         };
@@ -113,7 +118,7 @@ Continua.Deck = (() => {
 
             stop(0);
             deck.source?.disconnect();
-            gain.disconnect();
+            fader.disconnect();
             deck.source = null;
         };
 

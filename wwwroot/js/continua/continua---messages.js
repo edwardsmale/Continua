@@ -13,7 +13,8 @@ Continua.Messages = (() => {
     // analysed (or its analysis corrected); the background analysis has moved on, as its status
     // says; the queue has changed; the playlists have changed; the player has started, stopped,
     // paused or begun a mix; the test cases have changed; a test case has been run, or is waiting
-    // to be; the waveforms are to be drawn taller or shorter; dark mode has been turned on or off.
+    // to be; the waveforms are to be drawn taller or shorter; dark mode has been turned on or off;
+    // the mixer's controls have moved (see Continua.PlayerMixer's getControls).
     const EVENTS = {
         continuaLibraryChanged: Ren.MessageBus.createMessageType([]),
         continuaFoldersRead: Ren.MessageBus.createMessageType([]),
@@ -25,13 +26,23 @@ Continua.Messages = (() => {
         continuaTestCasesChanged: Ren.MessageBus.createMessageType([]),
         continuaTestResultsChanged: Ren.MessageBus.createMessageType([]),
         continuaWaveformHeightChanged: Ren.MessageBus.createMessageType([]),
-        continuaDarkModeChanged: Ren.MessageBus.createMessageType([])
+        continuaDarkModeChanged: Ren.MessageBus.createMessageType([]),
+        // Only the last is of use, if there are several waiting.
+        continuaMixerChanged: Ren.MessageBus.createMessageType(
+            ["controls"],
+            { dedupeKey: () => "mixer" })
     };
 
-    // The Analysis window, for a track; the Test cases window.
+    // The Analysis window, for a track; the Test cases window; to hide or show the mixer; to move
+    // one of the mixer's controls ("crossfader", "level" or "highPass"), on a side (0 for the left,
+    // 1 for the right, or null for the crossfader), to a value, or null to put it back.
     const REQUESTS = {
         continuaAnalysisWindow: Ren.MessageBus.createMessageType(["trackId"]),
-        continuaTestCasesWindow: Ren.MessageBus.createMessageType([])
+        continuaTestCasesWindow: Ren.MessageBus.createMessageType([]),
+        continuaToggleMixer: Ren.MessageBus.createMessageType([]),
+        continuaMoveMixerControl: Ren.MessageBus.createMessageType(
+            ["control", "side", "value"],
+            { dedupeKey: (control, side) => control + side })
     };
 
     Object.assign(Ren.Messages.Events, EVENTS);

@@ -25,6 +25,18 @@
   --continua-orange-text: #b0661f;
   --continua-red-text: #b42318;
   --continua-shadow: 0 1px 3px rgba(20, 30, 60, 0.12);
+  --continua-mixer-panel: #e4e8f0;
+  --continua-mixer-mark: #8a91a3;
+  --continua-mixer-slot: #a3abbc;
+  --continua-mixer-cap: #fff;
+  --continua-mixer-cap-hover: #eef1f9;
+  --continua-mixer-cap-edge: #7f879a;
+  --continua-mixer-knob-top: #d5dae6;
+  --continua-mixer-cap-line: #1f2430;
+  --continua-mixer-label: #4a5268;
+  --continua-mixer-light: #c3cfc7;
+  --continua-mixer-light-edge: #7f879a;
+  --continua-mixer-light-lit: #1fc963;
 
   color-scheme: light;
 }
@@ -51,6 +63,18 @@
   --continua-orange-text: #e59a52;
   --continua-red-text: #ff8a7a;
   --continua-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --continua-mixer-panel: #1b1d22;
+  --continua-mixer-mark: #7b808c;
+  --continua-mixer-slot: #000;
+  --continua-mixer-cap: #3a3e48;
+  --continua-mixer-cap-hover: #4a4f5c;
+  --continua-mixer-cap-edge: #08090b;
+  --continua-mixer-knob-top: #555b69;
+  --continua-mixer-cap-line: #fff;
+  --continua-mixer-label: #b4b9c5;
+  --continua-mixer-light: #24382b;
+  --continua-mixer-light-edge: #08090b;
+  --continua-mixer-light-lit: #3df07f;
 
   color-scheme: dark;
 }
@@ -961,6 +985,121 @@ html:has(> .continua-body) {
 .ren-report-popup-window--minimised:is(.continua-analysis-window, .continua-tests-window) >
     .ren-report-popup-window__content-container {
   display: none;
+}
+
+/* ---- Mixer ---- */
+
+/* The space for it in the player's bar. */
+.continua-now-playing__mixer {
+  width: 246px;
+  height: 128px;
+  flex: none;
+}
+
+.continua-now-playing__mixer--hidden {
+  display: none;
+}
+
+@media (max-width: 75rem) {
+  .continua-now-playing__mixer {
+    display: none;
+  }
+}
+
+/* Its window, which is Ren's, popped in without the lines round it, and with no padding. */
+.ren-report-popup-window--popped-in:has(.continua-mixer) {
+  border-color: transparent;
+  border-radius: 0.4rem;
+  box-shadow: none;
+}
+
+.ren-report-popup-window--popped-in:has(.continua-mixer)
+    > .ren-report-popup-window__title-bar {
+  border-bottom-color: transparent;
+}
+
+.ren-report-popup-window__content:has(.continua-mixer) {
+  padding: 0;
+}
+
+/* Ren's button to pop it out, in the colour of the panel's labels. */
+.ren-report-popup-window--popped-in:has(.continua-mixer)
+    .ren-visualisation__convert-to-popup-button {
+  color: var(--continua-mixer-label);
+}
+
+.continua-mixer {
+  height: 100%;
+  padding: 0.25rem;
+  box-sizing: border-box;
+  border-radius: 0.4rem;
+  background: var(--continua-mixer-panel);
+}
+
+.continua-mixer__panel {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.continua-mixer__mark {
+  stroke: var(--continua-mixer-mark);
+  stroke-width: 1;
+}
+
+.continua-mixer__slot {
+  stroke: var(--continua-mixer-slot);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.continua-mixer__control {
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.continua-mixer__control:active {
+  cursor: grabbing;
+}
+
+.continua-mixer__cap {
+  fill: var(--continua-mixer-cap);
+  stroke: var(--continua-mixer-cap-edge);
+}
+
+.continua-mixer__control:hover .continua-mixer__cap {
+  fill: var(--continua-mixer-cap-hover);
+}
+
+.continua-mixer__control:focus-visible .continua-mixer__cap {
+  stroke: var(--continua-focus);
+  stroke-width: 2;
+}
+
+.continua-mixer__knob-top {
+  fill: var(--continua-mixer-knob-top);
+}
+
+.continua-mixer__cap-line {
+  stroke: var(--continua-mixer-cap-line);
+  stroke-width: 2.5;
+}
+
+.continua-mixer__label {
+  fill: var(--continua-mixer-label);
+  font: 600 11px system-ui, "Segoe UI", sans-serif;
+  text-anchor: middle;
+}
+
+.continua-mixer__light {
+  fill: var(--continua-mixer-light);
+  stroke: var(--continua-mixer-light-edge);
+}
+
+.continua-mixer__light--lit {
+  fill: var(--continua-mixer-light-lit);
+  filter: drop-shadow(0 0 4px var(--continua-mixer-light-lit));
 }
 
 /* ---- Analysis window ---- */

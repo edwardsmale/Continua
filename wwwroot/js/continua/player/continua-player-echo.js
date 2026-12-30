@@ -58,7 +58,7 @@ Continua.PlayerEcho = (() => {
         tone.frequency.value = 2500;
         output.gain.value = 0.9;
 
-        outgoing.gain.connect(send);
+        outgoing.fader.connect(send);
         send.connect(delay);
         delay.connect(tone);
         tone.connect(feedback);

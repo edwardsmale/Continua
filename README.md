@@ -26,6 +26,8 @@ Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  N
 - **Queue and playlists**: choose what's next, or have a list played in a random order that mixes well.
 - **Waveforms**: coloured by phrase, with a close-up of the beats around the playhead.  Right-click one to change its
   height, and the lines' colours, opacity and thickness.
+- **Mixer**: a DJ mixer's faders, crossfader and high-pass filters move as Continua mixes, and you can move them too.
+  Double-click one to put it back.
 - **Corrections**: in the Analysis window, hear a track's beats as clicks over it, and move its downbeats, phrases and
   mix points if they're wrong.
 - **Export and import**: move a library, with its playlists, analyses and test cases, to another browser or computer.
@@ -73,6 +75,7 @@ others need straight away have extra hyphens in their names, to come first, such
 | `continua/test-cases` | The test cases, and running them |
 | `continua/waveforms` | Drawing the waveforms and the lines over them, and the menu to change their styles |
 | `continua/now-playing`, `continua/library-panel`, `continua/queue-panel` | The three parts of the page |
+| `continua/mixer` | The mixer, popped in to the player |
 | `continua/analysis-window`, `continua/test-cases-window` | The two windows |
 | `continua-analysis` | Finds the beats, downbeats, phrases and mix points, on a worker |
 

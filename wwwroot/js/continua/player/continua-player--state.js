@@ -10,6 +10,8 @@ Continua.PlayerState = (() => {
         // The decks: the playing track's, and during a mix, the incoming one's.
         current: null,
         incoming: null,
+        // The side of the mixer (see a deck's) that the playing track is on, or the last one was.
+        side: 0,
         // The next transition, until it's done: { type, trackId, at, ... }.  Once scheduled on the
         // audio clock, it's committed and can't be changed.
         plan: null,

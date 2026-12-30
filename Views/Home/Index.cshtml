@@ -16,7 +16,8 @@
 <body class="continua-body js-ren-report-context js-ren-report-context--on-page"
     data-report-name="Continua">
     @* The player, the library and the queue are Ren visualisations (see the settings below and
-       continua---visualisations.js), each put in its place here. *@
+       continua---visualisations.js), each put in its place here.  So is the mixer, popped in over
+       the player. *@
     <div class="ren-web-report-page continua-page">
         <div class="js-continua-now-playing continua-layout__player"></div>
         <div class="js-continua-library continua-layout__library"></div>
@@ -56,6 +57,27 @@
                 "clientSide": true,
                 "targetSelector": ".js-continua-queue",
                 "visualisationId": "continua-queue"
+            },
+            {
+                "visualisationTypeName": "ContinuaMixer",
+                "reportContext": {
+                    "reportContextGuid": "report-context-Continua",
+                    "reportName": "Continua"
+                },
+                "clientSide": true,
+                "fillAvailableSpace": true,
+                "horizontalScrollbar": false,
+                "isPopup": true,
+                "popupLeft": -1000,
+                "popupTop": 0,
+                "popupWidth": 246,
+                "popupHeight": 128,
+                "popupIsPoppedIn": true,
+                "popupTitle": "Mixer",
+                "resizeToFitContentOnLoad": false,
+                "showTitleBarButtons": false,
+                "verticalScrollbar": false,
+                "visualisationId": "continua-mixer"
             }
         ]
     }

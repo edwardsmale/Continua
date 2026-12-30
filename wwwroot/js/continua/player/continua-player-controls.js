@@ -105,8 +105,11 @@ Continua.PlayerControls = (() => {
 
         if (State.incoming) {
 
+            const { side } = State.incoming;
+
             State.incoming.dispose();
             State.incoming = null;
+            Continua.PlayerMixer.endTransition(side);
 
             // The track it was mixing into goes back to the front of the queue.
             if (State.plan?.trackId) {

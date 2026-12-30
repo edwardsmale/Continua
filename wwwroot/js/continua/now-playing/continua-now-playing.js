@@ -55,6 +55,8 @@ Continua.NowPlaying = () => {
                 { class: "continua-now-playing__readouts" },
                 nowPlaying.controls.time,
                 nowPlaying.controls.tempo),
+            // The space for the mixer, which is popped in over it (see Continua.Mixer).
+            h("div", { class: "continua-now-playing__mixer js-continua-mixer-slot" }),
             h(
                 "div",
                 { class: "continua-now-playing__settings" },
@@ -76,6 +78,10 @@ Continua.NowPlaying = () => {
                                 { title: "Analysis" });
                         }
                     }),
+                iconButton(
+                    "mixer",
+                    "Mixer: hide or show it",
+                    () => Continua.Requests.continuaToggleMixer.notify()),
                 iconButton(
                     "tests",
                     "Test cases",

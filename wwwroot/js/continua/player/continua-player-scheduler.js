@@ -57,6 +57,9 @@ Continua.PlayerScheduler = (() => {
 
         const at = Math.max(transition.at, now() + 0.05);
 
+        // The decks take turns at each side of the mixer.
+        Continua.PlayerMixer.startTransition(deck, 1 - outgoing.side, transition);
+
         if (transition.type === "beatmix") {
             Continua.PlayerTransitions.scheduleBeatmix(outgoing, deck, transition, at);
         }
@@ -94,6 +97,8 @@ Continua.PlayerScheduler = (() => {
             State.current = State.incoming;
             State.incoming = null;
             State.plan = null;
+            State.side = State.current.side;
+            Continua.PlayerMixer.endTransition(outgoing.side);
 
             setTimeout(() => outgoing.dispose(), 500);
             State.changed();
