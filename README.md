@@ -90,6 +90,8 @@ The page is `Views/Home/Index.cshtml`.
 2. The whole-number tempo that best fits the bass's rises is found, then the beats, a few at a time, by fitting a
    start and a beat length to them.
 3. The beats are moved onto the kick drum's attacks.  A quiet intro follows the main section's tempo, if that fits.
+   If the tempo isn't steady, as when it's played live, all the beats are found again together, by following the
+   music while keeping near its overall tempo.
 4. Downbeats and phrases are placed where the music changes most.  Phrases are 4 bars (16 beats), but the analysis
    looks for clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.  One sign is
    that parts of the track that sound alike then come at the same place in their phrases.

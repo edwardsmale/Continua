@@ -16,7 +16,9 @@
  * by tweaking a PosBpm (a start position and beat length) to fit the magnitude scores; then
  * corrected for off-beats, extended back and forward along the VLF peaks, started on a downbeat,
  * gap-filled and rounded to whole bars.
- * - kicks: moves the beats onto the kick drum's attacks (not in BeatMap).
+ * - kicks: moves the beats onto the kick drum's attacks (not in BeatMap). But where the tempo isn't
+ * steady, as when it's played live, the beats are followed instead (see
+ * Continua.AnalysisBeatsFollowing), so that they neither drift from it nor miss one.
  * - phrases: the downbeats, which are every fourth beat but where a bar is cut to half, and the
  * phrase starts across the whole track (not in BeatMap), which are every 4 bars from the beat that
  * the whole track's section changes and phrase scores, and where its sound starts, most favour (see
@@ -108,6 +110,8 @@ Continua.Analysis = (() => {
 
             Continua.AnalysisOffBeats.moveOffBeatsOntoKicks(a, envelopes);
             Continua.AnalysisRecounting.recountBeats(a, envelopes);
+            Continua.AnalysisBeatsFollowing.followBeats(a, envelopes);
+            if (a.isFollowed) Continua.AnalysisOffBeats.moveOffBeatsOntoKicks(a, envelopes);
             Continua.AnalysisGrid.chooseGrid(a, left, right, envelopes);
             Continua.AnalysisBeatsOnKicks.nudgeBeatsOntoKicks(a, envelopes);
             progress(0.8);

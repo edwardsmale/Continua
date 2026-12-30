@@ -7,9 +7,19 @@ Continua.AnalysisBeatsOnKicks = (() => {
 
     /**
      * Gets the beats moved onto their kicks, where they have them, with the others spaced evenly
-     * between.
+     * between. Followed beats (see Continua.AnalysisBeatsFollowing) are only moved all together, as
+     * far as the kicks are from them on the whole: they're on the music already, and spacing them
+     * evenly would take them off it.
      */
     const getBeatsOnKicks = (a, envelopes) => {
+
+        if (a.isFollowed) {
+
+            const offset = Continua.AnalysisKickFitting.fitKicks(a, envelopes, 0)?.typicalOffset ||
+                0;
+
+            return a.beats.map(beat => beat + offset);
+        }
 
         const best = Continua.AnalysisKickChoosing.chooseKickFit(a, envelopes);
 
