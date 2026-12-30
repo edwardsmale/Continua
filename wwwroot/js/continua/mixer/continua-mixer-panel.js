@@ -1,7 +1,8 @@
 /**
  * The mixer's panel, drawn as a two-channel DJ mixer's: a channel fader down each side, the
  * crossfader along the bottom between them, and, in the space they enclose, each channel's filter
- * knob.  A light over each channel fader is lit on the current track's side.
+ * knob.  A light over each channel fader is lit on the current track's side.  To the left of it all
+ * is the limiter's slider, in blue: the further up it is, the more the sound's limited.
  *
  * @param {function} onMove - Called as a control's moved by hand, with its name, its side and its
  *     new value, or null to put it back.
@@ -13,7 +14,10 @@ Continua.MixerPanel = (onMove) => {
     const { h } = Continua.Elements;
     const { HIGH_PASS_OFF } = Continua.Deck;
 
-    // The panel's size, and the places of its parts, in the drawing's units.
+    // The panel's size, and the places of its parts, in the drawing's units.  The limiter is to the
+    // left of 0.
+    const LEFT = -58;
+    const LIMITER_X = -24;
     const WIDTH = 300;
     const HEIGHT = 156;
     const FADER_X = [34, WIDTH - 34];
@@ -30,6 +34,10 @@ Continua.MixerPanel = (onMove) => {
     const KNOB_TURN = 135;
     const KNOB_MAX = 4000;
     const KNOB_RATIO = KNOB_MAX / HIGH_PASS_OFF;
+
+    // The limiter's threshold (dB) with its slider at the top.  At the bottom it's 0, so that only
+    // what's too loud to be played is turned down.
+    const LIMITER_MAX = -24;
 
     // How far, in pixels, a knob's dragged up to turn it all the way.
     const KNOB_DRAG = 130;
@@ -52,19 +60,25 @@ Continua.MixerPanel = (onMove) => {
         { name: "level", side: 0, label: "Left level" },
         { name: "level", side: 1, label: "Right level" },
         { name: "highPass", side: 0, label: "Left high-pass filter" },
-        { name: "highPass", side: 1, label: "Right high-pass filter" }
+        { name: "highPass", side: 1, label: "Right high-pass filter" },
+        { name: "limiter", side: null, label: "Limiter" }
     ];
 
     const limit = (value) => Math.min(1, Math.max(0, value));
 
-    const toValue = ({ name }, position) => name === "highPass"
-        ? HIGH_PASS_OFF * KNOB_RATIO ** position
-        : position;
+    const toValue = ({ name }, position) => {
+
+        if (name === "highPass") return HIGH_PASS_OFF * KNOB_RATIO ** position;
+        if (name === "limiter") return LIMITER_MAX * position;
+
+        return position;
+    };
 
     const toPosition = ({ name, side }, controls) => {
 
         if (name === "crossfader") return controls.crossfader;
         if (name === "level") return controls.sides[side].level;
+        if (name === "limiter") return limit(controls.limiter / LIMITER_MAX);
 
         return limit(Math.log(controls.sides[side].highPass / HIGH_PASS_OFF) /
             Math.log(KNOB_RATIO));
@@ -84,7 +98,7 @@ Continua.MixerPanel = (onMove) => {
         `aria-label="${CONTROLS[index].label}" aria-valuemin="0" aria-valuemax="100">` +
         `${content}</g>`;
 
-    const drawFader = (x, side) =>
+    const drawFader = (x, index) =>
         marks((fraction, length) => {
 
             const y = FADER_TOP + fraction * FADER_LENGTH;
@@ -94,7 +108,7 @@ Continua.MixerPanel = (onMove) => {
         }) +
         line(x, FADER_TOP, x, FADER_TOP + FADER_LENGTH, "slot") +
         handle(
-            1 + side,
+            index,
             `<rect class="continua-mixer__cap" x="${x - 14}" y="-9" width="28" height="18" ` +
             `rx="3"/>${line(x - 14, 0, x + 14, 0, "cap-line")}`);
 
@@ -130,6 +144,11 @@ Continua.MixerPanel = (onMove) => {
             `<circle class="continua-mixer__knob-top" r="15"/>${line(0, -21, 0, -7, "cap-line")}`) +
         '<text class="continua-mixer__label" y="42">HPF</text></g>';
 
+    const drawLimiter = () =>
+        '<g class="continua-mixer__limiter">' +
+        `<text class="continua-mixer__label" x="${LIMITER_X}" y="17">LIM</text>` +
+        `${drawFader(LIMITER_X, 5)}</g>`;
+
     const drawLight = (x) =>
         `<circle class="continua-mixer__light js-light" cx="${x}" cy="${LIGHT_Y}" r="5.5"/>`;
 
@@ -139,16 +158,20 @@ Continua.MixerPanel = (onMove) => {
             class: "continua-mixer",
             role: "group",
             "aria-label": "Mixer",
-            html: `<svg class="continua-mixer__panel" viewBox="0 0 ${WIDTH} ${HEIGHT}">` +
+            html: `<svg class="continua-mixer__panel" ` +
+                `viewBox="${LEFT} 0 ${WIDTH - LEFT} ${HEIGHT}">` +
                 drawCrossfader() +
-                FADER_X.map(drawFader).join("") +
+                FADER_X.map((x, side) => drawFader(x, 1 + side)).join("") +
                 KNOB_X.map(drawKnob).join("") +
+                drawLimiter() +
                 FADER_X.map(drawLight).join("") +
                 "</svg>"
         });
 
     const svg = element.querySelector("svg");
     const lights = element.querySelectorAll(".js-light");
+
+    const isFader = (index) => ["level", "limiter"].includes(CONTROLS[index].name);
 
     // In the order they're drawn, which is CONTROLS'.
     const handles = Array.from(element.querySelectorAll(".js-control"));
@@ -177,7 +200,7 @@ Continua.MixerPanel = (onMove) => {
                 const x = CROSSFADER_LEFT + position * CROSSFADER_LENGTH;
                 element.setAttribute("transform", `translate(${x} 0)`);
             }
-            else if (i < 3) {
+            else if (isFader(i)) {
 
                 const y = FADER_TOP + (1 - position) * FADER_LENGTH;
                 element.setAttribute("transform", `translate(0 ${y})`);
@@ -249,7 +272,7 @@ Continua.MixerPanel = (onMove) => {
         const scale = svg.getScreenCTM().a;
 
         if (index === 0) return dx / (CROSSFADER_LENGTH * scale);
-        if (index < 3) return -dy / (FADER_LENGTH * scale);
+        if (isFader(index)) return -dy / (FADER_LENGTH * scale);
 
         return -dy / KNOB_DRAG;
     };

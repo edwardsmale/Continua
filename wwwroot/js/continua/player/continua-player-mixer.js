@@ -1,6 +1,7 @@
 /**
  * The DJ mixer that the player's decks go through: a level and a high-pass filter for each of its
- * two sides, which the decks take turns at, and a crossfader between them.
+ * two sides, which the decks take turns at, and a crossfader between them.  After those is the
+ * limiter, which both sides go through, and which is only ever moved by hand.
  *
  * The player mixes by changing each deck's own gain and filter.  Those are read here as the
  * positions of the mixer's controls that would sound the same, so that they can be shown:
@@ -21,7 +22,7 @@ Continua.PlayerMixer = (() => {
 
     "use strict";
 
-    const { now } = Continua.PlayerAudio;
+    const { now, limiter } = Continua.PlayerAudio;
     const { HIGH_PASS_OFF } = Continua.Deck;
 
     const State = Continua.PlayerState;
@@ -36,6 +37,10 @@ Continua.PlayerMixer = (() => {
     const createSide = () => ({ level: 1, octaves: 0 });
     const sides = [createSide(), createSide()];
     let crossfader = null;
+
+    // How loud a sound has to be for the limiter to turn it down, in decibels below full.
+    const DEFAULT_THRESHOLD = limiter.threshold.value;
+    let threshold = DEFAULT_THRESHOLD;
 
     const deckOn = (side) =>
         [State.current, State.incoming].find(deck => deck && deck.side === side) ?? null;
@@ -95,7 +100,8 @@ Continua.PlayerMixer = (() => {
     /**
      * Gets the crossfader's position, from 0 (left) to 1 (right); the two sides, left and then
      * right, each with its level (0 to 1), its high-pass filter's frequency (Hz) and whether its
-     * track is the current one; and whether a transition is being heard.
+     * track is the current one; the limiter's threshold (dB); and whether a transition is being
+     * heard.
      */
     const getControls = () => ({
         crossfader: crossfader ?? getOwnCrossfader(),
@@ -104,6 +110,7 @@ Continua.PlayerMixer = (() => {
             highPass: Math.max(HIGH_PASS_OFF, getOwnHighPass(side) * 2 ** octaves),
             isCurrent: !!State.current && State.current.side === side
         })),
+        limiter: threshold,
         isMixing: !!State.incoming && now() >= State.plan?.at
     });
 
@@ -214,6 +221,11 @@ Continua.PlayerMixer = (() => {
 
             sides[side].octaves = value === null ? 0 : Math.log2(value / getOwnHighPass(side));
             applyFilter(side);
+        }
+        else if (control === "limiter") {
+
+            threshold = value ?? DEFAULT_THRESHOLD;
+            limiter.threshold.setTargetAtTime(threshold, now(), HAND_GLIDE);
         }
     };
 

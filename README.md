@@ -27,6 +27,7 @@ Continua lives at **[www.continuamusic.com](https://www.continuamusic.com)**.  N
 - **Waveforms**: coloured by phrase, with a close-up of the beats around the playhead.  Right-click one to change its
   height, and the lines' colours, opacity and thickness.
 - **Mixer**: a DJ mixer's faders, crossfader and high-pass filters move as Continua mixes, and you can move them too.
+  There's a slider for the limiter as well: the further up, the more it evens out the loud and quiet parts.
   Double-click one to put it back.
 - **Corrections**: in the Analysis window, hear a track's beats as clicks over it, and move its downbeats, phrases and
   mix points if they're wrong.

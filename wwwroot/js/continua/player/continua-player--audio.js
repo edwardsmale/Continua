@@ -28,6 +28,7 @@ Continua.PlayerAudio = (() => {
         SAMPLE_RATE,
         context,
         master,
+        limiter,
         now
     };
 })();

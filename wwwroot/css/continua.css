@@ -38,6 +38,7 @@
   --continua-mixer-light-edge: #8d8d89;
   --continua-mixer-light-lit: #ff8a1f;
   --continua-mixer-light-glow: #ff8a1f;
+  --continua-mixer-limiter-mark: #62b5ea;
 
   color-scheme: light;
 }
@@ -77,6 +78,7 @@
   --continua-mixer-light-edge: #101216;
   --continua-mixer-light-lit: #7afffe;
   --continua-mixer-light-glow: #3df07f;
+  --continua-mixer-limiter-mark: #8fcdf5;
 
   color-scheme: dark;
 }
@@ -993,7 +995,7 @@ html:has(> .continua-body) {
 
 /* The space for it in the player's bar. */
 .continua-now-playing__mixer {
-  width: 246px;
+  width: 284px;
   height: 128px;
   flex: none;
 }
@@ -1002,7 +1004,7 @@ html:has(> .continua-body) {
   display: none;
 }
 
-@media (max-width: 75rem) {
+@media (max-width: 78rem) {
   .continua-now-playing__mixer {
     display: none;
   }
@@ -1115,6 +1117,15 @@ html:has(> .continua-body) {
   fill: var(--continua-mixer-label);
   font: 600 11px system-ui, "Segoe UI", sans-serif;
   text-anchor: middle;
+}
+
+/* The limiter's slider is blue. */
+.continua-mixer__limiter {
+  --continua-mixer-mark: var(--continua-mixer-limiter-mark);
+  --continua-mixer-cap: #8fcdf5;
+  --continua-mixer-cap-hover: #b3defa;
+  --continua-mixer-cap-edge: #2f6f9a;
+  --continua-mixer-cap-line: #123a56;
 }
 
 .continua-mixer__light {

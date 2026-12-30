@@ -34,8 +34,9 @@ Continua.Messages = (() => {
     };
 
     // The Analysis window, for a track; the Test cases window; to hide or show the mixer; to move
-    // one of the mixer's controls ("crossfader", "level" or "highPass"), on a side (0 for the left,
-    // 1 for the right, or null for the crossfader), to a value, or null to put it back.
+    // one of the mixer's controls ("crossfader", "level", "highPass" or "limiter"), on a side (0
+    // for the left, 1 for the right, or null if it's on neither), to a value, or null to put it
+    // back.
     const REQUESTS = {
         continuaAnalysisWindow: Ren.MessageBus.createMessageType(["trackId"]),
         continuaTestCasesWindow: Ren.MessageBus.createMessageType([]),
