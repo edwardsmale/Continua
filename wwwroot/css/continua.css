@@ -25,18 +25,19 @@
   --continua-orange-text: #b0661f;
   --continua-red-text: #b42318;
   --continua-shadow: 0 1px 3px rgba(20, 30, 60, 0.12);
-  --continua-mixer-panel: #e4e8f0;
-  --continua-mixer-mark: #8a91a3;
-  --continua-mixer-slot: #a3abbc;
-  --continua-mixer-cap: #fff;
-  --continua-mixer-cap-hover: #eef1f9;
-  --continua-mixer-cap-edge: #7f879a;
-  --continua-mixer-knob-top: #d5dae6;
-  --continua-mixer-cap-line: #1f2430;
-  --continua-mixer-label: #4a5268;
-  --continua-mixer-light: #c3cfc7;
-  --continua-mixer-light-edge: #7f879a;
-  --continua-mixer-light-lit: #1fc963;
+  --continua-mixer-panel: #727270;
+  --continua-mixer-mark: #0e0e0a;
+  --continua-mixer-slot: #454541;
+  --continua-mixer-cap: #000;
+  --continua-mixer-cap-hover: #2a2c31;
+  --continua-mixer-cap-edge: #000;
+  --continua-mixer-knob-top: #000;
+  --continua-mixer-cap-line: #808080;
+  --continua-mixer-label: #000;
+  --continua-mixer-light: #545652;
+  --continua-mixer-light-edge: #0e0e0a;
+  --continua-mixer-light-lit: #800b00;
+  --continua-mixer-light-glow: #b3540a;
 
   color-scheme: light;
 }
@@ -63,18 +64,19 @@
   --continua-orange-text: #e59a52;
   --continua-red-text: #ff8a7a;
   --continua-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --continua-mixer-panel: #1b1d22;
-  --continua-mixer-mark: #7b808c;
+  --continua-mixer-panel: #363a44;
+  --continua-mixer-mark: #f6ffff;
   --continua-mixer-slot: #000;
-  --continua-mixer-cap: #3a3e48;
-  --continua-mixer-cap-hover: #4a4f5c;
-  --continua-mixer-cap-edge: #08090b;
-  --continua-mixer-knob-top: #555b69;
+  --continua-mixer-cap: #747c90;
+  --continua-mixer-cap-hover: #949eb8;
+  --continua-mixer-cap-edge: #101216;
+  --continua-mixer-knob-top: #aab6d2;
   --continua-mixer-cap-line: #fff;
-  --continua-mixer-label: #b4b9c5;
-  --continua-mixer-light: #24382b;
-  --continua-mixer-light-edge: #08090b;
-  --continua-mixer-light-lit: #3df07f;
+  --continua-mixer-label: #fff;
+  --continua-mixer-light: #487056;
+  --continua-mixer-light-edge: #101216;
+  --continua-mixer-light-lit: #7afffe;
+  --continua-mixer-light-glow: #3df07f;
 
   color-scheme: dark;
 }
@@ -1099,7 +1101,7 @@ html:has(> .continua-body) {
 
 .continua-mixer__light--lit {
   fill: var(--continua-mixer-light-lit);
-  filter: drop-shadow(0 0 4px var(--continua-mixer-light-lit));
+  filter: drop-shadow(0 0 4px var(--continua-mixer-light-glow));
 }
 
 /* ---- Analysis window ---- */
