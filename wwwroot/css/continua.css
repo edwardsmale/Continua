@@ -25,19 +25,19 @@
   --continua-orange-text: #b0661f;
   --continua-red-text: #b42318;
   --continua-shadow: 0 1px 3px rgba(20, 30, 60, 0.12);
-  --continua-mixer-panel: #727270;
-  --continua-mixer-mark: #0e0e0a;
-  --continua-mixer-slot: #454541;
-  --continua-mixer-cap: #000;
-  --continua-mixer-cap-hover: #2a2c31;
-  --continua-mixer-cap-edge: #000;
-  --continua-mixer-knob-top: #000;
-  --continua-mixer-cap-line: #808080;
-  --continua-mixer-label: #000;
-  --continua-mixer-light: #545652;
-  --continua-mixer-light-edge: #0e0e0a;
-  --continua-mixer-light-lit: #800b00;
-  --continua-mixer-light-glow: #b3540a;
+  --continua-mixer-panel: #f1f1ef;
+  --continua-mixer-mark: #8d8d89;
+  --continua-mixer-slot: #c4c4c0;
+  --continua-mixer-cap: #3b3d42;
+  --continua-mixer-cap-hover: #53565d;
+  --continua-mixer-cap-edge: #222327;
+  --continua-mixer-knob-top: #55585f;
+  --continua-mixer-cap-line: #fff;
+  --continua-mixer-label: #4b4c50;
+  --continua-mixer-light: #d3d5d1;
+  --continua-mixer-light-edge: #8d8d89;
+  --continua-mixer-light-lit: #ff8a1f;
+  --continua-mixer-light-glow: #ff8a1f;
 
   color-scheme: light;
 }
@@ -1022,6 +1022,29 @@ html:has(> .continua-body) {
 
 .ren-report-popup-window__content:has(.continua-mixer) {
   padding: 0;
+}
+
+/* The button that puts it back, in its title bar while it's popped out. */
+.continua-mixer-pop-in {
+  position: relative;
+  margin: 0 0.3rem 0 auto;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.continua-mixer-pop-in:hover,
+.continua-mixer-pop-in:focus-visible {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ren-report-popup-window--popped-in .continua-mixer-pop-in {
+  display: none;
 }
 
 /* Ren's button to pop it out, in the colour of the panel's labels. */
