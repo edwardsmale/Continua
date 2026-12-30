@@ -17,7 +17,7 @@ Continua.PlayerQueue = (() => {
             trackIds = trackIds.slice(1);
         }
 
-        State.queue.push(...trackIds);
+        State.queue = State.queue.concat(trackIds);
         State.queueChanged();
         trackIds.forEach(id => Continua.AnalysisQueue.ensure(id).catch(() => { }));
     };
@@ -32,7 +32,7 @@ Continua.PlayerQueue = (() => {
             trackIds = trackIds.slice(1);
         }
 
-        State.queue.unshift(...trackIds);
+        State.queue = trackIds.concat(State.queue);
         State.queueChanged();
         trackIds.forEach(id => Continua.AnalysisQueue.ensure(id).catch(() => { }));
     };

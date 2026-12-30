@@ -6,7 +6,7 @@ Continua.AnalysisPhrasePlace = (() => {
     "use strict";
 
     const { PHRASE_BEATS, SAMPLE_RATE, SLICE_LENGTH } = Continua.AnalysisConstants;
-    const { mod } = Continua.AnalysisNumbers;
+    const { maxOf, mod } = Continua.AnalysisNumbers;
 
     // The numbers of beats of the phrase scores that are evidence of the phrase grid.
     const GRID_PHRASE_SCORES = [8, 16];
@@ -111,7 +111,7 @@ Continua.AnalysisPhrasePlace = (() => {
             scores[place] += Continua.AnalysisPhrasePhases.KICK_RETURN_ON_PLACE * Math.max(0, numReturns - 1);
         }
 
-        return scores.indexOf(Math.max(...scores));
+        return scores.indexOf(maxOf(scores));
     };
 
     return { START_TOLERANCE, getStartBeat, choosePhrasePlace };

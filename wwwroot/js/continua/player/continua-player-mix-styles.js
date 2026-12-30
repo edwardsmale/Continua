@@ -79,7 +79,7 @@ Continua.PlayerMixStyles = (() => {
 
         // What's usual on the beat and off it are measured separately, as hi-hats are often only off it.
         const usual = [0, 1].map(parity => median(levels.filter((_, i) => i % 2 === parity)));
-        const loudest = Math.max(...levels);
+        const loudest = Ren.ArrayUtils.maxValue(levels);
         const isLoud = levels.map((level, i) => level > usual[i % 2] * STAB_LOUDNESS && level > loudest * 0.3);
         const stabs = [];
 
@@ -147,7 +147,7 @@ Continua.PlayerMixStyles = (() => {
             const usual = median(outLevels.map(level => level[key]));
             const ratios = inLevels.map(level => level[key] / (usual || 1));
 
-            return median(ratios) >= CUT_LEVEL && Math.min(...ratios) >= CUT_MIN_LEVEL;
+            return median(ratios) >= CUT_LEVEL && Ren.ArrayUtils.minValue(ratios) >= CUT_MIN_LEVEL;
         });
     };
 

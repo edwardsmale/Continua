@@ -19,7 +19,7 @@ Continua.QueuePanel = () => {
             iconButton("save", "Save the queue as a playlist", () => {
 
                 const state = Continua.Player.getState();
-                const ids = [state.current?.trackId, ...state.queue].filter(Boolean);
+                const ids = [state.current?.trackId].concat(state.queue).filter(Boolean);
 
                 if (!ids.length) return;
 
@@ -176,7 +176,7 @@ Continua.QueuePanel = () => {
             list.append(item);
         });
 
-        loadAnalyses([state.current?.trackId, state.incoming?.trackId, ...state.queue].filter(Boolean));
+        loadAnalyses([state.current?.trackId, state.incoming?.trackId].concat(state.queue).filter(Boolean));
     };
 
     Continua.Events.continuaQueueChanged.handle(render);

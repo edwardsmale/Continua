@@ -12,7 +12,10 @@ Continua.PlayerTempo = (() => {
      * Gets how far apart two tempos are for beat matching, as the rate change it takes, at the
      * same tempo or half or double it.
      */
-    const tempoDistance = (fromBpm, toBpm) => Math.min(...[1, 2, 0.5].map(multiple => Math.abs(Math.log(fromBpm / (toBpm * multiple)))));
+    const tempoDistance = (fromBpm, toBpm) => Math.min(
+        Math.abs(Math.log(fromBpm / toBpm)),
+        Math.abs(Math.log(fromBpm / (toBpm * 2))),
+        Math.abs(Math.log(fromBpm / (toBpm * 0.5))));
 
     /**
      * Gets the rate that makes the incoming track's tempo the outgoing one's, at the same tempo

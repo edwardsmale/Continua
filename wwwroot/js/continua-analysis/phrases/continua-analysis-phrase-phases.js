@@ -6,7 +6,7 @@ Continua.AnalysisPhrasePhases = (() => {
     "use strict";
 
     const { PHRASE_BEATS } = Continua.AnalysisConstants;
-    const { mod } = Continua.AnalysisNumbers;
+    const { maxOf, mod } = Continua.AnalysisNumbers;
 
     // What it costs the phrase grid to slip (for a phrase a bar or more longer or shorter than 4
     // bars), in strong section boundaries: it slips only where more evidence than this says so.
@@ -159,7 +159,7 @@ Continua.AnalysisPhrasePhases = (() => {
         }
 
         const result = new Array(count);
-        let at = totals.indexOf(Math.max(...totals));
+        let at = totals.indexOf(maxOf(totals));
 
         for (let half = count - 1; half >= 0; half--) {
 

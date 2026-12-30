@@ -228,7 +228,7 @@ Continua.LibraryDuplicates = (() => {
         for (const id of Array.from(held.keys())) if (Contents.tracks.has(id)) held.delete(id);
 
         const heldTracks = Array.from(held.values(), ({ track }) => track);
-        const groups = Array.from(groupByKey([...Contents.tracks.values(), ...heldTracks]).values()).filter(({ length }) => length > 1);
+        const groups = Array.from(groupByKey(Array.from(Contents.tracks.values()).concat(heldTracks)).values()).filter(({ length }) => length > 1);
 
         const testCaseIds = new Set(groups.length ? await Continua.Store.getAllKeys("testCases") : []);
         const measured = [];
@@ -238,7 +238,7 @@ Continua.LibraryDuplicates = (() => {
 
             for (const track of tracks) if (await measureTrack(track)) measured.push(track);
 
-            duplicates.push(...await findDuplicates(tracks, testCaseIds));
+            for (const duplicate of await findDuplicates(tracks, testCaseIds)) duplicates.push(duplicate);
         }
 
         // A track that's playing stays until the library's next read.
@@ -283,7 +283,7 @@ Continua.LibraryDuplicates = (() => {
             Contents.fileSources.delete(id);
         }
 
-        const changed = new Set([...measured, ...added.map(({ track }) => track)].filter(track => Contents.tracks.get(track.id) === track));
+        const changed = new Set(measured.concat(added.map(({ track }) => track)).filter(track => Contents.tracks.get(track.id) === track));
 
         if (changed.size) await Continua.Store.putAll("tracks", Array.from(changed));
 

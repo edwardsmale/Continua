@@ -56,7 +56,7 @@ Continua.PlayerShuffle = (() => {
             while (left.size) {
 
                 const last = mixable[order[order.length - 1]];
-                const candidates = [...left];
+                const candidates = Array.from(left);
 
                 // Falling off with the tempo change from the last track, and to almost nothing
                 // beyond what the player can beat match; likelier for another artist, and for a
@@ -122,7 +122,7 @@ Continua.PlayerShuffle = (() => {
             [others[i], others[j]] = [others[j], others[i]];
         }
 
-        return [...(best || []).map(index => mixable[index].id), ...others.map(track => track.id)];
+        return (best || []).map(index => mixable[index].id).concat(others.map(track => track.id));
     };
 
     return { shuffleForMixing };

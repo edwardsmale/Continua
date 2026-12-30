@@ -41,7 +41,7 @@ Continua.Playlists = (() => {
 
         if (!playlist) return;
 
-        playlist.trackIds.push(...trackIds);
+        playlist.trackIds = playlist.trackIds.concat(trackIds);
         save(playlist);
     };
 

@@ -6,7 +6,7 @@ Continua.AnalysisBeatsFilling = (() => {
 
     "use strict";
 
-    const { toInt } = Continua.AnalysisNumbers;
+    const { maxOf, toInt } = Continua.AnalysisNumbers;
 
     const addBeats = (list, start, stop, beatLength) => {
 
@@ -177,7 +177,7 @@ Continua.AnalysisBeatsFilling = (() => {
 
         a.extendedBeats = extended;
         a.extendedFirst = before.length ? -before.length : 0;
-        a.extendedLast = Math.max(...extended.keys());
+        a.extendedLast = maxOf(extended.keys());
     };
 
     return {

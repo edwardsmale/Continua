@@ -63,6 +63,16 @@ Continua.LibraryPanelGrid = (library) => {
 
     // ---- Searching ----
 
+    // Gets a value indicating whether two lists have the same keys, whatever their order.
+    const hasSameKeys = (keys, otherKeys) => {
+
+        if (keys.length !== otherKeys.length) return false;
+
+        const found = new Set(keys);
+
+        return otherKeys.every(key => found.has(key));
+    };
+
     const applySearch = () => {
 
         const settings = getSettings();
@@ -73,10 +83,7 @@ Continua.LibraryPanelGrid = (library) => {
         const predicates = settings.getRowFilterPredicates();
         const current = predicates.find(({ type }) => type === TYPE)?.rowKeys ?? null;
 
-        // Their order makes no difference.
-        const isSame = current && includedKeys ?
-            current.length === includedKeys.length && new Set([...current, ...includedKeys]).size === current.length :
-            current === includedKeys;
+        const isSame = current && includedKeys ? hasSameKeys(current, includedKeys) : current === includedKeys;
 
         if (isSame) return;
 

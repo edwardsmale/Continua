@@ -52,7 +52,7 @@ Continua.AnalysisSteadySections = (() => {
      */
     const joinSections = (points, laterPoints) => {
 
-        const joined = [...points, ...laterPoints];
+        const joined = points.concat(laterPoints);
         const line = getSteadyLine(joined);
         const isOnLine = (part) => part.filter(point => Math.abs(point.y - line.at(point.x)) <= STEADY_TOLERANCE).length >= part.length * STEADY_CLOSE_SHARE;
 
@@ -141,7 +141,7 @@ Continua.AnalysisSteadySections = (() => {
      */
     const straightenSteadySections = (fitted, beats) => {
 
-        const result = [...fitted];
+        const result = fitted.slice();
 
         for (const { points, line } of getSteadySections(fitted)) {
 

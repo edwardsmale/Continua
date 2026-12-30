@@ -114,7 +114,7 @@ Continua.AnalysisOffBeats = (() => {
                 const step = (moved[0] - beats[last]) / count;
                 const between = Array.from({ length: count - 1 }, (_, k) => beats[last] + step * (k + 1));
 
-                return [...beats.slice(0, last + 1), ...between, ...moved];
+                return beats.slice(0, last + 1).concat(between, moved);
             }
         }
 

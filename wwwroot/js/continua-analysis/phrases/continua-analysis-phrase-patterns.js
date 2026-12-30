@@ -96,12 +96,12 @@ Continua.AnalysisPhrasePatterns = (() => {
             }
 
             // The mean of the best few, or 0 with too few.
-            const [unslipped, ...slipped] = found.map(values => values.length < SLIP_MATCHES ? 0 :
+            const means = found.map(values => values.length < SLIP_MATCHES ? 0 :
                 values.sort((x, y) => y - x).slice(0, SLIP_MATCHES).reduce((sum, value) => sum + value, 0) / SLIP_MATCHES);
 
             const isEnough = found[0].length >= SLIP_MATCHES;
 
-            matches.push([0, ...slipped.map(value => isEnough ? Math.max(0, value - unslipped) : 0)]);
+            matches.push(means.map((mean, slip) => slip && isEnough ? Math.max(0, mean - means[0]) : 0));
         }
 
         return matches;

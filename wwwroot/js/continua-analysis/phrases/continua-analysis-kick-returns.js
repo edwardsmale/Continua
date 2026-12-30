@@ -5,7 +5,7 @@ Continua.AnalysisKickReturns = (() => {
 
     "use strict";
 
-    const { getMedian } = Continua.AnalysisNumbers;
+    const { getMedian, maxOf } = Continua.AnalysisNumbers;
 
     // For the kicks to drop out and return: how many beats they must be steady for on both sides, how many they
     // may be out for, the least they must thump (see getThump), how many times
@@ -42,7 +42,7 @@ Continua.AnalysisKickReturns = (() => {
 
                 // Not where they come back much weaker or stronger, which is another sound.
                 if (typical * MAX_RETURN_CHANGE < Math.max(getMedian(before), getMedian(after))) continue;
-                if (typical < MIN_RETURN_THUMP || Math.max(...between) > typical * KICK_GAP_SHARE) continue;
+                if (typical < MIN_RETURN_THUMP || maxOf(between) > typical * KICK_GAP_SHARE) continue;
 
                 const hasKick = (thump) => thump >= typical * KICK_PRESENT_SHARE;
                 const isSteady = (values) => values.filter(hasKick).length >= KICK_RETURN_BEATS - 1;

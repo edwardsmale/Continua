@@ -150,7 +150,7 @@ Continua.AnalysisPhraseSlips = (() => {
                     }
                 }
 
-                states = [...next.values()];
+                states = Array.from(next.values());
             }
 
             const best = states.reduce((x, y) => y.total > x.total ? y : x);
@@ -211,7 +211,7 @@ Continua.AnalysisPhraseSlips = (() => {
                 if (shift && moved.every(half => half >= 2 && half + PHASES <= count)) tryGrid(mod(first + shift, PHASES), moved);
             }
 
-            for (const half of places) if (!slips.includes(half)) tryGrid(first, sorted([...slips, half]));
+            for (const half of places) if (!slips.includes(half)) tryGrid(first, sorted(slips.concat(half)));
 
             slips.forEach((slip, i) => {
 
@@ -223,7 +223,7 @@ Continua.AnalysisPhraseSlips = (() => {
 
                     const isBetween = half > (slips[i - 1] ?? 0) && half < (slips[i + 1] ?? count);
 
-                    if (isBetween && half !== slip) tryGrid(first, sorted([...others, half]));
+                    if (isBetween && half !== slip) tryGrid(first, sorted(others.concat(half)));
                 }
             });
 
@@ -240,7 +240,7 @@ Continua.AnalysisPhraseSlips = (() => {
                         const isSameGrid = to > from && current[to] === current[from] &&
                             !slips.some(half => half > from && half < to);
 
-                        if (isSameGrid && mod(to - current[to], PHASES) === 0) tryGrid(first, sorted([...slips, from, to]));
+                        if (isSameGrid && mod(to - current[to], PHASES) === 0) tryGrid(first, sorted(slips.concat(from, to)));
                     }
                 }
 
@@ -250,7 +250,10 @@ Continua.AnalysisPhraseSlips = (() => {
 
                         for (let y = -PAIR_REACH; y <= PAIR_REACH; y += PHASES) {
 
-                            const moved = [...slips.slice(0, i), slips[i] + x, slips[i + 1] + y, ...slips.slice(i + 2)];
+                            const moved = slips.slice();
+
+                            moved[i] += x;
+                            moved[i + 1] += y;
 
                             if (moved[0] >= 2 && moved[moved.length - 1] + PHASES <= count) tryGrid(first, moved);
                         }

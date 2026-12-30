@@ -42,7 +42,7 @@ Continua.AnalysisMixPhrases = (() => {
     // The extended beats' indexes that start bars: the downbeats, and every fourth beat before and after them.
     const barIndexes = (a) => {
 
-        const indexes = [...a.downbeats];
+        const indexes = a.downbeats.slice();
 
         for (let ix = indexes[0] - 4; ix >= a.extendedFirst; ix -= 4) indexes.unshift(ix);
         for (let ix = indexes[indexes.length - 1] + 4; ix <= a.extendedLast; ix += 4) indexes.push(ix);

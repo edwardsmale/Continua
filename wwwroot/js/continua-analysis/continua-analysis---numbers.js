@@ -27,6 +27,31 @@ Continua.AnalysisNumbers = (() => {
         return max;
     };
 
+    /**
+     * Gets the smallest of some values, from an array or any other iterable, or Infinity if there are none.  Unlike
+     * Math.min(...values), it's fast for a long list, and can't overflow the stack.
+     */
+    const minOf = (values) => {
+
+        let min = Infinity;
+
+        for (const value of values) min = Math.min(min, value);
+
+        return min;
+    };
+
+    /**
+     * Gets the largest of some values, or -Infinity if there are none (see minOf).
+     */
+    const maxOf = (values) => {
+
+        let max = -Infinity;
+
+        for (const value of values) max = Math.max(max, value);
+
+        return max;
+    };
+
     const getMaxIndex = (values, start, length) => {
 
         let max = -Number.MAX_VALUE;
@@ -115,6 +140,8 @@ Continua.AnalysisNumbers = (() => {
         getBeatLength,
         getBpm,
         getMax,
+        minOf,
+        maxOf,
         getMaxIndex,
         getAverage,
         getMedian,

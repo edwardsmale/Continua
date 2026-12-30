@@ -24,7 +24,7 @@ Continua.LibraryExport = (() => {
 
         let binary = "";
 
-        for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
 
         return btoa(binary);
     };

@@ -45,7 +45,7 @@ Continua.AnalysisRecounting = (() => {
 
                 const step = (later.at(first) - line.at(last)) / count;
                 const between = Array.from({ length: count - 1 }, (_, k) => (joined ? joined.line.at(last + 1 + k) : line.at(last) + step * (k + 1)) - shift);
-                const beats = [...a.beats.slice(0, last + 1), ...between, ...a.beats.slice(first)];
+                const beats = a.beats.slice(0, last + 1).concat(between, a.beats.slice(first));
 
                 // Not if clearly fewer are then on kicks: the tempo did change between them.
                 if ((Continua.AnalysisKickChoosing.chooseKickFit({ beats }, envelopes)?.count || 0) >= fit.count * RECOUNT_KICK_SHARE) return beats;

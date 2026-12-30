@@ -5,7 +5,7 @@ Continua.AnalysisLocalBeatLengths = (() => {
 
     "use strict";
 
-    const { getDifferences, getMedian } = Continua.AnalysisNumbers;
+    const { getDifferences, getMedian, maxOf, minOf } = Continua.AnalysisNumbers;
 
     /**
      * Sets the beat length at each beat: the median gap between the beats within about four
@@ -40,8 +40,8 @@ Continua.AnalysisLocalBeatLengths = (() => {
 
         a.posBeatLengthPositions = Float64Array.from(kept.map(entry => entry[0]));
         a.posBeatLengthValues = Float64Array.from(kept.map(entry => entry[1]));
-        a.minBeatLength = Math.min(...a.posBeatLengthValues);
-        a.maxBeatLength = Math.max(...a.posBeatLengthValues);
+        a.minBeatLength = minOf(a.posBeatLengthValues);
+        a.maxBeatLength = maxOf(a.posBeatLengthValues);
         a.roughBeatLength = getMedian(a.posBeatLengthValues);
 
         if (kept.length === 0) throw Continua.AnalysisFailure.create("No steady beat found");

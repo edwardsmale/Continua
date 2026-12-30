@@ -118,7 +118,7 @@ Continua.AnalysisGrid = (() => {
 
             const isAdding = added.length === 4 - downbeat;
 
-            a.beats = isAdding ? [...added, ...a.beats] : a.beats.slice(downbeat);
+            a.beats = isAdding ? added.concat(a.beats) : a.beats.slice(downbeat);
             const moved = isAdding ? 4 - downbeat : -downbeat;
 
             place += moved;

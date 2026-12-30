@@ -160,7 +160,7 @@ Continua.AnalysisKickFitting = (() => {
         const leadingOffset = runOffset(0, first - 1) ?? fitted[first] - beats[first];
         const trailingOffset = runOffset(last + 1, beats.length - 1) ?? fitted[last] - beats[last];
 
-        const result = [...fitted];
+        const result = fitted.slice();
 
         for (let i = 0; i < beats.length; i++) {
 

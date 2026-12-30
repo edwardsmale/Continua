@@ -55,7 +55,7 @@ Continua.Downbeats = (() => {
         if (kept.length) while (moved[0] - lastKept >= BAR * 2) moved.unshift(moved[0] - BAR);
         else while (moved[0] >= BAR) moved.unshift(moved[0] - BAR);
 
-        return [...kept, ...moved, ...everyBarFrom(moved[moved.length - 1] + BAR, count)];
+        return kept.concat(moved, everyBarFrom(moved[moved.length - 1] + BAR, count));
     };
 
     const movePoint = (analysis, key, index) => {
@@ -167,8 +167,8 @@ Continua.Downbeats = (() => {
             for (; phrases.moved[0] - next >= PHRASE; next = after(next)) if (next >= from) added.push(next);
         }
 
-        analysis.phraseStarts = [...phrases.kept, ...added, ...phrases.moved];
-        analysis.eightBarStarts = [...eightBar.kept, ...eightBar.moved];
+        analysis.phraseStarts = phrases.kept.concat(added, phrases.moved);
+        analysis.eightBarStarts = eightBar.kept.concat(eightBar.moved);
     };
 
     return {

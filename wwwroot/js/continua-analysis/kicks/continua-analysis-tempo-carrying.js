@@ -5,6 +5,8 @@ Continua.AnalysisTempoCarrying = (() => {
 
     "use strict";
 
+    const { maxOf } = Continua.AnalysisNumbers;
+
     const { SAMPLE_RATE, SLICE_LENGTH } = Continua.AnalysisConstants;
 
     // The tempo of a steady section of MIN_CARRIED_FROM_BEATS or more is carried beyond it (see carrySteadyTempo) to
@@ -52,7 +54,7 @@ Continua.AnalysisTempoCarrying = (() => {
 
         if (points.length < MIN_CARRIED_FROM_BEATS) return beats;
 
-        const result = [...beats];
+        const result = beats.slice();
 
         for (const [start, stop] of [[0, points[0].x], [points[points.length - 1].x + 1, beats.length]]) {
 
@@ -98,8 +100,8 @@ Continua.AnalysisTempoCarrying = (() => {
             // Measured against the beats as they are, but all moved to where they're best too: only beats that
             // don't keep to the attacks are to be moved, not those that are all a little early or late.
             const getTotal = ({ rises }) => rises.slice(from, to).reduce((sum, rise) => sum + rise, 0);
-            const lineMost = Math.max(...lineAttacks.map(getTotal));
-            const ownMost = Math.max(...ownAttacks.map(getTotal));
+            const lineMost = maxOf(lineAttacks.map(getTotal));
+            const ownMost = maxOf(ownAttacks.map(getTotal));
 
             // In the middle of the shifts that are about as good, as each is for a few milliseconds.
             const good = lineAttacks.filter(attacks => getTotal(attacks) >= lineMost * 0.97);

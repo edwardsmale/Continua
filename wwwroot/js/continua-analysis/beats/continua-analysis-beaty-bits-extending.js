@@ -199,7 +199,9 @@ Continua.AnalysisBeatyBitsExtending = (() => {
                     between.push(q);
                 }
 
-                bit.beats.push(...between, pos);
+                for (const beat of between) bit.beats.push(beat);
+
+                bit.beats.push(pos);
             }
 
             Continua.AnalysisBeatyBits.updateBeatLengths(bit);
