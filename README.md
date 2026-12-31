@@ -97,7 +97,8 @@ The page is `Views/Home/Index.cshtml`.
    (16 beats), unless the track repeats itself after another number throughout (3, 5, 6 or 7 bars).  Either way, the
    analysis looks for clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.  One
    sign is that parts of the track that sound alike then come at the same place in their phrases.
-5. The mix-in and mix-out are chosen from the phrases near the start and end.
+5. The mix-in and mix-out are chosen from the phrases near the start and end, and the mix-out so that it doesn't end just as
+   the music lifts, as it does into a chorus.
 
 The comments at the top of `continua-analysis/continua-analysis.js` describe it in more detail.
 

@@ -84,6 +84,26 @@ Continua.AnalysisSounds = (() => {
     };
 
     /**
+     * Gets how much louder and fuller the width beats from a beat are than the width beats before
+     * it, less than 0 if they're less so, or 0 where there aren't enough beats.
+     */
+    const getLift = (sounds, index, width) => {
+
+        if (index - width < 0 || index + width > sounds.length) return 0;
+
+        let lift = 0;
+
+        for (let j = 0; j < width; j++) {
+
+            for (let band = 0; band < sounds[0].length; band++) {
+                lift += sounds[index + j][band] - sounds[index - width + j][band];
+            }
+        }
+
+        return lift / width / sounds[0].length;
+    };
+
+    /**
      * Gets each beat's section change over width beats either side, as evidence of a section
      * starting there: how much more than is typical its sound changes, if that's more than at any
      * beat near it, and otherwise 0; with some of it on the beats either side.
@@ -114,6 +134,7 @@ Continua.AnalysisSounds = (() => {
         SECTION_WIDTHS,
         getBeatSounds,
         getSoundChange,
+        getLift,
         getSectionChanges
     };
 })();
