@@ -5,8 +5,8 @@ Continua.AnalysisGrid = (() => {
 
     "use strict";
 
-    const { mod } = Continua.AnalysisNumbers;
     const { PHRASE_BEATS } = Continua.AnalysisConstants;
+    const { mod } = Continua.AnalysisNumbers;
 
     // How much evidence there must be of a phrase starting a bar before the grid slips for that bar
     // to be a phrase of its own.
@@ -30,20 +30,20 @@ Continua.AnalysisGrid = (() => {
     /**
      * Gets the phrase starts from the half bars' phrase grid phases: those that the phase there
      * says start one, but where the grid slips a bar later, not the old grid's last start (which
-     * would leave a phrase of one bar), so that the phrase before is 5 bars long, unless the
+     * would leave a phrase of one bar), so that the phrase before is a bar longer, unless the
      * evidence there is strong too, as for a bar's break before the next phrase. Shorter phrases of
      * 2 or 3 bars are kept as phrases of their own; and, of those, the ones that start 8-bar
      * phrases: every other one, from whichever of the first two each stretch of the grid's evidence
      * favours.
      */
-    const phraseStartsFromPhases = (phases, evidence) => {
+    const phraseStartsFromPhases = (phases, evidence, phraseBeats) => {
 
         const starts = [];
         const stretches = [];
 
         phases.forEach((phase, half) => {
 
-            if (mod(half - phase, PHRASE_BEATS / 2) !== 0) return;
+            if (mod(half - phase, phraseBeats / 2) !== 0) return;
 
             const isSlip = half > 0 && phases[half - 1] !== phase;
 
@@ -92,7 +92,7 @@ Continua.AnalysisGrid = (() => {
 
         if (half >= 0 && half < count) return a.phrases.phraseStarts.includes(index);
 
-        return mod(half - a.phrasePhases[half < 0 ? 0 : count - 1], PHRASE_BEATS / 2) === 0;
+        return mod(half - a.phrasePhases[half < 0 ? 0 : count - 1], a.phraseBeats / 2) === 0;
     };
 
     /**
@@ -104,6 +104,10 @@ Continua.AnalysisGrid = (() => {
 
         let sounds = Continua.AnalysisSounds.getBeatSounds(a);
         let beatsOnKicks = Continua.AnalysisBeatsOnKicks.getBeatsOnKicks(a, envelopes);
+
+        a.phraseBeats = Continua.AnalysisPhraseLengths.getPhraseBeats(
+            Continua.AnalysisSounds.getBeatSounds({ ...a, beats: beatsOnKicks }));
+
         let startBeat = Continua.AnalysisPhrasePlace.getStartBeat(a, left, right);
         let place = Continua.AnalysisPhrasePlace.choosePhrasePlace(
             a,
@@ -156,35 +160,47 @@ Continua.AnalysisGrid = (() => {
         const soundsOnKicks = Continua.AnalysisSounds.getBeatSounds({ ...a, beats: beatsOnKicks });
         const slipMatches = Continua.AnalysisPhrasePatterns.getSlipMatches(
             soundsOnKicks,
-            Math.ceil(numHalfBars / 2));
+            Math.ceil(numHalfBars / 2),
+            a.phraseBeats / 4);
 
         a.phraseEvidence = Continua.AnalysisPhraseEvidence.getPhraseEvidence(sounds, numHalfBars);
 
-        const mainPhase = mod(place / 2, PHRASE_BEATS / 2);
+        const mainPhase = mod(place / 2, a.phraseBeats / 2);
 
         a.phrasePhases = Continua.AnalysisPhraseSlips.placeSlips(
             Continua.AnalysisPhrasePhases.getPhrasePhases(
                 a.phraseEvidence,
                 mainPhase,
                 kickReturns,
-                slipMatches),
+                slipMatches,
+                a.phraseBeats),
             {
                 evidence: a.phraseEvidence,
                 mainPhase,
                 startHalf: startBeat === null ? null : startBeat / 2,
                 kickReturns,
+                phraseBeats: a.phraseBeats,
                 sounds: soundsOnKicks
             });
 
-        a.phrases = phraseStartsFromPhases(a.phrasePhases, a.phraseEvidence);
+        a.phrases = phraseStartsFromPhases(
+            a.phrasePhases,
+            a.phraseEvidence,
+            a.phraseBeats);
         a.downbeats = downbeatsFromPhases(a.phrasePhases);
+
+        const phraseBars = a.phraseBeats / 4;
+
+        if (a.phraseBeats !== PHRASE_BEATS) {
+            a.warnings.push("The phrases are " + phraseBars + " bars long");
+        }
 
         const slips = a.phrasePhases.filter((phase, half) => half > 0 &&
             phase !== a.phrasePhases[half - 1]).length;
 
         if (slips) {
             a.warnings.push("The phrases slip " + slips + " time" + (slips === 1 ? "" : "s") +
-                " (a phrase longer or shorter than 4 bars)");
+                " (a phrase longer or shorter than " + phraseBars + " bars)");
         }
     };
 

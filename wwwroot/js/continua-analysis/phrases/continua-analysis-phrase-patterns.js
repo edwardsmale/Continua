@@ -57,11 +57,11 @@ Continua.AnalysisPhrasePatterns = (() => {
 
     /**
      * Gets, for each bar, how much better the music after it matches the music before it with the
-     * phrases slipped there by 1, 2 or 3 bars than without (as a list by bars), from 0 to 1: the
+     * phrases slipped there by a bar or more than without (as a list by bars), from 0 to 1: the
      * similarity of the most alike 4-bar stretches either side of it, by how their beats' sounds
      * differ from those around them.
      */
-    const getSlipMatches = (sounds, numBars) => {
+    const getSlipMatches = (sounds, numBars, phraseBars) => {
 
         const count = sounds.length;
         const width = PHRASE_BEATS;
@@ -94,7 +94,7 @@ Continua.AnalysisPhrasePatterns = (() => {
         for (let bar = 0; bar < numBars; bar++) {
 
             const index = bar * 4;
-            const found = [[], [], [], []];
+            const found = Array.from({ length: phraseBars }, () => []);
 
             for (const [lag, values] of similarities) {
 
@@ -103,7 +103,7 @@ Continua.AnalysisPhrasePatterns = (() => {
 
                 // The one before it ends by the bar.
                 for (let i = from; i <= to && i - lag + width <= index; i++) {
-                    if (i >= lag) found[lag / 4 % 4].push(values[i]);
+                    if (i >= lag) found[lag / 4 % phraseBars].push(values[i]);
                 }
             }
 

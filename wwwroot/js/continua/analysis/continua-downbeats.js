@@ -13,6 +13,8 @@ Continua.Downbeats = (() => {
     "use strict";
 
     const BAR = 4;
+
+    // The beats in a phrase, unless most of a track's are another length.
     const PHRASE = 16;
 
     const everyBarFrom = (first, count) => {
@@ -185,14 +187,35 @@ Continua.Downbeats = (() => {
     };
 
     /**
+     * Gets the number of beats in most of an analysis's phrases.
+     */
+    const getPhraseBeats = ({ phraseStarts }) => {
+
+        const counts = new Map();
+        let usual = PHRASE;
+
+        for (let i = 1; i < (phraseStarts?.length ?? 0); i++) {
+
+            const length = phraseStarts[i] - phraseStarts[i - 1];
+
+            counts.set(length, (counts.get(length) ?? 0) + 1);
+
+            if (counts.get(length) > (counts.get(usual) ?? 0)) usual = length;
+        }
+
+        return usual;
+    };
+
+    /**
      * Moves the phrase starts from a beat on by a number of bars, leaving those before it, so that
      * the phrase before them is longer or shorter. One moved onto or past those before it goes, and
-     * phrase starts are added, from the beat on, in a gap left 8 bars or longer.
+     * phrase starts are added, from the beat on, in a gap left two phrases or longer.
      */
     const shiftPhrasesFrom = (analysis, from, bars) => {
 
         const count = analysis.beats.length;
         const downbeats = getIndexes(analysis);
+        const phraseBeats = getPhraseBeats(analysis);
 
         const shift = (list) => {
 
@@ -213,11 +236,11 @@ Continua.Downbeats = (() => {
 
         if (phrases.kept.length && phrases.moved.length) {
 
-            const after = (index) => moveByBars(downbeats, index, PHRASE / BAR);
+            const after = (index) => moveByBars(downbeats, index, phraseBeats / BAR);
 
             let next = after(phrases.kept[phrases.kept.length - 1]);
 
-            for (; phrases.moved[0] - next >= PHRASE; next = after(next)) {
+            for (; phrases.moved[0] - next >= phraseBeats; next = after(next)) {
                 if (next >= from) added.push(next);
             }
         }
@@ -234,6 +257,7 @@ Continua.Downbeats = (() => {
         movePoint,
         moveByBars,
         shiftAll,
+        getPhraseBeats,
         shiftDownbeatsFrom,
         shiftPhrasesFrom
     };

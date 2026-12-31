@@ -1,5 +1,5 @@
 /**
- * Which of a phrase's 16 beats most of the track's phrases start on.
+ * Which of a phrase's beats most of the track's phrases start on.
  */
 Continua.AnalysisPhrasePlace = (() => {
 
@@ -25,24 +25,24 @@ Continua.AnalysisPhrasePlace = (() => {
     const START_TOLERANCE = 0.15;
 
     /**
-     * Gets the beats' mean value at each place in a 4-bar phrase, counting from beat 0, in standard
+     * Gets the beats' mean value at each place in a phrase, counting from beat 0, in standard
      * deviations from the places' mean.
      */
-    const getPhrasePlaceScores = (values) => {
+    const getPhrasePlaceScores = (values, phraseBeats) => {
 
-        const totals = new Array(PHRASE_BEATS).fill(0);
-        const counts = new Array(PHRASE_BEATS).fill(0);
+        const totals = new Array(phraseBeats).fill(0);
+        const counts = new Array(phraseBeats).fill(0);
 
         values.forEach((value, index) => {
 
-            totals[index % PHRASE_BEATS] += value;
-            counts[index % PHRASE_BEATS]++;
+            totals[index % phraseBeats] += value;
+            counts[index % phraseBeats]++;
         });
 
         const means = totals.map((total, place) => total / (counts[place] || 1));
-        const mean = means.reduce((sum, value) => sum + value, 0) / PHRASE_BEATS;
+        const mean = means.reduce((sum, value) => sum + value, 0) / phraseBeats;
         const deviation = Math.sqrt(means.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
-            PHRASE_BEATS) || 1;
+            phraseBeats) || 1;
 
         return means.map(value => (value - mean) / deviation);
     };
@@ -87,19 +87,24 @@ Continua.AnalysisPhrasePlace = (() => {
     };
 
     /**
-     * Gets which beat of the first 16 starts a phrase (and so which are downbeats too): the one
-     * with the most evidence for the phrases every 4 bars from it.  That's the section changes on
-     * their starts, and the phrase scores there; the sound starting on one; the kicks returning on
-     * one or halfway through one (see getKickReturns); and BeatMap's downbeat, beat 0.  It's all
-     * from the whole track, as any one section change may be a bar or more from a phrase's start: a
-     * fill before it, or an instrument coming in part of the way through.
+     * Gets which beat of the first phrase's length starts a phrase (and so which are downbeats
+     * too): the one with the most evidence for phrases of that length from it on.  That's the
+     * section changes on their starts, and the phrase scores there; the sound starting on one; the
+     * kicks returning on one or halfway through one (see getKickReturns); and BeatMap's downbeat,
+     * beat 0.  It's all from the whole track, as any one section change may be a bar or more from a
+     * phrase's start: a fill before it, or an instrument coming in part of the way through.
      */
     const choosePhrasePlace = (a, sounds, startBeat, kickReturns) => {
 
-        const scores = new Array(PHRASE_BEATS).fill(0);
-        const add = (values) => getPhrasePlaceScores(values).forEach((score, place) => {
-            scores[place] += score;
-        });
+        const { phraseBeats } = a;
+        const returnBeats = Continua.AnalysisPhraseLengths.getReturnBeats(phraseBeats);
+
+        const scores = new Array(phraseBeats).fill(0);
+        const add = (values) => {
+            getPhrasePlaceScores(values, phraseBeats).forEach((score, place) => {
+                scores[place] += score;
+            });
+        };
 
         for (const width of Continua.AnalysisSounds.SECTION_WIDTHS) {
             add(Continua.AnalysisSounds.getSectionChanges(sounds, width));
@@ -115,9 +120,9 @@ Continua.AnalysisPhrasePlace = (() => {
                     numBeats))));
         }
 
-        for (let place = 0; place < PHRASE_BEATS; place++) {
+        for (let place = 0; place < phraseBeats; place++) {
 
-            if (startBeat !== null && mod(startBeat, PHRASE_BEATS) === place) {
+            if (startBeat !== null && mod(startBeat, phraseBeats) === place) {
                 scores[place] += START_ON_PHRASE;
             }
 
@@ -130,7 +135,7 @@ Continua.AnalysisPhrasePlace = (() => {
             // One return alone may be after the grid has slipped, so only those that agree with
             // another count.
             const numReturns = kickReturns.filter(half =>
-                mod(half * 2 - place, PHRASE_BEATS / 2) === 0).length;
+                mod(half * 2 - place, returnBeats) === 0).length;
             scores[place] += Continua.AnalysisPhrasePhases.KICK_RETURN_ON_PLACE *
                 Math.max(0, numReturns - 1);
         }

@@ -20,7 +20,8 @@
  * steady, as when it's played live, the beats are followed instead (see
  * Continua.AnalysisBeatsFollowing), so that they neither drift from it nor miss one.
  * - phrases: the downbeats, which are every fourth beat but where a bar is cut to half, and the
- * phrase starts across the whole track (not in BeatMap), which are every 4 bars from the beat that
+ * phrase starts across the whole track (not in BeatMap), which are every 4 bars (or
+ * another number throughout: see Continua.AnalysisPhraseLengths) from the beat that
  * the whole track's section changes and phrase scores, and where its sound starts, most favour (see
  * choosePhrasePlace), but where a phrase is longer or shorter (see getPhrasePhases, and
  * Continua.AnalysisPhraseSlips, which goes by how well the parts of the track that are alike then

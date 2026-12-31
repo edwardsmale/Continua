@@ -47,13 +47,13 @@ Continua.AnalysisPhrasePhases = (() => {
     const HALF_BAR_SLIP_EVIDENCE = 2;
 
     /**
-     * Gets, for each half bar, which half bar of the 4-bar phrase grid (0 to 7) starts phrases
-     * there: the path through the track that takes in the most evidence of phrases starting on the
-     * half bars it says start them, less PHRASE_SLIP_COST each time it slips, so that it follows
-     * the music where a phrase is a bar or more longer or shorter than the rest (an extra bar, a
-     * 5-bar phrase), but not on a whim.  It costs less where the music either side of the slip
-     * matches when slipped (see getSlipMatches), or where there's a short phrase before it (see
-     * SHORT_PHRASE_DISCOUNT), or where a steady pattern of changes gives way to another (see
+     * Gets, for each half bar, which half bar of the phrase grid (0 to 7, for 4-bar phrases) starts
+     * phrases there: the path through the track that takes in the most evidence of phrases starting
+     * on the half bars it says start them, less PHRASE_SLIP_COST each time it slips, so that it
+     * follows the music where a phrase is a bar or more longer or shorter than the rest (such
+     * as one with an extra bar), but not on a whim.  It costs less where the music either side of
+     * the slip matches when slipped (see getSlipMatches), or where there's a short phrase before it
+     * (see SHORT_PHRASE_DISCOUNT), or where a steady pattern of changes gives way to another (see
      * getPatternChange).  It slips only onto one that starts a phrase on the new grid, and then
      * keeps to that grid for a phrase at least, so as not to follow changes every bar.
      *
@@ -64,8 +64,9 @@ Continua.AnalysisPhrasePhases = (() => {
      * it slip by a half bar.
      * @param {number[][]} slipMatches - How much better the music matches slipped, by bar (see
      *   getSlipMatches).
+     * @param {number} phraseBeats - The beats in most of the track's phrases.
      */
-    const getPhrasePhases = (evidence, mainPhase, kickReturns, slipMatches) => {
+    const getPhrasePhases = (evidence, mainPhase, kickReturns, slipMatches, phraseBeats) => {
 
         const count = evidence.length;
 
@@ -73,7 +74,9 @@ Continua.AnalysisPhrasePhases = (() => {
 
         // The states: the phase, and the half bars since the grid last slipped (up to a phrase,
         // settled).
-        const PHASES = PHRASE_BEATS / 2;
+        const PHASES = phraseBeats / 2;
+        const returnHalves =
+            Continua.AnalysisPhraseLengths.getReturnBeats(phraseBeats) / 2;
         const canHalveBars = kickReturns.some(half => mod(half - mainPhase, 2) !== 0);
         const SETTLED = PHASES;
         const state = (phase, since) => phase * (SETTLED + 1) + since;
@@ -81,7 +84,10 @@ Continua.AnalysisPhrasePhases = (() => {
         const phases = Array.from({ length: PHASES }, (_, phase) => phase)
             .filter(phase => canHalveBars || phase % 2 === 0);
 
-        const pattern = Continua.AnalysisPhrasePatterns.getPatternChange(evidence);
+        // It looks for patterns of 4-bar phrases.
+        const pattern = phraseBeats === PHRASE_BEATS
+            ? Continua.AnalysisPhrasePatterns.getPatternChange(evidence)
+            : null;
 
         const getSlipCost = (half, phase, other) => {
 
@@ -137,7 +143,7 @@ Continua.AnalysisPhrasePhases = (() => {
             }
 
             return (place === 0 ? evidence[half] : 0) +
-                (isReturn && place % (PHASES / 2) === 0 ? KICK_RETURN_EVIDENCE : 0);
+                (isReturn && place % returnHalves === 0 ? KICK_RETURN_EVIDENCE : 0);
         };
 
         for (const phase of phases) {

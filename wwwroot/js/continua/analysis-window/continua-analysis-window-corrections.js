@@ -81,6 +81,7 @@ Continua.AnalysisWindowCorrections = (view) => {
 
         const count = view.working.beats.length;
         const downbeats = Continua.Downbeats.getIndexes(view.working);
+        const phraseBeats = Continua.Downbeats.getPhraseBeats(view.working);
         const shift = (list) =>
             list.map(index => Continua.Downbeats.moveByBars(downbeats, index, bars))
                 .filter(index => index >= 0 && index < count);
@@ -89,8 +90,8 @@ Continua.AnalysisWindowCorrections = (view) => {
         view.working.eightBarStarts = shift(view.working.eightBarStarts || []);
 
         // A phrase start pushed off the start comes back on at the other end of its phrase.
-        if (bars > 0 && view.working.phraseStarts[0] >= 16) {
-            view.working.phraseStarts.unshift(view.working.phraseStarts[0] - 16);
+        if (bars > 0 && view.working.phraseStarts[0] >= phraseBeats) {
+            view.working.phraseStarts.unshift(view.working.phraseStarts[0] - phraseBeats);
         }
 
         changedNow();

@@ -69,8 +69,9 @@ Continua.TestComparison = (() => {
 
         // A mix-in may start before the track does, so on the phrases there'd be there.
         const first = expected.phraseStarts[0] ?? 0;
+        const phraseBeats = Continua.Downbeats.getPhraseBeats(expected);
         const phraseStarts = key === "mixIn"
-            ? [first - 48, first - 32, first - 16].concat(expected.phraseStarts)
+            ? [3, 2, 1].map(count => first - count * phraseBeats).concat(expected.phraseStarts)
             : expected.phraseStarts;
         const start = phraseStarts.find(index => index < expected.beats.length &&
             isNear(Continua.Downbeats.getBeatTime(expected, index)));

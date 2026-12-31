@@ -1,29 +1,27 @@
 /**
- * Places the phrase grid's slips, where a phrase is longer or shorter than 4 bars, all together, by
- * how well the parts of the track that are alike then line up (see Continua.AnalysisPhraseMatches),
- * as well as by the changes in the music that getPhrasePhases goes by.  A track may slip at every
- * verse, and one slip alone doesn't show that.
+ * Places the phrase grid's slips, where a phrase is longer or shorter than the rest, all together,
+ * by how well the parts of the track that are alike then line up (see
+ * Continua.AnalysisPhraseMatches), as well as by the changes in the music that getPhrasePhases goes
+ * by.  A track may slip at every verse, and one slip alone doesn't show that.
  */
 Continua.AnalysisPhraseSlips = (() => {
 
     "use strict";
 
-    const { PHRASE_BEATS } = Continua.AnalysisConstants;
     const { mod } = Continua.AnalysisNumbers;
 
-    // The half bars in a phrase, and the grids there are, a whole number of bars apart.
-    const PHASES = PHRASE_BEATS / 2;
-    const BAR_PHASES = [0, 2, 4, 6];
+    // The grids there are, a whole number of bars apart, by the half bars in a phrase.
+    const getBarPhases = (PHASES) => Array.from({ length: PHASES / 2 }, (_, bar) => bar * 2);
 
     // What a grid's match counts for, against the evidence of phrases starting on its phrase
     // starts.
     const MATCH_WEIGHT = 1.2;
 
-    // What each slip costs, less for the evidence of a phrase starting there, and more if it's by 3
-    // bars, which is rare: an extra bar or 2 is what most tracks that slip have.
+    // What each slip costs, less for the evidence of a phrase starting there, and more if it leaves
+    // a phrase a bar short, which is rare: an extra bar or 2 is what most tracks that slip have.
     const SLIP_COST = 3.3;
     const SLIP_EVIDENCE = 1.5;
-    const THREE_BAR_COST = 1;
+    const BAR_SHORT_COST = 1;
 
     // What it costs to start off the track's main grid, and what it counts for the sound to start
     // on a phrase.
@@ -49,12 +47,12 @@ Continua.AnalysisPhraseSlips = (() => {
     const MAX_PATHS = 6;
     const MAX_ROUNDS = 4;
 
-    // A grid's slips, as the half bars they're on.  From each on, phrases start every 4 bars from
-    // it.
+    // A grid's slips, as the half bars they're on.  From each on, phrases start one after another
+    // from it.
     const getSlips = (phases) => phases.map((_, half) => half)
         .filter(half => half > 0 && phases[half] !== phases[half - 1]);
 
-    const toPhases = (first, slips, count) => {
+    const toPhases = (first, slips, count, PHASES) => {
 
         const phases = [];
         let next = 0;
@@ -73,16 +71,20 @@ Continua.AnalysisPhraseSlips = (() => {
     /**
      * Gets what scores the grids: { getTotal, getPath }, by the evidence, and how well they match.
      */
-    const createScorer = ({ evidence, mainPhase, startHalf, kickReturns, matcher }) => {
+    const createScorer = (track) => {
 
+        const { evidence, mainPhase, startHalf, kickReturns, matcher, phraseBeats } = track;
         const count = evidence.length;
+        const PHASES = phraseBeats / 2;
+        const returnHalves =
+            Continua.AnalysisPhraseLengths.getReturnBeats(phraseBeats) / 2;
 
         const getGain = (half, phase) => {
 
             const place = mod(half - phase, PHASES);
 
             return (place === 0 ? evidence[half] : 0) +
-                (kickReturns.includes(half) && place % (PHASES / 2) === 0
+                (kickReturns.includes(half) && place % returnHalves === 0
                     ? KICK_RETURN_EVIDENCE
                     : 0);
         };
@@ -102,7 +104,7 @@ Continua.AnalysisPhraseSlips = (() => {
                 : 0;
 
             return SLIP_COST - SLIP_EVIDENCE * evidence[half] +
-                (mod(to - from, PHASES) === 6 ? THREE_BAR_COST : 0) + lost;
+                (mod(to - from, PHASES) === PHASES - 2 ? BAR_SHORT_COST : 0) + lost;
         };
 
         /**
@@ -134,7 +136,7 @@ Continua.AnalysisPhraseSlips = (() => {
 
             // By phase, and the half bars since the grid last slipped, up to a phrase, when it may
             // again.
-            let states = BAR_PHASES.map(phase => ({
+            let states = getBarPhases(PHASES).map(phase => ({
                 phase,
                 since: PHASES,
                 total: gainAt(0, phase) + getStartGain(phase),
@@ -188,7 +190,7 @@ Continua.AnalysisPhraseSlips = (() => {
                 first = slip.from;
             }
 
-            return toPhases(first, slips, count);
+            return toPhases(first, slips, count, PHASES);
         };
 
         return { getTotal, getPath };
@@ -199,7 +201,7 @@ Continua.AnalysisPhraseSlips = (() => {
      * of it moved, while that makes it better; or, once none does, two slips side by side moved
      * together, or two added, to another grid and back.
      */
-    const improve = (phases, evidence, getTotal) => {
+    const improve = (phases, evidence, getTotal, PHASES) => {
 
         const count = evidence.length;
         const places = evidence.map((_, half) => half)
@@ -225,7 +227,7 @@ Continua.AnalysisPhraseSlips = (() => {
                     return;
                 }
 
-                const changed = toPhases(start, halves, count);
+                const changed = toPhases(start, halves, count, PHASES);
                 const total = getTotal(changed);
 
                 if (total > best.total + 1e-6) best = { phases: changed, total };
@@ -233,7 +235,7 @@ Continua.AnalysisPhraseSlips = (() => {
 
             const sorted = (halves) => halves.sort((x, y) => x - y);
 
-            for (const phase of BAR_PHASES) {
+            for (const phase of getBarPhases(PHASES)) {
                 if (phase !== first) tryGrid(phase, slips);
             }
 
@@ -317,16 +319,21 @@ Continua.AnalysisPhraseSlips = (() => {
      * the main grid anywhere is left as it is, as that's only so with strong evidence.
      * @param {object} track - evidence, each half bar's of starting a phrase; mainPhase, the phase
      * of the track's main grid; startHalf, the half bar the sound starts on, or null; kickReturns,
-     * the half bars the kicks return on; and sounds, the beats'.
+     * the half bars the kicks return on; phraseBeats, the beats in most of its phrases; and sounds,
+     * the beats'.
      */
     const placeSlips = (phases, track) => {
 
-        const { evidence, mainPhase, sounds } = track;
+        const { evidence, mainPhase, phraseBeats, sounds } = track;
         const count = evidence.length;
+        const PHASES = phraseBeats / 2;
 
         if (phases.some(phase => mod(phase - mainPhase, 2) !== 0)) return phases;
 
-        const matcher = Continua.AnalysisPhraseMatches.createMatcher(sounds, count);
+        const matcher = Continua.AnalysisPhraseMatches.createMatcher(
+            sounds,
+            count,
+            phraseBeats);
         const { getTotal, getPath } = createScorer({ ...track, matcher });
         const original = getTotal(phases);
         let best = { phases, total: original };
@@ -350,7 +357,7 @@ Continua.AnalysisPhraseSlips = (() => {
         };
 
         for (const start of [
-            phases, null, ...BAR_PHASES.map(phase => new Array(count).fill(phase))
+            phases, null, ...getBarPhases(PHASES).map(phase => new Array(count).fill(phase))
         ]) {
 
             follow(start);
@@ -359,7 +366,7 @@ Continua.AnalysisPhraseSlips = (() => {
         // From the best of them, and from the grid as it was, as either may lead to a better one.
         for (const start of [best.phases, phases]) {
 
-            const improved = improve(start, evidence, getTotal);
+            const improved = improve(start, evidence, getTotal, PHASES);
 
             if (improved.total > best.total + 1e-6) best = improved;
         }
@@ -372,7 +379,7 @@ Continua.AnalysisPhraseSlips = (() => {
 
             if (best.total <= total) break;
 
-            best = improve(best.phases, evidence, getTotal);
+            best = improve(best.phases, evidence, getTotal, PHASES);
         }
 
         return best.total >= original + MIN_IMPROVEMENT ? best.phases : phases;

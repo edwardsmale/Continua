@@ -6,12 +6,12 @@ Continua.AnalysisRightPhrase = (() => {
     "use strict";
 
     const { entryWithMaxValue } = Continua.AnalysisNumbers;
-    const { MIX_BEATS } = Continua.AnalysisConstants;
 
     /**
      * The right phrase, the outgoing track's part of a mix: it ends on the bar most favoured by
-     * the 4 and 16-beat phrase scores 64 beats before it and nearness to the end, and starts 16
-     * or 8 bars before that (after the left phrase), where the 4-beat phrase score is highest.
+     * the 4 and 16-beat phrase scores 64 beats before it (or as long as its mix phrases are: see
+     * getMixLengths) and nearness to the end, and starts 16 or 8 bars before that
+     * (after the left phrase), where the 4-beat phrase score is highest.
      *
      * Unlike BeatMap's, it ends on a phrase start (see chooseGrid), and starts on one too.
      */
@@ -54,16 +54,17 @@ Continua.AnalysisRightPhrase = (() => {
     };
 
     // The bars that could end the right phrase, with their scores: only phrase starts if onPhrases,
-    // and only those 64 beats or more after the earliest beat index.
+    // and only those a mix phrase's length or more after the earliest beat index.
     const getRightPhraseScores = (a, numBeats, onPhrases, earliest) => {
 
         const scores = new Map();
+        const [length] = Continua.AnalysisMixPhrases.getMixLengths(a);
 
         for (const key of Continua.AnalysisMixPhrases.barIndexes(a)) {
 
             if (onPhrases && !Continua.AnalysisGrid.isPhraseStart(a, key)) continue;
 
-            if (key - MIX_BEATS < earliest) continue;
+            if (key - length < earliest) continue;
 
             // With room for its start (16 beats at least) after the left phrase.
             if (!a.extendedBeats.has(key - 16) ||
@@ -72,8 +73,8 @@ Continua.AnalysisRightPhrase = (() => {
                 continue;
             }
 
-            const score4 = Continua.AnalysisPhraseScores.getPh(a, key - 64, 4);
-            const score16 = Continua.AnalysisPhraseScores.getPh(a, key - 64, 16);
+            const score4 = Continua.AnalysisPhraseScores.getPh(a, key - length, 4);
+            const score16 = Continua.AnalysisPhraseScores.getPh(a, key - length, 16);
 
             if (score4 > 0 && score16 > 0) {
 

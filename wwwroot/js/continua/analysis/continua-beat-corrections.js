@@ -371,6 +371,7 @@ Continua.BeatCorrections = (() => {
             replaceBeats(analysis, kept.length - 1, beats.length, kept.concat(added));
         }
 
+        const phraseBeats = Continua.Downbeats.getPhraseBeats(analysis);
         const addPhrases = (list, length) => addPhraseStarts(
             list,
             length,
@@ -378,8 +379,8 @@ Continua.BeatCorrections = (() => {
             isAtStart ? added.length : 0,
             isAtStart ? 0 : added.length);
 
-        analysis.phraseStarts = addPhrases(analysis.phraseStarts, PHRASE);
-        analysis.eightBarStarts = addPhrases(analysis.eightBarStarts, PHRASE * 2);
+        analysis.phraseStarts = addPhrases(analysis.phraseStarts, phraseBeats);
+        analysis.eightBarStarts = addPhrases(analysis.eightBarStarts, phraseBeats * 2);
     };
 
     return {

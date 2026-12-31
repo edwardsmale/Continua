@@ -10,8 +10,8 @@ Continua.AnalysisPhraseMatches = (() => {
     const { PHRASE_BEATS } = Continua.AnalysisConstants;
     const { mod } = Continua.AnalysisNumbers;
 
-    // The half bars in a phrase.
-    const PHASES = PHRASE_BEATS / 2;
+    // The beats in each stretch of music matched: 4 bars.
+    const STRETCH = PHRASE_BEATS;
 
     // How far apart (in half bars) the stretches of music matched may be, how many of the best
     // matches of each count, and the fewest there must be to choose them from.
@@ -30,19 +30,19 @@ Continua.AnalysisPhraseMatches = (() => {
         const { patterns, product, runningTotal } =
             Continua.AnalysisPhrasePatterns.getSoundPatterns(sounds);
         const energies = runningTotal(patterns.map(pattern => product(pattern, pattern)));
-        const middle = PHRASE_BEATS / 4;
+        const middle = STRETCH / 4;
         const found = Array.from({ length: count }, () => []);
 
-        for (let lag = PHASES; lag <= MATCH_REACH; lag += 2) {
+        for (let lag = STRETCH / 2; lag <= MATCH_REACH; lag += 2) {
 
             const beats = lag * 2;
             const products = runningTotal(patterns.map((pattern, i) =>
                 i >= beats ? product(pattern, patterns[i - beats]) : 0));
 
-            for (let half = lag; half * 2 + PHRASE_BEATS <= sounds.length; half++) {
+            for (let half = lag; half * 2 + STRETCH <= sounds.length; half++) {
 
                 const from = half * 2;
-                const to = from + PHRASE_BEATS;
+                const to = from + STRETCH;
                 const energy = (energies[to] - energies[from]) *
                     (energies[to - beats] - energies[from - beats]);
                 const likeness = (products[to] - products[from]) / Math.sqrt(energy || 1);
@@ -68,7 +68,10 @@ Continua.AnalysisPhraseMatches = (() => {
      * Creates what scores phrase grids, each given as its phase at each half bar (see
      * getPhrasePhases).
      */
-    const createMatcher = (sounds, count) => {
+    const createMatcher = (sounds, count, phraseBeats) => {
+
+        // The half bars in a phrase.
+        const PHASES = phraseBeats / 2;
 
         const matches = getMatches(sounds, count);
 

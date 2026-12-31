@@ -6,7 +6,7 @@ Continua.AnalysisConstants = (() => {
     "use strict";
 
     // Bumped whenever the analysis changes what it finds, so that stored analyses are redone.
-    const VERSION = 17;
+    const VERSION = 18;
 
     const SAMPLE_RATE = 44100;
 
@@ -22,7 +22,8 @@ Continua.AnalysisConstants = (() => {
     // The number of columns a second of the waveform overview.
     const OVERVIEW_RATE = 50;
 
-    // The beats in a phrase: 4 bars.
+    // The beats in a phrase, 4 bars, unless a track's phrases are of another length throughout (see
+    // Continua.AnalysisPhraseLengths).
     const PHRASE_BEATS = 16;
 
     return {

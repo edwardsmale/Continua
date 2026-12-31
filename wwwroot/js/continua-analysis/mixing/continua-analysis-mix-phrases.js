@@ -7,7 +7,7 @@ Continua.AnalysisMixPhrases = (() => {
     "use strict";
 
     const { getAverage } = Continua.AnalysisNumbers;
-    const { MIX_BEATS } = Continua.AnalysisConstants;
+    const { MIX_BEATS, PHRASE_BEATS } = Continua.AnalysisConstants;
 
     // The beat length that best fits the extended beats from the start index for numBeats.
     const determineBestBeatLength = (a, startIndex, numBeats) => {
@@ -156,7 +156,8 @@ Continua.AnalysisMixPhrases = (() => {
         };
     };
 
-    // The lengths (in beats) a mix phrase is, 16 or 8 bars, the longer first; and how many times
+    // The lengths (in beats) a mix phrase is, 16 or 8 bars, the longer first, where the track's
+    // phrases are 4 bars (see getMixLengths for those that aren't); and how many times
     // better the shorter must score to be taken, for the mix-in, and for the mix-out, which is
     // nearly always the longer.
     const MIX_LENGTHS = [64, 32];
@@ -164,11 +165,25 @@ Continua.AnalysisMixPhrases = (() => {
     const SHORTER_MIX_OUT_MARGIN = 1.25;
 
     /**
-     * Gets where a mix phrase ending at a beat index starts: on the phrase start 16 or 8 bars
-     * before it where the 4-beat phrase score is highest, the longer unless the shorter's is margin
-     * times better; or, if neither is one, on any phrase start 16 to 64 beats before it; or, with
-     * none, as BeatMap does, 16, 32, 48 or 64 beats before it, wherever that score is highest. Only
-     * where allowed (a function of the beat index) says it may.
+     * Gets the lengths (in beats) that the track's mix phrases should be, the longest first.  Where
+     * its phrases aren't 4 bars, there's one: as many pairs of them as fit in 16 bars, such as 12
+     * bars for 6-bar phrases.
+     */
+    const getMixLengths = ({ phraseBeats }) => {
+
+        if (phraseBeats === PHRASE_BEATS) return MIX_LENGTHS;
+
+        const pair = phraseBeats * 2;
+
+        return [Math.floor(MIX_BEATS / pair) * pair];
+    };
+
+    /**
+     * Gets where a mix phrase ending at a beat index starts: on the phrase start 16 or 8 bars (see
+     * getMixLengths) before it where the 4-beat phrase score is highest, the longer unless the
+     * shorter's is margin times better; or, if neither is one, on any phrase start 16 to 64
+     * beats before it; or, with none, as BeatMap does, 16, 32, 48 or 64 beats before it, wherever
+     * that score is highest.  Only where allowed (a function of the beat index) says it may.
      */
     const chooseMixStart = (a, stopIndex, margin, allowed) => {
 
@@ -205,7 +220,8 @@ Continua.AnalysisMixPhrases = (() => {
             if (length % 16 === 0) onBars.push(stopIndex - length);
         }
 
-        const wholeLengths = onPhrases.filter(index => MIX_LENGTHS.includes(stopIndex - index));
+        const wholeLengths = onPhrases.filter(index =>
+            getMixLengths(a).includes(stopIndex - index));
 
         return best(wholeLengths) ?? best(onPhrases) ?? best(onBars) ?? stopIndex - MIX_BEATS;
     };
@@ -215,6 +231,7 @@ Continua.AnalysisMixPhrases = (() => {
         makePhrase,
         SHORTER_MIX_IN_MARGIN,
         SHORTER_MIX_OUT_MARGIN,
+        getMixLengths,
         chooseMixStart
     };
 })();
