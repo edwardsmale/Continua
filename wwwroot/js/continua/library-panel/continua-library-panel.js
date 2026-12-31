@@ -31,8 +31,15 @@ Continua.LibraryPanel = () => {
     library.menu = Continua.LibraryPanelMenu(library);
     library.grid = Continua.LibraryPanelGrid(library);
 
-    // Shown in place of the rows when there are none.
-    const empty = h("div", { class: "continua-list__empty", hidden: true });
+    // Shown in place of the rows when there are none.  Search engines are told not to quote it, so
+    // that they show the page's description instead.
+    const empty = h(
+        "div",
+        {
+            class: "continua-list__empty",
+            hidden: true,
+            "data-nosnippet": true
+        });
 
     const element = h("section", { class: "continua-library", "aria-label": "Library" });
 
