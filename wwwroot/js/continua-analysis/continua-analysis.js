@@ -114,9 +114,9 @@ Continua.Analysis = (() => {
             Continua.AnalysisRecounting.recountBeats(a, envelopes);
             Continua.AnalysisBeatsFollowing.followBeats(a, envelopes);
             if (a.isFollowed) Continua.AnalysisOffBeats.moveOffBeatsOntoKicks(a, envelopes);
-            Continua.AnalysisBeatMoves.followMove(a, envelopes);
+            Continua.AnalysisBeatMoves.followMove(a, left, right, envelopes);
             Continua.AnalysisGrid.chooseGrid(a, left, right, envelopes);
-            Continua.AnalysisBeatsOnKicks.nudgeBeatsOntoKicks(a, envelopes);
+            if (!a.isMoved) Continua.AnalysisBeatsOnKicks.nudgeBeatsOntoKicks(a, envelopes);
             progress(0.8);
 
             result.beats = a.beats.map(beat => round(Math.max(0, toSeconds(beat)), 4));
