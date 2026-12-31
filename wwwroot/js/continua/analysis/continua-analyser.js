@@ -9,7 +9,7 @@ Continua.Analyser = (() => {
 
     // The analysis's version, which must match js/continua-analysis's VERSION (in
     // continua-analysis---constants.js).  The page doesn't load that, so it's repeated here.
-    const VERSION = 18;
+    const VERSION = 19;
 
     // Cached analyses, by track id.
     const analyses = new Map();

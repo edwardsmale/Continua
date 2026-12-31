@@ -18,7 +18,8 @@
  * gap-filled and rounded to whole bars.
  * - kicks: moves the beats onto the kick drum's attacks (not in BeatMap). But where the tempo isn't
  * steady, as when it's played live, the beats are followed instead (see
- * Continua.AnalysisBeatsFollowing), so that they neither drift from it nor miss one.
+ * Continua.AnalysisBeatsFollowing), so that they neither drift from it nor miss one.  And where the
+ * beat itself moves by half a beat, they do too (see Continua.AnalysisBeatMoves).
  * - phrases: the downbeats, which are every fourth beat but where a bar is cut to half, and the
  * phrase starts across the whole track (not in BeatMap), which are every 4 bars (or
  * another number throughout: see Continua.AnalysisPhraseLengths) from the beat that
@@ -113,6 +114,7 @@ Continua.Analysis = (() => {
             Continua.AnalysisRecounting.recountBeats(a, envelopes);
             Continua.AnalysisBeatsFollowing.followBeats(a, envelopes);
             if (a.isFollowed) Continua.AnalysisOffBeats.moveOffBeatsOntoKicks(a, envelopes);
+            Continua.AnalysisBeatMoves.followMove(a, envelopes);
             Continua.AnalysisGrid.chooseGrid(a, left, right, envelopes);
             Continua.AnalysisBeatsOnKicks.nudgeBeatsOntoKicks(a, envelopes);
             progress(0.8);

@@ -91,7 +91,8 @@ The page is `Views/Home/Index.cshtml`.
    start and a beat length to them.
 3. The beats are moved onto the kick drum's attacks.  A quiet intro follows the main section's tempo, if that fits.
    If the tempo isn't steady, as when it's played live, all the beats are found again together, by following the
-   music while keeping near its overall tempo.
+   music while keeping near its overall tempo.  If the beat moves by half a beat part of the way through, as after a
+   breakdown that was edited, the beats are put on the kicks on both sides of it.
 4. Downbeats and phrases are placed where the music changes most.  Phrases are 4 bars (16 beats), unless
    the track repeats itself after another number throughout (3, 5, 6 or 7 bars).  Either way, the analysis looks for
    clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.  One sign is that parts
