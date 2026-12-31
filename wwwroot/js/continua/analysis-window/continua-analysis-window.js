@@ -23,6 +23,8 @@ Continua.AnalysisWindow = (() => {
 
             if (analysis) return analysis;
 
+            Continua.LibraryLongTracks.check(track);
+
             Ren.PopupSuccessMessage(
                 "Analysing " + Ren.HtmlUtils.escapeHtml(track.title) + "…",
                 { closeWhenFocusLost: true });

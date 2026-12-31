@@ -416,5 +416,14 @@ Continua.LibraryDuplicates = (() => {
         }
     });
 
-    return { createFinder, hold, settle, load, forget, canReplace, getCount };
+    return {
+        createFinder,
+        hold,
+        measureTrack,
+        settle,
+        load,
+        forget,
+        canReplace,
+        getCount
+    };
 })();

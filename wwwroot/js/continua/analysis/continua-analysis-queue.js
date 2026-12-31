@@ -18,13 +18,15 @@ Continua.AnalysisQueue = (() => {
 
     /**
      * Gets the track's analysis, analysing it first (ahead of the background analysis) if
-     * it hasn't been.
+     * it hasn't been.  Throws an error if it's too long to be.
      */
     const ensure = async (trackId) => {
 
         const existing = await Continua.Analyser.getAnalysis(trackId);
 
         if (existing) return existing;
+
+        Continua.LibraryLongTracks.check(Continua.Library.getTrack(trackId));
 
         if (!requested.has(trackId)) {
 
@@ -111,9 +113,15 @@ Continua.AnalysisQueue = (() => {
                 }
                 catch (error) {
 
-                    console.warn("Continua couldn't analyse " + (track?.path || trackId), error);
+                    // One found to be too long hasn't failed, and won't be tried again.
+                    if (!Continua.LibraryLongTracks.isTooLong(track)) {
 
-                    await Continua.Library.updateTrack(trackId, { analysisFailed: true });
+                        console.warn(
+                            "Continua couldn't analyse " + (track?.path || trackId),
+                            error);
+
+                        await Continua.Library.updateTrack(trackId, { analysisFailed: true });
+                    }
 
                     requested.get(trackId)?.reject(error);
                 }

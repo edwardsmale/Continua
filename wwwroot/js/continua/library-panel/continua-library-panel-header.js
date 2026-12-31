@@ -5,11 +5,25 @@ Continua.LibraryPanelHeader = (library) => {
 
     "use strict";
 
-    const { h, icon, iconButton } = Continua.Elements;
+    const { h, icon, iconButton, showError } = Continua.Elements;
 
     const heading = h("h2", { class: "continua-library__heading" });
     const count = h("span", { class: "continua-library__count" });
     const listActions = h("div", { class: "continua-library__actions" });
+
+    // Without the tracks that are too long to be songs.
+    const shuffle = async (trackIds) => {
+
+        const songs = await Continua.LibraryLongTracks.leaveOut(trackIds);
+
+        if (trackIds.length && !songs.length) {
+            throw new Error(
+                "These are all longer than " + Continua.LibraryLongTracks.MAX_MINUTES +
+                " minutes, so there are none to shuffle.");
+        }
+
+        Continua.Player.playAll(Continua.Player.shuffleForMixing(songs));
+    };
 
     const renderTop = () => {
 
@@ -53,9 +67,9 @@ Continua.LibraryPanelHeader = (library) => {
                     class: "continua-button",
                     html: icon("shuffle") + "<span>Shuffle</span>",
                     title: "Play these in a random order that mixes well: each track's tempo " +
-                        "near " +
-                        "the last's",
-                    onClick: () => Continua.Player.playAll(Continua.Player.shuffleForMixing(ids()))
+                        "near the last's.  Those longer than " +
+                        Continua.LibraryLongTracks.MAX_MINUTES + " minutes are left out.",
+                    onClick: () => shuffle(ids()).catch(showError)
                 }),
             h(
                 "button",

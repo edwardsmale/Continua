@@ -1,6 +1,7 @@
 /**
  * Analyses the tracks, and stores their analyses.  One isn't redone unless the file changes, the
- * analysis is improved (its VERSION goes up) or it's asked to be.
+ * analysis is improved (its VERSION goes up) or it's asked to be.  Those that are too long aren't
+ * analysed at all (see Continua.LibraryLongTracks).
  */
 Continua.Analyser = (() => {
 
@@ -37,7 +38,8 @@ Continua.Analyser = (() => {
     // The analysis already worked out, without waiting for the store.
     const getCachedAnalysis = (trackId) => analyses.get(trackId) || null;
 
-    const needsAnalysis = (track) => track.analysedVersion !== VERSION && !track.analysisFailed;
+    const needsAnalysis = (track) => track.analysedVersion !== VERSION &&
+        !track.analysisFailed && !Continua.LibraryLongTracks.isTooLong(track);
 
     const store = async (trackId, analysis) => {
 
@@ -63,12 +65,25 @@ Continua.Analyser = (() => {
     };
 
     /**
-     * Analyses the track now, whether or not it has been already, and stores the analysis.
+     * Analyses the track now, whether or not it has been already, and stores the analysis.  Throws
+     * an error if it's too long, before decoding it if that can be told, as it takes a lot of
+     * memory.
      */
     const analyseNow = async (trackId, onProgress, keepAudio) => {
 
         const track = Continua.Library.getTrack(trackId);
+
+        if (track) await Continua.LibraryLongTracks.measure(track);
+
+        Continua.LibraryLongTracks.check(track);
+
         const buffer = await Continua.Decoder.decode(trackId, { keep: keepAudio !== false });
+
+        if (Continua.LibraryLongTracks.isTooLong(buffer)) {
+
+            await Continua.Library.updateTrack(trackId, { duration: buffer.duration });
+            Continua.LibraryLongTracks.check(buffer);
+        }
 
         onProgress?.(0);
 
@@ -87,6 +102,8 @@ Continua.Analyser = (() => {
      */
     const reanalyse = async (trackId, onProgress) => {
 
+        // Before its analysis is forgotten.
+        Continua.LibraryLongTracks.check(Continua.Library.getTrack(trackId));
         analyses.delete(trackId);
 
         return analyseNow(trackId, onProgress);

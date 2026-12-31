@@ -74,7 +74,17 @@ Continua.QueuePanel = () => {
         const from = fromId && Continua.Analyser.getCachedAnalysis(fromId);
         const to = Continua.Analyser.getCachedAnalysis(toId);
 
-        if (!from || !to) return { type: "unknown", text: "Not analysed yet" };
+        if (!from || !to) {
+
+            const isTooLong = [!from && fromId, !to && toId].some(trackId =>
+                trackId &&
+                Continua.LibraryLongTracks.isTooLong(Continua.Library.getTrack(trackId)));
+
+            return {
+                type: "unknown",
+                text: isTooLong ? "Not beat-matched (too long to analyse)" : "Not analysed yet"
+            };
+        }
 
         if (state.autoMix && !state.isQueueHeld && Continua.Player.canBeatmix(from, to)) {
             return { type: "beatmix", text: TRANSITION_NAMES.beatmix };
