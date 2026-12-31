@@ -93,10 +93,10 @@ The page is `Views/Home/Index.cshtml`.
    If the tempo isn't steady, as when it's played live, all the beats are found again together, by following the
    music while keeping near its overall tempo.  If the beat moves by half a beat part of the way through, as in a
    breakdown, the beats are put where they belong on both sides of it, by its kicks and snares.
-4. Downbeats and phrases are placed where the music changes most.  Phrases are 4 bars (16 beats), unless
-   the track repeats itself after another number throughout (3, 5, 6 or 7 bars).  Either way, the analysis looks for
-   clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.  One sign is that parts
-   of the track that sound alike then come at the same place in their phrases.
+4. Downbeats and phrases are placed where the music changes most, with the snares on beats 2 and 4.  Phrases are 4 bars
+   (16 beats), unless the track repeats itself after another number throughout (3, 5, 6 or 7 bars).  Either way, the
+   analysis looks for clear signs of a shorter or longer one, or of a bar cut to half, and carries on from there.  One
+   sign is that parts of the track that sound alike then come at the same place in their phrases.
 5. The mix-in and mix-out are chosen from the phrases near the start and end.
 
 The comments at the top of `continua-analysis/continua-analysis.js` describe it in more detail.

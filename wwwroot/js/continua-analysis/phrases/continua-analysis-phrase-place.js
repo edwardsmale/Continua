@@ -19,6 +19,11 @@ Continua.AnalysisPhrasePlace = (() => {
     const START_ON_DOWNBEAT = 2;
     const BEATMAP_DOWNBEAT = 1;
 
+    // What it counts that the snares or claps are on a grid's beats 2 and 4, and how much louder
+    // they must be there (see getBackbeatSide) for all of that.
+    const BACKBEAT = 7;
+    const CLEAR_BACKBEAT = 0.5;
+
     // How much quieter than the track on the whole (in decibels) its sound may start, and how far
     // (in beats) from a beat, for it to have started on that beat.
     const START_LEVEL = -35;
@@ -90,11 +95,12 @@ Continua.AnalysisPhrasePlace = (() => {
      * Gets which beat of the first phrase's length starts a phrase (and so which are downbeats
      * too): the one with the most evidence for phrases of that length from it on.  That's the
      * section changes on their starts, and the phrase scores there; the sound starting on one; the
-     * kicks returning on one or halfway through one (see getKickReturns); and BeatMap's downbeat,
-     * beat 0.  It's all from the whole track, as any one section change may be a bar or more from a
-     * phrase's start: a fill before it, or an instrument coming in part of the way through.
+     * kicks returning on one or halfway through one (see getKickReturns); the snares being on
+     * the second and fourth beats of the bar; and BeatMap's downbeat, beat 0.  It's all from the
+     * whole track, as any one section change may be a bar or more from a phrase's start: a fill
+     * before it, or an instrument coming in part of the way through.
      */
-    const choosePhrasePlace = (a, sounds, startBeat, kickReturns) => {
+    const choosePhrasePlace = (a, sounds, startBeat, kickReturns, backbeatSide) => {
 
         const { phraseBeats } = a;
         const returnBeats = Continua.AnalysisPhraseLengths.getReturnBeats(phraseBeats);
@@ -131,6 +137,10 @@ Continua.AnalysisPhrasePlace = (() => {
             }
 
             if (place % 4 === 0) scores[place] += BEATMAP_DOWNBEAT;
+
+            const backbeat = place % 2 ? -backbeatSide : backbeatSide;
+
+            scores[place] += BACKBEAT * Math.max(0, Math.min(1, backbeat / CLEAR_BACKBEAT));
 
             // One return alone may be after the grid has slipped, so only those that agree with
             // another count.

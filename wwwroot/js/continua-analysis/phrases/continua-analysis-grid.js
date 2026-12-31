@@ -113,7 +113,8 @@ Continua.AnalysisGrid = (() => {
             a,
             sounds,
             startBeat,
-            Continua.AnalysisKickReturns.getKickReturns(beatsOnKicks, envelopes));
+            Continua.AnalysisKickReturns.getKickReturns(beatsOnKicks, envelopes),
+            Continua.AnalysisBackbeats.getBackbeatSide(a.beats, left, right));
 
         const downbeat = place % 4;
 

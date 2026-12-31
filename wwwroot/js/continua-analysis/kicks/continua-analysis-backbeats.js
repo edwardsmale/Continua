@@ -12,6 +12,11 @@ Continua.AnalysisBackbeats = (() => {
     const SNARE_LOW = 180;
     const SNARE_HIGH = 500;
 
+    // The band (in Hz) that a snare's rattle and a clap are in, clear of the kick and most of the
+    // hi-hats.
+    const CLAP_LOW = 1500;
+    const CLAP_HIGH = 5000;
+
     // How often its loudness is measured, and how many of those either side of a beat its snare's
     // attack may be.
     const FRAMES_PER_SECOND = 100;
@@ -22,15 +27,13 @@ Continua.AnalysisBackbeats = (() => {
     const MIN_ATTACK = 0.7;
     const MIN_TOGETHER = 0.4;
 
-    /**
-     * Gets how much the snare's band rises, in log energy, every hundredth of a second.
-     */
-    const getSnareAttacks = (left, right) => {
+    // Gets the log energy of a band every hundredth of a second.
+    const getLevels = (left, right, low, high) => {
 
         const step = SAMPLE_RATE / FRAMES_PER_SECOND;
         const levels = new Float32Array(Math.floor(left.length / step));
-        const lowFactor = 1 - Math.exp(-2 * Math.PI * SNARE_LOW / SAMPLE_RATE);
-        const highFactor = 1 - Math.exp(-2 * Math.PI * SNARE_HIGH / SAMPLE_RATE);
+        const lowFactor = 1 - Math.exp(-2 * Math.PI * low / SAMPLE_RATE);
+        const highFactor = 1 - Math.exp(-2 * Math.PI * high / SAMPLE_RATE);
 
         let high1 = 0;
         let high2 = 0;
@@ -59,9 +62,60 @@ Continua.AnalysisBackbeats = (() => {
             levels[f] = Math.log(1e-7 + energy / step);
         }
 
+        return levels;
+    };
+
+    /**
+     * Gets how much the snare's band rises, in log energy, every hundredth of a second.
+     */
+    const getSnareAttacks = (left, right) => {
+
+        const levels = getLevels(left, right, SNARE_LOW, SNARE_HIGH);
+
         return levels.map((level, f) => f < 2
             ? 0
             : Math.max(0, level - Math.min(levels[f - 1], levels[f - 2])));
+    };
+
+    // Gets the most there is around a beat (in slices).
+    const getMostAround = (values, beat) => {
+
+        const centre = Math.round(toSeconds(beat) * FRAMES_PER_SECOND);
+        let most = -Infinity;
+
+        for (let f = Math.max(0, centre - REACH); f <= centre + REACH && f < values.length; f++) {
+            most = Math.max(most, values[f]);
+        }
+
+        return most;
+    };
+
+    /**
+     * Gets how clearly the snares or claps are on beats 2 and 4 of the bar throughout the track, by
+     * how much louder (in log energy) the quieter of those is than the louder of beats 1 and 3:
+     * more than 0 with the downbeats on even beats, less than 0 with them on odd ones, and 0 if
+     * it's not clear.
+     */
+    const getBackbeatSide = (beats, left, right) => {
+
+        const levels = getLevels(left, right, CLAP_LOW, CLAP_HIGH);
+        const totals = [0, 0, 0, 0];
+        const counts = [0, 0, 0, 0];
+
+        beats.forEach((beat, i) => {
+
+            const level = getMostAround(levels, beat);
+
+            if (level === -Infinity) return;
+
+            totals[i % 4] += level;
+            counts[i % 4]++;
+        });
+
+        const [first, second, third, fourth] = totals.map((total, i) => total / (counts[i] || 1));
+
+        return Math.max(0, Math.min(second, fourth) - Math.max(first, third)) -
+            Math.max(0, Math.min(first, third) - Math.max(second, fourth));
     };
 
     /**
@@ -103,12 +157,7 @@ Continua.AnalysisBackbeats = (() => {
 
         beats.forEach((beat, i) => {
 
-            const centre = Math.round(toSeconds(beat) * FRAMES_PER_SECOND);
-            let most = 0;
-
-            for (let f = centre - REACH; f <= centre + REACH; f++) {
-                most = Math.max(most, attacks[f] || 0);
-            }
+            const most = Math.max(0, getMostAround(attacks, beat));
 
             difference += i % 2 ? -most : most;
         });
@@ -116,5 +165,5 @@ Continua.AnalysisBackbeats = (() => {
         return Math.abs(difference) / (beats.length / 2);
     };
 
-    return { getSnareAttacks, getOffset, getBackbeat };
+    return { getBackbeatSide, getSnareAttacks, getOffset, getBackbeat };
 })();
