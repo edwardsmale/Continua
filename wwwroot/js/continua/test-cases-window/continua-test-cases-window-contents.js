@@ -38,9 +38,10 @@ Continua.TestCasesWindowContents = (container) => {
             "ear.  A beat counts as found within " +
             Math.round(Continua.TestComparison.BEAT_TOLERANCE * 1000) +
                 " ms.  A test passes with the BPM within " + Continua.TestComparison.BPM_TOLERANCE +
-                ", 95% of the beats and downbeats, 90% of the phrase starts, and both mix " +
-                "points: those expected, or others that are valid too, which are shown with " +
-                "their times."),
+                " of the expected beats' where it mixes out, 95% of the beats and downbeats, and " +
+                "both mix points: those expected, or others that are valid too, which are shown " +
+                "with their times.  The phrases may be divided up differently, so long as they " +
+                "come back into step with those expected."),
         view.rendering.none,
         view.grid.gridElement));
 

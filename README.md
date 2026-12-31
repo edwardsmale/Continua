@@ -109,6 +109,8 @@ by hand.
 
 To check a change, use test cases: tracks whose beats, phrases and mix points have been checked by ear and saved from
 the Analysis window.  The Test cases window runs them against the analysis as it is now, and shows what it gets right.
+Phrases may be divided up in more than one right way, so those that differ from a test case's only fail it if they
+don't come back into step.
 
 ## Publishing
 

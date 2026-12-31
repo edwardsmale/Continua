@@ -13,32 +13,90 @@ Continua.TestComparison = (() => {
     // the tempo of their own beats.
     const BPM_TOLERANCE = 0.02;
 
+    // The least of the expected phrase starts that must be found, as a fraction, for the rest to be
+    // phrases divided up differently (see arePhrasesInStep).
+    const MIN_PHRASES = 0.5;
+
     // Where a mix point other than the expected one is still valid (see checkMixPoint), in beats:
     // the least a mix lasts, one phrase, and how far into the track a mix-in may end, 48 bars.
     const SHORTEST_MIX = 16;
     const LATEST_MIX_IN_END = 192;
+
+    // Gets whether each of the expected times has one of the actual times near it.
+    const getMatched = (expected, actual) => {
+
+        let j = 0;
+
+        return expected.map(time => {
+
+            while (j < actual.length - 1 && actual[j + 1] <= time) {
+                j++;
+            }
+
+            return [actual[j], actual[j + 1]]
+                .some(value => value !== undefined && Math.abs(value - time) <= BEAT_TOLERANCE);
+        });
+    };
 
     // The fraction of the expected times that have one of the actual times near them.
     const matchedFraction = (expected, actual) => {
 
         if (!expected.length) return actual.length ? 0 : 1;
 
-        let j = 0;
-        let matched = 0;
+        return getMatched(expected, actual).filter(Boolean).length / expected.length;
+    };
 
-        for (const time of expected) {
+    /**
+     * Gets a value indicating whether the phrases found fit those expected.  There may be more than
+     * one right way to divide a passage into phrases, so they may differ, so long as they come back
+     * into step: only the very last may be out, as the track ends there.
+     */
+    const arePhrasesInStep = (expected, actual) => {
 
-            while (j < actual.length - 1 && actual[j + 1] <= time) {
-                j++;
-            }
+        const matched = getMatched(expected, actual);
 
-            const near = [actual[j], actual[j + 1]]
-                .some(value => value !== undefined && Math.abs(value - time) <= BEAT_TOLERANCE);
+        return matchedFraction(expected, actual) >= MIN_PHRASES &&
+            matched.lastIndexOf(true) >= matched.length - 2;
+    };
 
-            if (near) matched++;
-        }
+    /**
+     * Gets the BPM of some expected beats from a time on, as the slope of the line from the first
+     * that fits the rest best, as the analysis does for a mix point, or null if there are too few.
+     */
+    const getBpmFrom = (beats, time, count) => {
 
-        return matched / expected.length;
+        const start = beats.findIndex(beat => beat >= time - BEAT_TOLERANCE);
+        const values = start === -1 ? [] : beats.slice(start, start + count);
+
+        if (values.length < SHORTEST_MIX) return null;
+
+        let sum = 0;
+        let sumOfSquares = 0;
+
+        values.forEach((value, i) => {
+
+            sum += i * (value - values[0]);
+            sumOfSquares += i * i;
+        });
+
+        return 60 * sumOfSquares / sum;
+    };
+
+    /**
+     * Gets how far out the BPM is.  A track's is that at its mix-out, so where the analysis found
+     * another that's valid, in a track whose tempo isn't steady, it's compared with the expected
+     * beats' there, if that's nearer.
+     */
+    const getBpmError = (expected, actual, mixOut) => {
+
+        if (!expected.bpm || !actual.bpm) return null;
+
+        const error = actual.bpm - expected.bpm;
+        const bpm = mixOut === "valid" && actual.mixOut
+            ? getBpmFrom(expected.beats, actual.mixOut.time, actual.mixOut.beats)
+            : null;
+
+        return bpm && Math.abs(actual.bpm - bpm) < Math.abs(error) ? actual.bpm - bpm : error;
     };
 
     const timesOf = (beats, indexes) => indexes.map(index => beats[index])
@@ -106,24 +164,25 @@ Continua.TestComparison = (() => {
         const downbeats = matchedFraction(
             Continua.Downbeats.getTimes(expected),
             Continua.Downbeats.getTimes(actual));
-        const phrases = matchedFraction(
-            timesOf(expected.beats, expected.phraseStarts),
-            timesOf(actual.beats, actual.phraseStarts));
+        const expectedPhrases = timesOf(expected.beats, expected.phraseStarts);
+        const actualPhrases = timesOf(actual.beats, actual.phraseStarts);
+        const mixOut = checkMixPoint(expected, actual, "mixOut");
 
         const result = {
-            bpmError: expected.bpm && actual.bpm ? actual.bpm - expected.bpm : null,
+            bpmError: getBpmError(expected, actual, mixOut),
             beatsFound,
             extraBeats,
             downbeats,
-            phrases,
+            phrases: matchedFraction(expectedPhrases, actualPhrases),
+            arePhrasesInStep: arePhrasesInStep(expectedPhrases, actualPhrases),
             mixIn: checkMixPoint(expected, actual, "mixIn"),
-            mixOut: checkMixPoint(expected, actual, "mixOut")
+            mixOut
         };
 
         result.passed =
             result.bpmError !== null && Math.abs(result.bpmError) < BPM_TOLERANCE &&
-            beatsFound >= 0.95 && extraBeats <= 0.05 && downbeats >= 0.95 && phrases >= 0.9 &&
-            result.mixIn !== null && result.mixOut !== null;
+            beatsFound >= 0.95 && extraBeats <= 0.05 && downbeats >= 0.95 &&
+            result.arePhrasesInStep && result.mixIn !== null && result.mixOut !== null;
 
         return result;
     };

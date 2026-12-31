@@ -47,6 +47,13 @@ Continua.AnalysisPhraseSlips = (() => {
     const MAX_PATHS = 6;
     const MAX_ROUNDS = 4;
 
+    // For slips that come regularly, as at the end of every verse (see getRegularGrid): the fewest
+    // of them, the fewest phrases from one to the next, and the least evidence of a phrase starting
+    // on each.
+    const MIN_REGULAR_SLIPS = 3;
+    const MIN_REGULAR_PHRASES = 2;
+    const MIN_REGULAR_EVIDENCE = 0.3;
+
     // A grid's slips, as the half bars they're on.  From each on, phrases start one after another
     // from it.
     const getSlips = (phases) => phases.map((_, half) => half)
@@ -312,6 +319,51 @@ Continua.AnalysisPhraseSlips = (() => {
     };
 
     /**
+     * Gets the best grid whose slips are all the same distance apart, as those of a song with a
+     * short phrase at the end of every verse are, or null if there's none.  Slips added one at a
+     * time may not lead to it, as they only fit the track once they're all there.
+     */
+    const getRegularGrid = (evidence, getTotal, PHASES) => {
+
+        const count = evidence.length;
+        const canSlip = (half) => half + PHASES <= count && evidence[half] >= MIN_REGULAR_EVIDENCE;
+        let best = null;
+
+        const tryGrids = (slips) => {
+
+            for (const phase of getBarPhases(PHASES)) {
+
+                // The first must be a slip from it.
+                if (mod(slips[0], PHASES) === phase) continue;
+
+                const phases = toPhases(phase, slips, count, PHASES);
+                const total = getTotal(phases);
+
+                if (!best || total > best.total) best = { phases, total };
+            }
+        };
+
+        for (let distance = PHASES * MIN_REGULAR_PHRASES; distance * 2 < count; distance += 2) {
+
+            // A whole number of phrases apart, the later ones wouldn't be slips.
+            if (distance % PHASES === 0) continue;
+
+            for (let start = 2; start < count; start += 2) {
+
+                const slips = [];
+
+                for (let half = start; canSlip(half); half += distance) {
+
+                    slips.push(half);
+                    if (slips.length >= MIN_REGULAR_SLIPS) tryGrids(slips);
+                }
+            }
+        }
+
+        return best;
+    };
+
+    /**
      * Gets the phrase grid with its slips where they fit the track best, if that's clearly better
      * than the one given.
      *
@@ -369,6 +421,12 @@ Continua.AnalysisPhraseSlips = (() => {
             const improved = improve(start, evidence, getTotal, PHASES);
 
             if (improved.total > best.total + 1e-6) best = improved;
+        }
+
+        const regular = getRegularGrid(evidence, getTotal, PHASES);
+
+        if (regular && regular.total > best.total + 1e-6) {
+            best = improve(regular.phases, evidence, getTotal, PHASES);
         }
 
         for (let round = 0; round < MAX_ROUNDS; round++) {

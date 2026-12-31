@@ -185,7 +185,16 @@ Continua.TestCasesWindowColumns = (view) => {
         percentageColumn("beatsFound", "Beats", "How many of the expected beats were found"),
         percentageColumn("extraBeats", "Extra", "Beats found that weren't expected"),
         percentageColumn("downbeats", "Downbeats", "How many of the expected downbeats were found"),
-        percentageColumn("phrases", "Phrases", "How many of the expected phrase starts were found"),
+        {
+            ...percentageColumn(
+                "phrases",
+                "Phrases",
+                "How many of the expected phrase starts were found, and whether the rest come " +
+                    "back into step with them (✓) or not (✗)"),
+            show: ({ result }) => result
+                ? percent(result.phrases) + (result.arePhrasesInStep ? " ✓" : " ✗")
+                : ""
+        },
         mixPointColumn("mixIn", "Mix-in"),
         mixPointColumn("mixOut", "Mix-out"),
         {
