@@ -20,9 +20,11 @@ Continua.AnalysisPhrasePlace = (() => {
     const BEATMAP_DOWNBEAT = 1;
 
     // What it counts that the snares or claps are on a grid's beats 2 and 4, and how much louder
-    // they must be there (see getBackbeatSide) for all of that.
+    // they must be there (see getBackbeatSide) for any of that, and for all of it.  Less than that
+    // is no guide, as other sounds may make as much of a difference.
     const BACKBEAT = 7;
-    const CLEAR_BACKBEAT = 0.5;
+    const MIN_BACKBEAT = 0.35;
+    const CLEAR_BACKBEAT = 0.7;
 
     // How much quieter than the track on the whole (in decibels) its sound may start, and how far
     // (in beats) from a beat, for it to have started on that beat.
@@ -140,7 +142,9 @@ Continua.AnalysisPhrasePlace = (() => {
 
             const backbeat = place % 2 ? -backbeatSide : backbeatSide;
 
-            scores[place] += BACKBEAT * Math.max(0, Math.min(1, backbeat / CLEAR_BACKBEAT));
+            scores[place] += BACKBEAT * Math.max(
+                0,
+                Math.min(1, (backbeat - MIN_BACKBEAT) / (CLEAR_BACKBEAT - MIN_BACKBEAT)));
 
             // One return alone may be after the grid has slipped, so only those that agree with
             // another count.
