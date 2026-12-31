@@ -995,8 +995,8 @@ html:has(> .continua-body) {
 
 /* The space for it in the player's bar. */
 .continua-now-playing__mixer {
-  width: 284px;
-  height: 128px;
+  width: 227px;
+  height: 102px;
   flex: none;
 }
 
@@ -1062,7 +1062,7 @@ html:has(> .continua-body) {
 
 .continua-mixer {
   height: 100%;
-  padding: 0.25rem;
+  padding: 0.2rem;
   box-sizing: border-box;
   border-radius: 0.4rem;
   background: var(--continua-mixer-panel);

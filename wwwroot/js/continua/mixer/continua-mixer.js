@@ -17,8 +17,8 @@ Continua.Mixer = () => {
     const HIDDEN_KEY = "continua-mixer-hidden";
 
     // The window's size, in pixels, as it's popped out.
-    const WINDOW_WIDTH = 453;
-    const WINDOW_HEIGHT = 202;
+    const WINDOW_WIDTH = 362;
+    const WINDOW_HEIGHT = 162;
 
     // How far below the player it is then, with its title bar in between.
     const WINDOW_GAP = 40;
