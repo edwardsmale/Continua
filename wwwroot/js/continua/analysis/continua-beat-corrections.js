@@ -82,7 +82,6 @@ Continua.BeatCorrections = (() => {
         const change = beats.length - analysis.beats.length;
         const oldCount = analysis.beats.length;
         const oldDownbeats = Continua.Downbeats.getIndexes(analysis);
-        const { mixIn, mixOut } = analysis;
         let getNewIndex = (index) => index;
 
         analysis.beats = beats;
@@ -148,9 +147,7 @@ Continua.BeatCorrections = (() => {
             analysis.eightBarStarts = renumber(analysis.eightBarStarts);
         }
 
-        for (const [key, point] of [["mixIn", mixIn], ["mixOut", mixOut]]) {
-            if (point) Continua.Downbeats.movePoint(analysis, key, getNewIndex(point.beatIndex));
-        }
+        Continua.Downbeats.moveMixPoints(analysis, getNewIndex);
     };
 
     // The tempo of the beats from one index to another, in BPM.
@@ -162,24 +159,22 @@ Continua.BeatCorrections = (() => {
     // a section that's changed, and the track's, which is its mix-out's.
     const updateBpms = (analysis, start, end) => {
 
-        for (const key of ["mixIn", "mixOut"]) {
+        const { mixOut } = analysis;
 
-            const point = analysis[key];
+        Continua.Downbeats.mapMixPoints(analysis, (point) => {
 
-            if (!point || point.beats < 1) continue;
+            if (point.beats < 1) return point;
 
             // The part of it that's in the track.
             const from = Math.max(0, point.beatIndex);
             const to = Math.min(point.beatIndex + point.beats, analysis.beats.length - 1);
 
-            if (from >= end || to <= Math.max(start, from)) continue;
+            if (from >= end || to <= Math.max(start, from)) return point;
 
-            const bpm = round(getBpm(analysis.beats, from, to));
+            return { ...point, bpm: round(getBpm(analysis.beats, from, to)) };
+        });
 
-            analysis[key] = { ...point, bpm };
-
-            if (key === "mixOut") analysis.bpm = bpm;
-        }
+        if (analysis.mixOut && analysis.mixOut !== mixOut) analysis.bpm = analysis.mixOut.bpm;
 
         const last = analysis.beats.length - 1;
 

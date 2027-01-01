@@ -5,14 +5,7 @@ Continua.AnalysisRightPhrase = (() => {
 
     "use strict";
 
-    const { entryWithMaxValue, getMedian } = Continua.AnalysisNumbers;
-    const { PHRASE_BEATS } = Continua.AnalysisConstants;
-
-    // How much bigger than the track's typical one a lift in the music (see getLift) must be where
-    // the mix ends to count against it, and how much each time bigger still does: the track would
-    // be left just as its chorus started.
-    const BIG_LIFT = 1.1;
-    const LIFT_WEIGHT = 4;
+    const { entryWithMaxValue } = Continua.AnalysisNumbers;
 
     /**
      * The right phrase, the outgoing track's part of a mix: it ends on the bar most favoured by
@@ -60,25 +53,14 @@ Continua.AnalysisRightPhrase = (() => {
             fitBeats);
     };
 
-    // Gets a function that gets what a mix ending on a beat has its score divided by, for the music
-    // lifting there, as it does into a chorus: 1, or more for a big lift.
-    const createLiftCosts = (a) => {
-
-        const sounds = Continua.AnalysisSounds.getBeatSounds(a);
-        const getLift = (index) => Continua.AnalysisSounds.getLift(sounds, index, PHRASE_BEATS);
-        const typical = getMedian(sounds.map((_, index) => Math.abs(getLift(index)))
-            .filter(lift => lift > 0)) || 1;
-
-        return (index) => 1 + LIFT_WEIGHT * Math.max(0, getLift(index) / typical - BIG_LIFT);
-    };
-
     // The bars that could end the right phrase, with their scores: only phrase starts if onPhrases,
     // and only those a mix phrase's length or more after the earliest beat index.
     const getRightPhraseScores = (a, numBeats, onPhrases, earliest) => {
 
         const scores = new Map();
         const [length] = Continua.AnalysisMixPhrases.getMixLengths(a);
-        const getLiftCost = createLiftCosts(a);
+        const getLift = Continua.AnalysisLifts.createGetLift(
+            Continua.AnalysisSounds.getBeatSounds(a));
 
         for (const key of Continua.AnalysisMixPhrases.barIndexes(a)) {
 
@@ -102,7 +84,12 @@ Continua.AnalysisRightPhrase = (() => {
 
                 // BeatMap divides by the distance from the end, which is 0 or less at the last
                 // beat and beyond: those are left out, as they'd always win.
-                if (dist > 0) scores.set(key, score4 * score16 / dist / getLiftCost(key));
+                if (dist > 0) {
+
+                    const cost = Continua.AnalysisLifts.getLiftCost(getLift(key));
+
+                    scores.set(key, score4 * score16 / dist / cost);
+                }
             }
         }
 

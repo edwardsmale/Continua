@@ -93,6 +93,7 @@ Continua.AnalysisWindow = (() => {
                 view.waveform = Continua.AnalysisWindowWaveform(view);
                 view.playback = Continua.AnalysisWindowPlayback(view);
                 view.corrections = Continua.AnalysisWindowCorrections(view);
+                view.mixPoints = Continua.AnalysisWindowMixPoints(view);
                 view.controls = Continua.AnalysisWindowControls(view);
 
                 container.append(view.controls.element);
@@ -101,7 +102,7 @@ Continua.AnalysisWindow = (() => {
             "Analysis: " + (track.title || "Untitled"),
             {
                 width: 1100,
-                height: 480,
+                height: 520,
                 centred: true,
                 popupReuseId: "continua-analysis",
                 // Escape mustn't lose corrections that haven't been saved.

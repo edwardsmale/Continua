@@ -86,6 +86,27 @@ Continua.Downbeats = (() => {
     const getBeatTime = (analysis, index) =>
         Continua.PlayerBeatLock.beatPosition(analysis.beats, index);
 
+    // The lists of the other places that the track could be mixed in and out, as well as mixIn and
+    // mixOut, which are the ones used.
+    const OTHER_POINTS = { mixIn: "otherMixIns", mixOut: "otherMixOuts" };
+
+    /**
+     * Gets the places that the track could be mixed in or out ("mixIn" or "mixOut"), in order,
+     * each as { point, isPreferred }, where the one preferred is the one used.
+     */
+    const getMixPoints = (analysis, key) => {
+
+        const preferred = analysis[key];
+        const points = (analysis[OTHER_POINTS[key]] || [])
+            // The one preferred may have been moved onto one of them by hand.
+            .filter(point => point.beatIndex !== preferred?.beatIndex)
+            .map(point => ({ point, isPreferred: false }));
+
+        if (preferred) points.push({ point: preferred, isPreferred: true });
+
+        return points.sort((x, y) => x.point.time - y.point.time);
+    };
+
     /**
      * Moves a mix point ("mixIn" or "mixOut") to a beat.  A mix-in can start before the track does,
      * and a mix-out end after it, by up to half its length, as that's when the other track is still
@@ -93,9 +114,10 @@ Continua.Downbeats = (() => {
      */
     const movePoint = (analysis, key, index) => {
 
-        const point = analysis[key];
+        if (analysis[key]) analysis[key] = getMovedPoint(analysis, key, analysis[key], index);
+    };
 
-        if (!point) return;
+    const getMovedPoint = (analysis, key, point, index) => {
 
         const count = analysis.beats.length;
         const half = Math.floor(point.beats / 2);
@@ -111,8 +133,35 @@ Continua.Downbeats = (() => {
             beatIndex += BAR;
         }
 
-        analysis[key] = { ...point, beatIndex, time: getBeatTime(analysis, beatIndex) };
+        return { ...point, beatIndex, time: getBeatTime(analysis, beatIndex) };
     };
+
+    /**
+     * Replaces each of the mix points, and the others there could be, with what a function makes
+     * of it, given it and "mixIn" or "mixOut".
+     */
+    const mapMixPoints = (analysis, getNew) => {
+
+        for (const [key, others] of Object.entries(OTHER_POINTS)) {
+
+            if (analysis[key]) analysis[key] = getNew(analysis[key], key);
+
+            if (analysis[others]) {
+                analysis[others] = analysis[others].map(point => getNew(point, key));
+            }
+        }
+    };
+
+    /**
+     * Moves the mix points, and the others there could be, each to the beat that a function gives
+     * for the one it's on, or leaves it be if that's null.
+     */
+    const moveMixPoints = (analysis, getNewIndex) => mapMixPoints(analysis, (point, key) => {
+
+        const index = getNewIndex(point.beatIndex);
+
+        return index === null ? point : getMovedPoint(analysis, key, point, index);
+    });
 
     /**
      * Gets the index of the beat a number of bars from another, by the downbeats, as not every bar
@@ -149,9 +198,7 @@ Continua.Downbeats = (() => {
         analysis.phraseStarts = shift(analysis.phraseStarts);
         analysis.eightBarStarts = shift(analysis.eightBarStarts);
 
-        for (const key of ["mixIn", "mixOut"]) {
-            if (analysis[key]) movePoint(analysis, key, analysis[key].beatIndex + beats);
-        }
+        moveMixPoints(analysis, index => index + beats);
     };
 
     /**
@@ -178,12 +225,7 @@ Continua.Downbeats = (() => {
         analysis.phraseStarts = shift(analysis.phraseStarts);
         analysis.eightBarStarts = shift(analysis.eightBarStarts);
 
-        for (const key of ["mixIn", "mixOut"]) {
-
-            if (analysis[key]?.beatIndex >= from) {
-                movePoint(analysis, key, analysis[key].beatIndex + beats);
-            }
-        }
+        moveMixPoints(analysis, index => index >= from ? index + beats : null);
     };
 
     /**
@@ -254,7 +296,10 @@ Continua.Downbeats = (() => {
         getTimes,
         setIndexes,
         getBeatTime,
+        getMixPoints,
         movePoint,
+        mapMixPoints,
+        moveMixPoints,
         moveByBars,
         shiftAll,
         getPhraseBeats,

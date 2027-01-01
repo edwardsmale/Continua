@@ -1209,6 +1209,17 @@ html:has(> .continua-body) {
   gap: 0.4rem;
 }
 
+/* The mix-in and mix-out used, among the others there could be. */
+.continua-analysis__preferred {
+  border-color: currentColor;
+  font-weight: 700;
+}
+
+.continua-line--other,
+.continua-flag--other {
+  opacity: 0.55;
+}
+
 .continua-analysis__toggle {
   display: inline-flex;
   align-items: center;

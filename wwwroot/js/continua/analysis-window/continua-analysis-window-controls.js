@@ -115,6 +115,7 @@ Continua.AnalysisWindowControls = (view) => {
                         },
                         view.playback.clicksBox,
                         "Clicks"))),
+            view.mixPoints.element,
             h(
                 "div",
                 { class: "continua-analysis__controls" },

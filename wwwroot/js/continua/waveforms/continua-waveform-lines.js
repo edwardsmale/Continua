@@ -41,6 +41,10 @@ Continua.WaveformLines = (() => {
         }
     };
 
+    // Those of the mix points that aren't the ones used are fainter.
+    const getClass = (name, type, isOther) =>
+        `${name}--${type}` + (isOther ? ` ${name}--other` : "");
+
     /**
      * Creates the SVG that goes over a waveform's canvas, with its lines and the mix points' flags,
      * which Continua.WaveformStyle's stylesheet styles.  The waveform itself is too much to redraw
@@ -86,9 +90,9 @@ Continua.WaveformLines = (() => {
                 lane.firstElementChild,
                 lines,
                 () => createSvgElement("rect"),
-                (line, { type, x }) => {
+                (line, { type, isOther, x }) => {
 
-                    setAttribute(line, "class", "continua-line--" + type);
+                    setAttribute(line, "class", getClass("continua-line", type, isOther));
                     setAttribute(line, "x", Math.round(x));
                 });
 
@@ -96,11 +100,11 @@ Continua.WaveformLines = (() => {
                 lane.lastElementChild,
                 flags,
                 createFlag,
-                (flag, { type, text, x, width }) => {
+                (flag, { type, isOther, text, x, width }) => {
 
                     const [box, label] = flag.children;
 
-                    setAttribute(flag, "class", "continua-flag--" + type);
+                    setAttribute(flag, "class", getClass("continua-flag", type, isOther));
                     setAttribute(box, "x", x);
                     setAttribute(box, "y", height - 14);
                     setAttribute(box, "width", width);

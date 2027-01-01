@@ -28,7 +28,8 @@
  * Continua.AnalysisPhraseSlips, which goes by how well the parts of the track that are alike then
  * line up), as 8-bar phrases where that's favoured too.
  * - mixing: BpmDetector, the left and right phrases, the mix-in near the start and the mix-out near
- * the end, by the phrase score (how much the spectrum before a position differs from after it).
+ * the end, by the phrase score (how much the spectrum before a position differs from after it);
+ * and the other places that it could be mixed in or out (see Continua.AnalysisMixOptions).
  *
  * Where BeatMap threw an exception (such as NotSureAboutOffBeats) this carries on, noting it in the
  * result's warnings.
@@ -70,6 +71,8 @@ Continua.Analysis = (() => {
             eightBarStarts: [],
             mixIn: null,
             mixOut: null,
+            otherMixIns: [],
+            otherMixOuts: [],
             warnings: [],
             failure: null,
             overviewRate: OVERVIEW_RATE,
@@ -135,6 +138,7 @@ Continua.Analysis = (() => {
 
             Continua.AnalysisLeftPhrase.determineLeftPhrase(a);
             Continua.AnalysisRightPhrase.determineRightPhrase(a);
+            Continua.AnalysisMixOptions.determineMixOptions(a);
 
             const toMixPoint = (phrase) => ({
                 beatIndex: phrase.startIndex,
@@ -142,11 +146,17 @@ Continua.Analysis = (() => {
                 beats: phrase.stopIndex - phrase.startIndex,
                 bpm: round(getBpm(phrase.beatLength), 4),
                 firstHalfMelodyScore: phrase.firstHalfMelodyScore,
-                secondHalfMelodyScore: phrase.secondHalfMelodyScore
+                secondHalfMelodyScore: phrase.secondHalfMelodyScore,
+                energy: phrase.energy,
+                energyAfter: phrase.energyAfter,
+                lift: phrase.lift,
+                repetition: phrase.repetition
             });
 
             result.mixIn = toMixPoint(a.leftPhrase);
             result.mixOut = toMixPoint(a.rightPhrase);
+            result.otherMixIns = a.otherLeftPhrases.map(toMixPoint);
+            result.otherMixOuts = a.otherRightPhrases.map(toMixPoint);
 
             // The mix-out's BPM is that of its phrase: BeatMap mixes at the phrases' own beat
             // lengths, fitted to their beats to 0.001 of a slice.

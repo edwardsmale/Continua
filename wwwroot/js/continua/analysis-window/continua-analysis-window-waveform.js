@@ -62,7 +62,8 @@ Continua.AnalysisWindowWaveform = (view) => {
                 playhead,
                 cursor: view.cursor,
                 lane: { top: 0, height },
-                labels: true
+                labels: true,
+                otherMixPoints: true
             })]);
 
         // What's beyond the track.
@@ -88,6 +89,7 @@ Continua.AnalysisWindowWaveform = (view) => {
         }
 
         view.corrections?.showSection();
+        view.mixPoints?.show();
 
         const beats = view.working.beats;
 

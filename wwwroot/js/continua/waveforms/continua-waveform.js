@@ -14,7 +14,8 @@ Continua.Waveform = (() => {
      *
      * @param {object} options - from and to, the times shown; playhead, a time to mark; cursor,
      *   another; lane, { top, height } in the canvas's pixels (the whole of it by default); dim, to
-     *   draw it paler; labels, to number the bars.
+     *   draw it paler; labels, to number the bars; otherMixPoints, to show the other places that it
+     *   could be mixed in and out.
      */
     const drawWaveform = (context, width, analysis, options) => {
 
@@ -169,17 +170,32 @@ Continua.Waveform = (() => {
         }
 
         // The mix points' flags.
-        const flag = (point, text, type) => {
+        const flag = (point, text, type, isOther) => {
 
             if (!point || point.time < from || point.time > to) return;
 
             // As continua.css's for the flags.
             context.font = "bold 10px sans-serif";
 
-            lines.push({ type, x: x(point.time) });
-            flags.push(
-                { type, text, x: x(point.time), width: context.measureText(text).width + 6 });
+            lines.push({ type, isOther, x: x(point.time) });
+            flags.push({
+                type,
+                isOther,
+                text,
+                x: x(point.time),
+                width: context.measureText(text).width + 6
+            });
         };
+
+        if (options.otherMixPoints) {
+
+            const flagOthers = (key, text, type) => Continua.Downbeats.getMixPoints(analysis, key)
+                .filter(({ isPreferred }) => !isPreferred)
+                .forEach(({ point }) => flag(point, text, type, true));
+
+            flagOthers("mixIn", "IN?", "mix-in");
+            flagOthers("mixOut", "OUT?", "mix-out");
+        }
 
         flag(analysis.mixIn, "MIX IN", "mix-in");
         flag(analysis.mixOut, "MIX OUT", "mix-out");

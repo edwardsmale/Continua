@@ -6,7 +6,7 @@ Continua.AnalysisConstants = (() => {
     "use strict";
 
     // Bumped whenever the analysis changes what it finds, so that stored analyses are redone.
-    const VERSION = 24;
+    const VERSION = 25;
 
     const SAMPLE_RATE = 44100;
 

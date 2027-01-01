@@ -17,7 +17,9 @@ Continua.AnalysisWindowCorrections = (view) => {
         "phraseStarts",
         "eightBarStarts",
         "mixIn",
-        "mixOut"
+        "mixOut",
+        "otherMixIns",
+        "otherMixOuts"
     ];
 
     const saveButton = textButton("Save corrections", () => save(), "continua-button--primary");
@@ -264,17 +266,12 @@ Continua.AnalysisWindowCorrections = (view) => {
     };
 
     // The mix points stay on their beats as the beats move.
-    const keepMixPointsOnBeats = () => {
-
-        for (const key of ["mixIn", "mixOut"]) {
-
-            const point = view.working[key];
-
-            if (point) {
-                point.time = Continua.Downbeats.getBeatTime(view.working, point.beatIndex);
-            }
-        }
-    };
+    const keepMixPointsOnBeats = () => Continua.Downbeats.mapMixPoints(
+        view.working,
+        point => ({
+            ...point,
+            time: Continua.Downbeats.getBeatTime(view.working, point.beatIndex)
+        }));
 
     /**
      * Moves every beat (and the mix points with them) by seconds, as for a track found a
